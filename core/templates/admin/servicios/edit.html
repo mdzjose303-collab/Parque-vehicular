@@ -1,0 +1,24 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+<div class="w-full px-3 py-5 sm:px-4">
+    <form data-saving-message="Actualizando servicio…" id="servicio-form" method="post" class="space-y-6">
+        {% csrf_token %}
+        {% include 'admin/servicios/_form.html' %}
+    </form>
+</div>
+<div class="service-form-actions">
+    <a href="{% url 'app_admin:servicios_list' %}"
+       onclick="event.preventDefault(); window.smartBack(this.href)"
+       class="inline-flex items-center justify-center rounded-2xl bg-slate-100 px-6 py-3 text-sm font-black text-slate-700">
+        Cancelar
+    </a>
+    <button type="submit" form="servicio-form" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 5h11l3 3v11H5V5zm3 0v6h8V5M8 19v-5h8v5" />
+        </svg>
+        <span data-submit-label role="status" aria-live="polite">Actualizar servicio</span>
+    </button>
+</div>
+{% include 'admin/_saving.html' %}
+{% endblock %}

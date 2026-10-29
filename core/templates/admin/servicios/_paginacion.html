@@ -1,0 +1,7 @@
+{% if pagina.has_other_pages %}
+<nav aria-label="Páginas de servicios" class="flex items-center justify-center gap-4 py-4 font-bold">
+    {% if pagina.has_previous %}<a class="text-blue-700" href="?page={{ pagina.previous_page_number }}{% if request.GET.modal == '1' %}&amp;modal=1{% endif %}">Anterior</a>{% endif %}
+    <span>{{ pagina.number }} / {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}<a class="text-blue-700" href="?page={{ pagina.next_page_number }}{% if request.GET.modal == '1' %}&amp;modal=1{% endif %}">Siguiente</a>{% endif %}
+</nav>
+{% endif %}

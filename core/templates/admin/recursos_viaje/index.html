@@ -1,0 +1,57 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<style>
+    .resource-glass-panel {
+        --resource-color: 59,130,246;
+        --resource-light: 191,219,254;
+        --resource-border: #60a5fa;
+        --resource-shadow: 30,64,175;
+        background: linear-gradient(135deg, rgba(var(--resource-color),.44) 0%, rgba(var(--resource-light),.78) 44%, rgba(255,255,255,.98) 90%);
+        border: 2px solid var(--resource-border);
+        box-shadow: 0 10px 26px -18px rgba(var(--resource-shadow),.45), inset 0 1px 0 rgba(255,255,255,.70);
+        backdrop-filter: blur(24px);
+    }
+    .resource-glass-panel.resource-tags-panel {
+        --resource-color: 245,158,11;
+        --resource-light: 253,230,138;
+        --resource-border: #fbbf24;
+        --resource-shadow: 146,64,14;
+    }
+    .resource-glass-panel > div:first-child { background: rgba(255,255,255,.24); }
+    .resource-glass-panel article {
+        background: linear-gradient(135deg, rgba(var(--resource-color),.28) 0%, rgba(var(--resource-light),.68) 42%, rgba(255,255,255,.98) 100%);
+        border: 2px solid var(--resource-border);
+        box-shadow: 0 5px 12px -9px rgba(var(--resource-shadow),.45), inset 0 1px 0 rgba(255,255,255,.65);
+    }
+    .resource-glass-panel article span { background: rgba(255,255,255,.60); }
+    .resource-glass-panel input { background: rgba(255,255,255,.60); }
+</style>
+<div class="mx-auto max-w-7xl space-y-6">
+    {% for message in messages %}
+        <div class="rounded-xl border px-4 py-3 text-sm font-black {% if message.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-emerald-200 bg-emerald-50 text-emerald-800{% endif %}">{{ message }}</div>
+    {% endfor %}
+    <section class="module-title-header rounded-xl border border-blue-300/80 p-6 shadow-sm sm:p-8" style="background:linear-gradient(135deg,rgba(37,99,235,.30),rgba(147,197,253,.52),rgba(255,255,255,.76));">
+        <p class="text-[10px] font-black uppercase tracking-[.28em] text-blue-700">Recursos para viajes</p>
+        <h1 class="mt-2 text-4xl font-black text-neutral-950">TAGs y tarjetas de gasolina</h1>
+        <p class="mt-2 text-sm font-semibold text-slate-600">Administra los recursos disponibles y consulta cuáles siguen en uso.</p>
+    </section>
+    <div class="grid gap-6 xl:grid-cols-2">
+        <section class="resource-glass-panel resource-tags-panel overflow-hidden rounded-xl border border-amber-200 shadow-sm">
+            <div class="border-b border-amber-100 bg-amber-50 p-5"><h2 class="text-2xl font-black text-neutral-950">TAGs</h2><p class="mt-1 text-sm font-semibold text-slate-600">Los TAGs en uso permanecen bloqueados hasta confirmar su devolución.</p></div>
+            <div class="grid gap-3 p-5 sm:grid-cols-2">
+                {% for tag in tags %}<article class="rounded-xl border p-4 {% if tag.estado == 'DISPONIBLE' %}border-emerald-200 bg-emerald-50{% else %}border-amber-200 bg-amber-50{% endif %}"><p class="text-lg font-black text-slate-950">{{ tag.nombre }}</p><span class="mt-2 inline-flex rounded-lg bg-white px-3 py-1.5 text-xs font-black {% if tag.estado == 'DISPONIBLE' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ tag.get_estado_display }}</span></article>
+                {% empty %}<p class="rounded-xl border border-dashed border-slate-300 p-5 text-center font-bold text-slate-500 sm:col-span-2">Todavía no hay TAGs registrados.</p>{% endfor %}
+            </div>
+            <form method="post" action="{% url 'app_admin:tags_vehiculares' %}" class="border-t border-slate-200 p-5">{% csrf_token %}<label class="block text-xs font-black uppercase tracking-[.16em] text-slate-600">Nombre o número del nuevo TAG<input name="nombre" maxlength="50" placeholder="Ej. TAG 4" required class="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-300 px-4 text-base font-black focus:border-blue-600 focus:ring-blue-600"></label><button class="mt-4 min-h-12 w-full rounded-xl bg-blue-600 px-6 text-sm font-black text-white shadow-sm hover:bg-blue-700">Agregar TAG</button></form>
+        </section>
+        <section class="resource-glass-panel overflow-hidden rounded-xl border border-sky-200 shadow-sm">
+            <div class="border-b border-sky-100 bg-sky-50 p-5"><h2 class="text-2xl font-black text-neutral-950">Tarjetas de gasolina</h2><p class="mt-1 text-sm font-semibold text-slate-600">Las tarjetas en uso permanecen bloqueadas hasta confirmar su devolución.</p></div>
+            <div class="grid gap-3 p-5 sm:grid-cols-2">
+                {% for tarjeta in tarjetas %}<article class="rounded-xl border p-4 {% if tarjeta.estado == 'DISPONIBLE' %}border-emerald-200 bg-emerald-50{% else %}border-sky-200 bg-sky-50{% endif %}"><p class="text-lg font-black text-slate-950">{{ tarjeta.nombre }}</p><span class="mt-2 inline-flex rounded-lg bg-white px-3 py-1.5 text-xs font-black {% if tarjeta.estado == 'DISPONIBLE' %}text-emerald-700{% else %}text-sky-700{% endif %}">{{ tarjeta.get_estado_display }}</span></article>
+                {% empty %}<p class="rounded-xl border border-dashed border-slate-300 p-5 text-center font-bold text-slate-500 sm:col-span-2">Todavía no hay tarjetas registradas.</p>{% endfor %}
+            </div>
+            <form method="post" action="{% url 'app_admin:tarjetas_gasolina' %}" class="border-t border-slate-200 p-5">{% csrf_token %}<label class="block text-xs font-black uppercase tracking-[.16em] text-slate-600">Nombre o número de la nueva tarjeta<input name="nombre" maxlength="80" placeholder="Ej. GASOLINA 01" required class="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-300 px-4 text-base font-black focus:border-blue-600 focus:ring-blue-600"></label><button class="mt-4 min-h-12 w-full rounded-xl bg-blue-600 px-6 text-sm font-black text-white shadow-sm hover:bg-blue-700">Agregar tarjeta</button></form>
+        </section>
+    </div>
+</div>
+{% endblock %}

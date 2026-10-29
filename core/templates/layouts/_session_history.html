@@ -1,0 +1,16 @@
+<script>
+    (() => {
+        // A browser history snapshot is not proof of an active server session.
+        window.addEventListener('pagehide', (event) => {
+            if (event.persisted) document.documentElement.style.visibility = 'hidden';
+        });
+        window.addEventListener('pageshow', (event) => {
+            const navigation = performance.getEntriesByType('navigation')[0];
+            if (!event.persisted && navigation?.type !== 'back_forward') return;
+            document.documentElement.style.visibility = 'hidden';
+            // GET the protected page again; Django redirects expired sessions to login.
+            window.location.replace(window.location.href);
+        });
+    })();
+</script>
+

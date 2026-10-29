@@ -1,0 +1,7 @@
+{
+  "name": "parque-vehicular-django",
+  "private": true,
+  "devDependencies": {
+    "@gltf-transform/cli": "4.5.1"
+  }
+}

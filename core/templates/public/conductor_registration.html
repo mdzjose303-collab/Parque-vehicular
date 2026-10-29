@@ -1,0 +1,33 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+    <meta name="theme-color" content="#1d4ed8">
+    <title>Registro de conductor</title>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950">
+    <main class="mx-auto w-full max-w-4xl px-3 py-4 sm:px-6 sm:py-8">
+        <header class="mb-5 rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-600 to-blue-800 p-5 text-white shadow-lg sm:p-7">
+            <p class="text-[10px] font-black uppercase tracking-[.24em] text-blue-100">Parque vehicular</p>
+            <h1 class="mt-2 text-2xl font-black sm:text-3xl">Registro de conductor</h1>
+            <p class="mt-2 text-sm font-semibold text-blue-100">Completa tus datos. Las fotografías del rostro y de la licencia son opcionales. Este enlace funciona una sola vez.</p>
+            <div class="mt-4 rounded-xl bg-white/10 px-4 py-3 ring-1 ring-white/20">
+                <p class="text-[10px] font-black uppercase tracking-wide text-blue-100">Empresa asignada</p>
+                <p class="mt-1 font-black">{{ registration.empresa.nombre }}</p>
+            </div>
+        </header>
+
+        {% if error %}<div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 font-bold text-rose-800">{{ error }}</div>{% endif %}
+
+        <form method="post" enctype="multipart/form-data" class="space-y-5">{% csrf_token %}
+            {% include 'admin/conductores/_form.html' %}
+            <div class="sticky bottom-0 -mx-3 border-t border-slate-200 bg-white/95 px-3 py-3 shadow-[0_-12px_30px_-20px_rgba(15,23,42,.5)] backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border sm:p-4">
+                <button type="submit" class="min-h-12 w-full rounded-xl bg-blue-600 px-5 py-3 text-base font-black text-white shadow-lg shadow-blue-900/20 transition active:scale-[.99]">Guardar mi registro</button>
+            </div>
+        </form>
+    </main>
+</body>
+</html>

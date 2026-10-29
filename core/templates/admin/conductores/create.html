@@ -1,0 +1,104 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+{% url 'app_admin:conductores_list' as conductores_url %}
+<div class="mx-auto max-w-6xl px-3 py-5 sm:px-4">
+    <form data-saving-message="Guardando conductor…" method="post" enctype="multipart/form-data" class="space-y-6">
+        {% csrf_token %}
+        {% include 'admin/conductores/_form.html' %}
+        <section data-registration-link-panel hidden class="rounded-xl border border-blue-200 bg-blue-50 p-4">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                    <p class="text-xs font-black uppercase tracking-[.18em] text-blue-700">Enlace de registro</p>
+                    <p data-registration-link-meta class="mt-1 text-sm font-semibold text-slate-600"></p>
+                </div>
+                <span data-registration-link-status class="rounded-lg bg-white px-3 py-2 text-xs font-black text-blue-700 ring-1 ring-blue-200">Esperando registro</span>
+            </div>
+            <input data-registration-link-url readonly class="mt-3 w-full rounded-lg border border-blue-200 bg-white px-3 py-3 text-sm font-bold text-slate-700">
+        </section>
+        <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+            <a href="{{ conductores_url }}"
+               onclick="event.preventDefault(); window.smartBack(this.href)"
+               class="inline-flex items-center justify-center rounded-2xl bg-slate-100 px-6 py-3 text-sm font-black text-slate-700">
+                Cancelar
+            </a>
+            <button type="button" data-generate-registration-link data-endpoint="{% url 'app_admin:conductor_registration_link_create' %}" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-cyan-50 px-6 py-3 text-sm font-black text-cyan-800 ring-1 ring-cyan-300 transition hover:bg-cyan-100">
+                Generar link de registro
+            </button>
+            <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 5h11l3 3v11H5V5zm3 0v6h8V5M8 19v-5h8v5" />
+                </svg>
+                <span data-submit-label role="status" aria-live="polite">Guardar conductor</span>
+            </button>
+        </div>
+    </form>
+</div>
+{% include 'admin/conductores/_saving.html' %}
+<script>
+(() => {
+    const form = document.querySelector('form[enctype="multipart/form-data"]');
+    const generate = document.querySelector('[data-generate-registration-link]');
+    const panel = document.querySelector('[data-registration-link-panel]');
+    const urlInput = document.querySelector('[data-registration-link-url]');
+    const meta = document.querySelector('[data-registration-link-meta]');
+    const status = document.querySelector('[data-registration-link-status]');
+    let statusTimer = null;
+
+    const pollStatus = (statusUrl) => {
+        clearInterval(statusTimer);
+        statusTimer = setInterval(async () => {
+            try {
+                const response = await fetch(statusUrl, {headers: {'X-Requested-With': 'XMLHttpRequest'}});
+                if (!response.ok) return;
+                const data = await response.json();
+                if (data.utilizado) {
+                    clearInterval(statusTimer);
+                    status.textContent = 'Registro completado';
+                    status.className = 'rounded-lg bg-emerald-100 px-3 py-2 text-xs font-black text-emerald-800 ring-1 ring-emerald-300';
+                    setTimeout(() => {
+                        const detail = new URL(data.detail_url, window.location.origin);
+                        detail.searchParams.set('modal', '1');
+                        window.location.assign(detail.pathname + detail.search);
+                    }, 700);
+                } else if (data.vencido) {
+                    clearInterval(statusTimer);
+                    status.textContent = 'Enlace vencido';
+                }
+            } catch (_) {}
+        }, 4000);
+    };
+
+    generate.addEventListener('click', async () => {
+        const company = form.querySelector('[name="empresa_id"]');
+        if (!company.value) {
+            company.focus();
+            alert('Selecciona primero la empresa del conductor.');
+            return;
+        }
+        generate.disabled = true;
+        generate.textContent = 'Generando…';
+        try {
+            const body = new FormData();
+            body.append('empresa_id', company.value);
+            body.append('csrfmiddlewaretoken', form.querySelector('[name="csrfmiddlewaretoken"]').value);
+            const response = await fetch(generate.dataset.endpoint, {method: 'POST', body});
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'No se pudo generar el enlace.');
+            urlInput.value = data.url;
+            meta.textContent = `${data.empresa} · Disponible hasta ${data.vence_en}`;
+            panel.hidden = false;
+            status.textContent = 'Esperando registro';
+            pollStatus(data.status_url);
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            generate.disabled = false;
+            generate.textContent = 'Generar otro link';
+        }
+    });
+
+    window.addEventListener('pagehide', () => clearInterval(statusTimer));
+})();
+</script>
+{% endblock %}

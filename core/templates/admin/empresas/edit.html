@@ -1,0 +1,30 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-8">
+    <form data-saving-message="Actualizando empresa…" method="post" class="space-y-6 rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
+        {% csrf_token %}
+        <div>
+            <p class="metric-label text-blue-600">Editar</p>
+            <h1 class="text-3xl font-black text-slate-950">Editar empresa</h1>
+            <p class="mt-1 text-slate-500">Actualiza los datos generales de la empresa.</p>
+        </div>
+        {% for message in messages %}<div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">{{ message }}</div>{% endfor %}
+        <div class="rounded-2xl border border-blue-100 bg-blue-50 p-5">
+            <label class="metric-label text-blue-600">Razón social </label>
+            <input name="nombre" required value="{{ empresa.nombre }}" class="mt-2 min-h-12 w-full rounded-2xl border border-blue-200 bg-white px-4 font-bold outline-none focus:border-blue-500">
+        </div>
+        <label class="flex items-center gap-3 rounded-2xl border border-slate-200 p-4 font-bold">
+            <input type="checkbox" name="activo" {% if empresa.activo %}checked{% endif %} class="h-5 w-5">
+            Empresa activa
+        </label>
+        <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+            <a href="{% url 'app_admin:empresas_list' %}"
+               onclick="event.preventDefault(); window.smartBack(this.href)"
+               class="rounded-2xl bg-slate-100 px-5 py-3 text-sm font-black text-slate-700">Cancelar</a>
+            <button type="submit" class="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-black text-white"><span data-submit-label role="status" aria-live="polite">Actualizar empresa</span></button>
+        </div>
+    </form>
+</div>
+{% include 'admin/_saving.html' %}
+{% endblock %}

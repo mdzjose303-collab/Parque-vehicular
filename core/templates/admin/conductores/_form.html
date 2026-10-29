@@ -1,0 +1,205 @@
+<style>
+    .driver-form-title {
+        align-items: center;
+        display: flex;
+        font-size: .95rem;
+        font-weight: 900;
+        gap: .65rem;
+        letter-spacing: 0;
+        margin-bottom: .9rem;
+    }
+
+    .driver-form-label {
+        color: #404040;
+        display: block;
+        font-size: .72rem;
+        font-weight: 900;
+        letter-spacing: .07em;
+        margin: 0 0 .45rem .2rem;
+        text-transform: uppercase;
+    }
+
+    .driver-form-control {
+        background: rgba(249, 250, 251, .86);
+        border: 1px solid #cbd5e1;
+        border-radius: .75rem;
+        color: #111827;
+        font-size: .88rem;
+        font-weight: 800;
+        min-height: 2.55rem;
+        padding: .55rem .85rem;
+        width: 100%;
+    }
+
+    .driver-form-control:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+        outline: none;
+    }
+
+    .driver-form-card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: .9rem;
+        box-shadow: 0 16px 34px -28px rgba(15, 23, 42, .55);
+        padding: 1rem;
+    }
+
+    .driver-file-zone {
+        align-items: center;
+        background: #eff6ff;
+        border: 1px dashed #93c5fd;
+        border-radius: .75rem;
+        color: #1d4ed8;
+        cursor: pointer;
+        display: flex;
+        font-size: .82rem;
+        font-weight: 900;
+        gap: .65rem;
+        min-height: 2.55rem;
+        padding: .55rem .85rem;
+    }</style>
+
+{% firstof request.POST.empresa_id conductor.empresa_id as selected_empresa %}
+{% firstof request.POST.nombre conductor.nombre as selected_nombre %}
+{% firstof request.POST.tipo_licencia conductor.tipo_licencia as selected_tipo_licencia %}
+{% firstof request.POST.licencia_numero conductor.licencia_numero as selected_licencia_numero %}
+{% firstof request.POST.licencia_emision as post_licencia_emision %}
+{% firstof request.POST.licencia_vencimiento as post_licencia_vencimiento %}
+{% firstof request.POST.tipo_sangre conductor.tipo_sangre as selected_tipo_sangre %}
+{% firstof request.POST.restricciones conductor.restricciones as selected_restricciones %}
+
+<div class="space-y-5">
+    {% for message in messages %}
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-[1.05fr_.95fr]">
+        <section class="driver-form-card">
+            <h4 class="driver-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7Z" />
+                    </svg>
+                </span>
+                Datos del conductor
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <div>
+                    <label class="driver-form-label">Empresa</label>
+                    <select name="empresa_id" required class="driver-form-control">
+                        <option value="">Seleccione empresa</option>
+                        {% for empresa in empresas %}
+                            <option value="{{ empresa.id }}" {% if selected_empresa|stringformat:'s' == empresa.id|stringformat:'s' %}selected{% endif %}>{{ empresa.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="md:col-span-2 xl:col-span-1">
+                    <label class="driver-form-label">Nombre</label>
+                    <input type="text" name="nombre" required value="{{ selected_nombre|default:'' }}" placeholder="Ej. Juan Perez" class="driver-form-control">
+                </div>
+
+
+                <div class="md:col-span-2">
+                    <label class="driver-form-label">Foto de rostro{% if public_registration %} (opcional){% endif %}</label>
+                    {% include 'admin/conductores/_foto.html' %}
+                    {% if is_edit and conductor.foto_rostro %}
+                        <label class="mt-3 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700">
+                            <input type="checkbox" name="quitar_foto_rostro" value="1" class="h-4 w-4 rounded border-rose-300 text-rose-600">
+                            <span>Quitar foto actual y borrar huella facial</span>
+                        </label>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="driver-form-card">
+            <h4 class="driver-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-5m-4 0V4a2 2 0 1 1 4 0v2m-4 0a2 2 0 1 0 4 0" />
+                    </svg>
+                </span>
+                Licencia de conducir
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="driver-form-label">Tipo licencia</label>
+                    <select name="tipo_licencia" class="driver-form-control">
+                        <option value="">Seleccione tipo</option>
+                        <option value="A" {% if selected_tipo_licencia == 'A' %}selected{% endif %}>Tipo A</option>
+                        <option value="B" {% if selected_tipo_licencia == 'B' %}selected{% endif %}>Tipo B</option>
+                        <option value="C" {% if selected_tipo_licencia == 'C' %}selected{% endif %}>Tipo C</option>
+                        <option value="D" {% if selected_tipo_licencia == 'D' %}selected{% endif %}>Tipo D</option>
+                        <option value="E" {% if selected_tipo_licencia == 'E' %}selected{% endif %}>Tipo E</option>
+                        <option value="Federal" {% if selected_tipo_licencia == 'Federal' %}selected{% endif %}>Federal</option>
+                        <option value="Permiso" {% if selected_tipo_licencia == 'Permiso' %}selected{% endif %}>Permiso</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="driver-form-label">No. licencia</label>
+                    <input type="text" name="licencia_numero" value="{{ selected_licencia_numero|default:'' }}" class="driver-form-control">
+                </div>
+                <div>
+                    <label class="driver-form-label">Emision</label>
+                    <input type="date" name="licencia_emision" value="{% if post_licencia_emision %}{{ post_licencia_emision }}{% else %}{{ conductor.licencia_emision|date:'Y-m-d' }}{% endif %}" class="driver-form-control">
+                </div>
+                <div>
+                    <label class="driver-form-label">Vencimiento</label>
+                    <input type="date" name="licencia_vencimiento" value="{% if post_licencia_vencimiento %}{{ post_licencia_vencimiento }}{% else %}{{ conductor.licencia_vencimiento|date:'Y-m-d' }}{% endif %}" class="driver-form-control">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="driver-form-label">Imagen de la licencia{% if public_registration %} (opcional){% endif %}</label>
+                    {% include 'admin/conductores/_licencia_foto.html' %}
+                    {% if is_edit and conductor.licencia_imagen %}
+                        <label class="mt-3 flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700">
+                            <input type="checkbox" name="quitar_licencia_imagen" value="1" class="h-4 w-4 rounded border-rose-300 text-rose-600">
+                            <span>Quitar imagen actual de la licencia</span>
+                        </label>
+                    {% endif %}
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5">
+        <section class="driver-form-card">
+            <h4 class="driver-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-red-100 text-red-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s7-4.5 7-11a4 4 0 0 0-7-2.65A4 4 0 0 0 5 10c0 6.5 7 11 7 11Z" />
+                    </svg>
+                </span>
+                Datos medicos y restricciones
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-[220px_1fr]">
+                <div>
+                    <label class="driver-form-label">Tipo sangre</label>
+                    <select name="tipo_sangre" class="driver-form-control">
+                        <option value="">Seleccione</option>
+                        <option value="A+" {% if selected_tipo_sangre == 'A+' %}selected{% endif %}>A+</option>
+                        <option value="A-" {% if selected_tipo_sangre == 'A-' %}selected{% endif %}>A-</option>
+                        <option value="B+" {% if selected_tipo_sangre == 'B+' %}selected{% endif %}>B+</option>
+                        <option value="B-" {% if selected_tipo_sangre == 'B-' %}selected{% endif %}>B-</option>
+                        <option value="AB+" {% if selected_tipo_sangre == 'AB+' %}selected{% endif %}>AB+</option>
+                        <option value="AB-" {% if selected_tipo_sangre == 'AB-' %}selected{% endif %}>AB-</option>
+                        <option value="O+" {% if selected_tipo_sangre == 'O+' %}selected{% endif %}>O+</option>
+                        <option value="O-" {% if selected_tipo_sangre == 'O-' %}selected{% endif %}>O-</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="driver-form-label">Restricciones</label>
+                    <textarea name="restricciones" rows="2" placeholder="Ej. Usa lentes, alergias, incapacidad temporal." class="driver-form-control min-h-20">{{ selected_restricciones|default:'' }}</textarea>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+
+

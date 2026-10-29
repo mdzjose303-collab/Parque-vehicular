@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+    {% include 'tablet/_head.html' %}
+    <title>Tablet - Registrar movimiento</title>
+    <style>
+        #mapa-destino { min-height: 280px; height: 280px; border-radius: 1.25rem; overflow: hidden; z-index: 0; }
+        #sugerencias-destino {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            z-index: 30;
+            margin-top: .5rem;
+            max-height: 18rem;
+            overflow-y: auto;
+            border-radius: 1rem;
+            border: 1px solid #cbd5e1;
+            background: white;
+            box-shadow: 0 18px 45px rgba(15, 23, 42, .16);
+        }
+        #sugerencias-destino li {
+            cursor: pointer;
+            padding: .85rem 1rem;
+            font-weight: 800;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        #sugerencias-destino li:hover { background: #eff6ff; }
+        #sugerencias-destino li:last-child { border-bottom: 0; }
+        #sugerencias-destino li.sug-info {
+            cursor: default;
+            color: #64748b;
+        }
+        #sugerencias-destino li.sug-info:hover { background: white; }
+        .sug-secundario {
+            margin-top: .15rem;
+            color: #94a3b8;
+            font-size: .75rem;
+            font-weight: 700;
+        }
+        .leaflet-popup-content-wrapper { border-radius: 1rem !important; font-weight: 700; }
+        .leaflet-container { font-family: inherit; }
+        #input-destino-texto.confirmado { color: #047857; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950">
+    <main class="min-h-screen w-full px-4 pb-32 pt-6 sm:px-6 lg:px-8 xl:px-10">
+        <header class="mb-6 flex flex-col gap-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="text-xs font-black uppercase tracking-widest text-blue-600">{{ conductor.nombre }}</p>
+                <h1 class="mt-1 text-3xl font-black">Cual es el motivo de la salida?</h1>
+            </div>
+            <div class="rounded-2xl bg-emerald-50 px-5 py-3 text-right">
+                <p class="text-xs font-black uppercase text-emerald-600">Vehiculo</p>
+                <p class="text-2xl font-black text-emerald-700">{{ vehiculo.placas }}</p>
+            </div>
+        </header>
+
+        {% if messages %}
+            <div class="mb-6 space-y-3">
+                {% for message in messages %}
+                    <div class="rounded-2xl border border-red-300 bg-red-50 px-5 py-4 font-bold text-red-800">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% if serviciosExternos %}
+            <section class="mb-6 rounded-3xl border border-blue-200 bg-blue-50/70 p-5 shadow-sm sm:p-6">
+                <p class="text-xs font-black uppercase tracking-[0.2em] text-blue-600">Reporte de servicios</p>
+                <h2 class="mt-1 text-2xl font-black">Ubicaciones sugeridas</h2>
+                <p class="mt-1 font-medium text-slate-500">Puedes precargar una ubicacion del otro sistema y corregirla si hace falta.</p>
+
+                <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {% for servicio in serviciosExternos %}
+                        <button type="button"
+                            class="servicio-sugerido rounded-2xl border-2 border-blue-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-blue-500 hover:shadow-lg"
+                            data-servicio-id="{{ servicio.id }}"
+                            data-servicio-motivo="{{ servicio.motivo }}"
+                            data-servicio-destino="{{ servicio.destino }}"
+                            data-servicio-descripcion="{{ servicio.descripcion|default:'' }}"
+                            data-servicio-lat="{{ servicio.lat|default:'' }}"
+                            data-servicio-lng="{{ servicio.lng|default:'' }}">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="text-xs font-black uppercase tracking-widest text-blue-600">{{ servicio.folio|default:servicio.id }}</p>
+                                    <h3 class="mt-1 text-lg font-black">{{ servicio.motivo }}</h3>
+                                </div>
+                                <span class="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-black uppercase text-emerald-700">Usar</span>
+                            </div>
+                            <p class="mt-3 text-sm font-bold text-slate-600">{{ servicio.destino }}</p>
+                            {% if servicio.descripcion %}
+                                <p class="mt-1 text-xs font-medium text-slate-400">{{ servicio.descripcion }}</p>
+                            {% endif %}
+                        </button>
+                    {% endfor %}
+                </div>
+            </section>
+        {% endif %}
+
+        <form method="POST" action="{% url 'tablet:movimiento_manual_guardar' vehiculo_id=vehiculo.id %}"
+              class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            {% csrf_token %}
+            <input type="hidden" name="servicio_id" id="servicio-id-hidden">
+            <input type="hidden" name="destino" id="destino-hidden" required>
+
+            <h2 class="text-2xl font-black">Registrar movimiento</h2>
+            <p class="mt-2 font-medium text-slate-500">Completa o confirma la informacion sobre el traslado.</p>
+
+            <div class="mt-7 grid gap-5 lg:grid-cols-2">
+                <label class="block">
+                    <span class="text-sm font-black text-slate-700">Motivo </span>
+                    <select name="motivo" id="select-motivo" required class="mt-2 min-h-14 w-full rounded-2xl border-2 border-slate-300 bg-slate-50 px-4 font-bold">
+                        <option value="">Selecciona una opcion...</option>
+                        {% for key, label in motivos_manuales.items %}
+                            <option value="{{ key }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label class="block">
+                    <span class="text-sm font-black text-slate-700">Descripcion o indicaciones</span>
+                    <textarea name="descripcion" id="descripcion-movimiento" rows="3"
+                              class="mt-2 w-full rounded-2xl border-2 border-slate-300 bg-slate-50 p-4 font-medium"
+                              placeholder="Opcional, excepto si eliges Otro."></textarea>
+                </label>
+            </div>
+
+            <div class="mt-6">
+                <span class="text-sm font-black text-slate-700">Destino </span>
+                <p class="mt-0.5 text-xs font-medium text-slate-400">Busca el lugar, usa una ubicacion sugerida o haz clic en el mapa.</p>
+
+                <div class="relative mt-2">
+                    <div class="flex items-center gap-3 rounded-2xl border-2 border-slate-300 bg-slate-50 px-4 transition-colors focus-within:border-emerald-500">
+                        <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z"/>
+                        </svg>
+                        <input id="input-destino-texto" type="text" autocomplete="off" placeholder="Busca una direccion, colonia o lugar..."
+                               class="min-h-14 w-full bg-transparent font-bold outline-none placeholder:font-medium placeholder:text-slate-400">
+                        <svg id="icono-confirmado" class="hidden h-5 w-5 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 13 4 4L19 7"/>
+                        </svg>
+                    </div>
+                    <ul id="sugerencias-destino" class="hidden"></ul>
+                </div>
+
+                <div class="mt-3 overflow-hidden rounded-[1.25rem] border-2 border-slate-200 shadow-sm">
+                    <div id="mapa-destino"></div>
+                    <div class="flex items-center gap-2 bg-slate-50 px-4 py-2.5">
+                        <svg class="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 21s-7-4.4-7-11a7 7 0 0 1 14 0c0 6.6-7 11-7 11Z"/><circle cx="12" cy="10" r="2"/>
+                        </svg>
+                        <p class="text-xs font-semibold text-slate-400">Haz clic en el mapa o arrastra el marcador para seleccionar el destino exacto.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <a href="{% url 'tablet:identidad_confirmada' vehiculo_id=vehiculo.id %}"
+                   class="flex min-h-16 items-center justify-center rounded-2xl bg-slate-100 px-6 font-black text-slate-700 transition hover:bg-slate-200">
+                    Volver
+                </a>
+                <button type="submit"
+                    class="flex min-h-16 items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-8 text-lg font-black text-white shadow-lg shadow-emerald-500/25 transition active:scale-[0.98] hover:bg-emerald-700">
+                    Continuar
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 5 7 7-7 7" />
+                    </svg>
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+    <script>
+        const DEFAULT_LAT = 22.15;
+        const DEFAULT_LNG = -100.97;
+        const DEFAULT_ZOOM = 5;
+        const ZOOM_SELECTED = 15;
+        const SEARCH_LIMIT = 12;
+        const MEXICO_VIEWBOX = '-118.45,32.72,-86.70,14.53';
+        const inputTexto = document.getElementById('input-destino-texto');
+        const inputHidden = document.getElementById('destino-hidden');
+        const servicioHidden = document.getElementById('servicio-id-hidden');
+        const descripcion = document.getElementById('descripcion-movimiento');
+        const select = document.getElementById('select-motivo');
+        const listaSug = document.getElementById('sugerencias-destino');
+        const iconoOk = document.getElementById('icono-confirmado');
+
+        const map = L.map('mapa-destino', { zoomControl: true }).setView([DEFAULT_LAT, DEFAULT_LNG], DEFAULT_ZOOM);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            subdomains: 'abc',
+            maxZoom: 19,
+            updateWhenIdle: true,
+            keepBuffer: 2,
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const icono = L.divIcon({
+            html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#10b981" width="36" height="36"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>`,
+            className: '',
+            iconSize: [36, 36],
+            iconAnchor: [18, 36],
+        });
+        let marker = null;
+        let debounceTimer = null;
+
+        function setDestination(text) {
+            const value = (text || '').trim();
+            inputHidden.value = value;
+            inputTexto.value = value;
+            inputTexto.classList.toggle('confirmado', Boolean(value));
+            iconoOk.classList.toggle('hidden', !value);
+        }
+
+        function clearConfirmed() {
+            inputHidden.value = '';
+            inputTexto.classList.remove('confirmado');
+            iconoOk.classList.add('hidden');
+        }
+
+        function closeSuggestions() {
+            listaSug.classList.add('hidden');
+            listaSug.innerHTML = '';
+        }
+
+        function showSuggestionMessage(message) {
+            listaSug.innerHTML = `<li class="sug-info">${message}</li>`;
+            listaSug.classList.remove('hidden');
+        }
+
+        function normalizeSuggestionKey(result) {
+            const lat = Number.parseFloat(result.lat).toFixed(5);
+            const lon = Number.parseFloat(result.lon).toFixed(5);
+            const name = (result.display_name || '').toLowerCase().slice(0, 80);
+            return `${lat}|${lon}|${name}`;
+        }
+
+        function buildSearchUrl(query) {
+            const params = new URLSearchParams({
+                format: 'jsonv2',
+                limit: String(SEARCH_LIMIT),
+                'accept-language': 'es',
+                addressdetails: '1',
+                namedetails: '1',
+                extratags: '1',
+                countrycodes: 'mx',
+                viewbox: MEXICO_VIEWBOX,
+                bounded: '0',
+                q: query,
+            });
+            return `https://nominatim.openstreetmap.org/search?${params.toString()}`;
+        }
+
+        function searchDestinations(query) {
+            const queries = [query];
+            if (!/mexico|méxico/i.test(query)) {
+                queries.push(`${query}, México`);
+            }
+
+            return Promise.allSettled(queries.map((term) => (
+                fetch(buildSearchUrl(term), { headers: { 'Accept-Language': 'es' } })
+                    .then((response) => response.ok ? response.json() : [])
+            ))).then((responses) => {
+                const unique = new Map();
+                responses.forEach((response) => {
+                    if (response.status !== 'fulfilled' || !Array.isArray(response.value)) return;
+                    response.value.forEach((result) => {
+                        if (!result.lat || !result.lon || !result.display_name) return;
+                        unique.set(normalizeSuggestionKey(result), result);
+                    });
+                });
+                return Array.from(unique.values()).slice(0, SEARCH_LIMIT);
+            });
+        }
+
+        function placeMarker(lat, lng, label) {
+            if (marker) marker.remove();
+            marker = L.marker([lat, lng], { icon: icono, draggable: true }).addTo(map);
+            if (label) marker.bindPopup(`<strong>${label}</strong>`).openPopup();
+            marker.on('dragend', (event) => {
+                const pos = event.target.getLatLng();
+                reverseGeocode(pos.lat, pos.lng);
+            });
+        }
+
+        function focusDestination(destino, lat, lng) {
+            const latNum = parseFloat(lat);
+            const lngNum = parseFloat(lng);
+            if (!Number.isNaN(latNum) && !Number.isNaN(lngNum)) {
+                map.setView([latNum, lngNum], ZOOM_SELECTED);
+                placeMarker(latNum, lngNum, destino);
+                setTimeout(() => map.invalidateSize(), 150);
+            }
+        }
+
+        function reverseGeocode(lat, lng) {
+            const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`, {
+                headers: { 'Accept-Language': 'es' }
+            })
+                .then((response) => response.json())
+                .then((data) => {
+                    const address = data.display_name || fallback;
+                    setDestination(address);
+                    if (marker) marker.setPopupContent(`<strong>${address}</strong>`).openPopup();
+                })
+                .catch(() => setDestination(fallback));
+        }
+
+        document.querySelectorAll('.servicio-sugerido').forEach((button) => {
+            button.addEventListener('click', () => {
+                servicioHidden.value = button.dataset.servicioId || '';
+                descripcion.value = button.dataset.servicioDescripcion || '';
+                const motivo = (button.dataset.servicioMotivo || '').toLowerCase();
+                if (motivo.includes('levant')) select.value = 'LEVANTAMIENTO';
+                else if (motivo.includes('instal')) select.value = 'INSTALACION';
+                else select.value = 'OTRO';
+                setDestination(button.dataset.servicioDestino || '');
+                focusDestination(button.dataset.servicioDestino || '', button.dataset.servicioLat || '', button.dataset.servicioLng || '');
+                document.querySelectorAll('.servicio-sugerido').forEach((item) => {
+                    item.classList.remove('border-emerald-500', 'ring-4', 'ring-emerald-100');
+                });
+                button.classList.add('border-emerald-500', 'ring-4', 'ring-emerald-100');
+                inputTexto.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+        });
+
+        map.on('click', (event) => {
+            servicioHidden.value = '';
+            placeMarker(event.latlng.lat, event.latlng.lng, null);
+            reverseGeocode(event.latlng.lat, event.latlng.lng);
+        });
+
+        inputTexto.addEventListener('change', (event) => {
+            setDestination(event.target.value);
+        });
+
+        inputTexto.addEventListener('input', function () {
+            clearConfirmed();
+            const query = this.value.trim();
+            clearTimeout(debounceTimer);
+            if (query.length < 4) {
+                closeSuggestions();
+                return;
+            }
+
+            debounceTimer = setTimeout(() => {
+                showSuggestionMessage('Buscando opciones...');
+                searchDestinations(query)
+                    .then((results) => {
+                        listaSug.innerHTML = '';
+                        if (!Array.isArray(results) || !results.length) {
+                            showSuggestionMessage('No se encontraron coincidencias. Intenta con nombre, colonia, ciudad y estado.');
+                            return;
+                        }
+                        results.forEach((result) => {
+                            const li = document.createElement('li');
+                            const parts = (result.display_name || '').split(',');
+                            const principal = result.main_text || parts.shift() || result.display_name;
+                            const secundario = result.secondary_text || parts.join(',').trim();
+                            li.innerHTML = `<div>${principal}</div><div class="sug-secundario">${secundario}</div>`;
+                            li.addEventListener('click', () => {
+                                setDestination(result.display_name);
+                                closeSuggestions();
+                                const lat = parseFloat(result.lat);
+                                const lng = parseFloat(result.lon);
+                                map.setView([lat, lng], ZOOM_SELECTED);
+                                placeMarker(lat, lng, principal);
+                            });
+                            listaSug.appendChild(li);
+                        });
+                        listaSug.classList.remove('hidden');
+                    })
+                    .catch(closeSuggestions);
+            }, 450);
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!event.target.closest('#sugerencias-destino') && event.target !== inputTexto) {
+                closeSuggestions();
+            }
+        });
+
+        setTimeout(() => map.invalidateSize(), 250);
+    </script>
+</body>
+</html>

@@ -1,0 +1,371 @@
+<style>
+    .vehicle-form-title {
+        align-items: center;
+        display: flex;
+        font-size: .78rem;
+        font-weight: 900;
+        gap: .5rem;
+        letter-spacing: 0;
+        margin-bottom: 1rem;
+    }
+
+    .vehicle-form-label {
+        color: #525252;
+        display: block;
+        font-size: .72rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        margin: 0 0 .45rem .25rem;
+        text-transform: uppercase;
+    }
+
+    .vehicle-form-control {
+        background: rgba(249, 250, 251, .82);
+        border: 1px solid #cbd5e1;
+        border-radius: .75rem;
+        color: #111827;
+        font-size: .86rem;
+        font-weight: 800;
+        min-height: 2.75rem;
+        padding: .65rem .9rem;
+        width: 100%;
+    }
+
+    .vehicle-form-control:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+        outline: none;
+    }
+
+    .vehicle-form-card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: .9rem;
+        box-shadow: 0 16px 34px -28px rgba(15, 23, 42, .55);
+        padding: 1.15rem;
+    }
+
+    .vehicle-toggle-track {
+        background: #e5e7eb;
+        border-radius: 999px;
+        display: block;
+        height: 1.25rem;
+        position: relative;
+        transition: background .2s ease;
+        width: 2.5rem;
+    }
+
+    .vehicle-toggle-track::after {
+        background: #fff;
+        border-radius: 999px;
+        box-shadow: 0 1px 4px rgba(15, 23, 42, .18);
+        content: "";
+        height: 1rem;
+        left: .125rem;
+        position: absolute;
+        top: .125rem;
+        transition: transform .2s ease;
+        width: 1rem;
+    }
+
+    .vehicle-toggle-input:checked + .vehicle-toggle-track {
+        background: #2563eb;
+    }
+
+    .vehicle-toggle-input:checked + .vehicle-toggle-track::after {
+        transform: translateX(1.25rem);
+    }
+</style>
+
+{% firstof request.POST.marca vehiculo.marca as selected_marca %}
+{% firstof request.POST.nombre_vehiculo vehiculo.nombre_vehiculo as selected_nombre %}
+{% firstof request.POST.tipo_vehiculo vehiculo.tipo_vehiculo as selected_tipo %}
+{% firstof request.POST.color vehiculo.color as selected_color %}
+{% firstof request.POST.placas vehiculo.placas as selected_placas %}
+{% firstof request.POST.empresa_propietaria_id vehiculo.empresa_propietaria_id as selected_empresa %}
+{% firstof request.POST.caja_largo vehiculo.caja_largo as selected_caja_largo %}
+{% firstof request.POST.caja_ancho vehiculo.caja_ancho as selected_caja_ancho %}
+{% firstof request.POST.caja_alto vehiculo.caja_alto as selected_caja_alto %}
+{% firstof request.POST.numero_serie vehiculo.numero_serie as selected_numero_serie %}
+{% firstof request.POST.kilometraje_actual vehiculo.kilometraje_actual '0' as selected_kilometraje %}
+{% firstof request.POST.credito_modelo_3d_url vehiculo.credito_modelo_3d_url as selected_credito_modelo_url %}
+{% firstof request.POST.credito_autor_3d_url vehiculo.credito_autor_3d_url as selected_credito_autor_url %}
+{% firstof request.POST.credito_plataforma_3d_url vehiculo.credito_plataforma_3d_url as selected_credito_plataforma_url %}
+{% firstof request.POST.credito_licencia_3d vehiculo.credito_licencia_3d as selected_credito_licencia %}
+{% firstof request.POST.credito_modificaciones_3d vehiculo.credito_modificaciones_3d as selected_credito_modificaciones %}
+{% firstof request.POST.combustible_actual vehiculo.combustible_actual '100' as selected_combustible %}
+{% firstof request.POST.derecho_vehicular_anual vehiculo.derecho_vehicular_anual as selected_derecho %}
+{% firstof request.POST.estado vehiculo.estado 'DISPONIBLE' as selected_estado %}
+{% firstof request.POST.descripcion vehiculo.descripcion as selected_descripcion %}
+<div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_320px]" x-data="{ tieneCaja: {% if request.POST.tiene_caja or vehiculo.tiene_caja %}true{% else %}false{% endif %} }">
+    <div class="space-y-6">
+        <section class="vehicle-form-card">
+            <h4 class="vehicle-form-title text-slate-950">
+                <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />
+                </svg>
+                Datos Generales
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="vehicle-form-label">Marca </label>
+                    <select name="marca" required class="vehicle-form-control">
+                        <option value="">Seleccione...</option>
+                        <option value="Toyota" {% if selected_marca == 'Toyota' %}selected{% endif %}>Toyota</option>
+                        <option value="Honda" {% if selected_marca == 'Honda' %}selected{% endif %}>Honda</option>
+                        <option value="Nissan" {% if selected_marca == 'Nissan' %}selected{% endif %}>Nissan</option>
+                        <option value="Mazda" {% if selected_marca == 'Mazda' %}selected{% endif %}>Mazda</option>
+                        <option value="Ford" {% if selected_marca == 'Ford' %}selected{% endif %}>Ford</option>
+                        <option value="Chevrolet" {% if selected_marca == 'Chevrolet' %}selected{% endif %}>Chevrolet</option>
+                        <option value="Volkswagen" {% if selected_marca == 'Volkswagen' %}selected{% endif %}>Volkswagen</option>
+                        <option value="BMW" {% if selected_marca == 'BMW' %}selected{% endif %}>BMW</option>
+                        <option value="Otros" {% if selected_marca == 'Otros' %}selected{% endif %}>Otros</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Nombre del vehiculo </label>
+                    <input type="text" name="nombre_vehiculo" required
+                           value="{{ selected_nombre|default:'' }}"
+                           placeholder="Ej. Chevy Pop, NP300, Hilux"
+                           class="vehicle-form-control">
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Tipo de vehiculo </label>
+                    <select name="tipo_vehiculo" required class="vehicle-form-control">
+                        <option value="">Seleccione...</option>
+                        <option value="SEDAN" {% if selected_tipo == 'SEDAN' %}selected{% endif %}>Sedan</option>
+                        <option value="HATCHBACK" {% if selected_tipo == 'HATCHBACK' %}selected{% endif %}>Hatchback</option>
+                        <option value="SUV" {% if selected_tipo == 'SUV' %}selected{% endif %}>SUV</option>
+                        <option value="PICK-UP" {% if selected_tipo == 'PICK-UP' %}selected{% endif %}>Pick-up</option>
+                        <option value="CAMIONETA" {% if selected_tipo == 'CAMIONETA' %}selected{% endif %}>Camioneta</option>
+                        <option value="CAMION" {% if selected_tipo == 'CAMION' %}selected{% endif %}>Camion</option>
+                        <option value="VAN" {% if selected_tipo == 'VAN' %}selected{% endif %}>Van</option>
+                        <option value="OTRO" {% if selected_tipo == 'OTRO' %}selected{% endif %}>Otro</option>
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="vehicle-form-label">Funciones permitidas del vehiculo </label>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        {% for clave,nombre in funcionesVehiculares.items %}
+                            <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 bg-white/80 p-3 shadow-sm transition hover:border-blue-300 hover:bg-blue-50/60">
+                                <input type="checkbox" name="funciones_vehiculares" value="{{ clave }}" {% if clave in selectedFunciones %}checked{% endif %}
+                                       class="mt-1 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                                <span class="text-sm font-black leading-snug text-slate-800">{{ nombre }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                    <p class="mt-1 text-[10px] font-semibold text-slate-500">Selecciona una o varias funciones. El vehiculo aparecera en tablet dentro de cada funcion marcada.</p>
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Color </label>
+                    <input type="text" name="color" required
+                           value="{{ selected_color|default:'' }}"
+                           placeholder="Ej. Blanco"
+                           class="vehicle-form-control">
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Placas </label>
+                    <input type="text" name="placas" required
+                           value="{{ selected_placas|default:'' }}"
+                           placeholder="Ej. ABC-123"
+                           class="vehicle-form-control text-center uppercase tracking-widest">
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="vehicle-form-label">Empresa propietaria </label>
+                    <select name="empresa_propietaria_id" required class="vehicle-form-control">
+                        <option value="">Seleccione empresa...</option>
+                        {% for empresa in empresas %}
+                            <option value="{{ empresa.id }}" {% if selected_empresa|stringformat:'s' == empresa.id|stringformat:'s' %}selected{% endif %}>{{ empresa.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="border-t border-slate-100 pt-4 sm:col-span-2">
+                    <div class="mb-4 flex items-center justify-between gap-4">
+                        <div>
+                            <span class="text-sm font-black text-slate-700">Cuenta con Caja de Carga?</span>
+                            <p class="mt-1 text-[10px] font-medium text-slate-500">Activa esta opcion para registrar las dimensiones de la caja.</p>
+                        </div>
+                        <label class="relative inline-flex cursor-pointer items-center">
+                            <input type="checkbox" name="tiene_caja" value="1" class="vehicle-toggle-input sr-only" x-model="tieneCaja">
+                            <span class="vehicle-toggle-track"></span>
+                        </label>
+                    </div>
+
+                    <div x-show="tieneCaja" x-transition class="grid grid-cols-3 gap-3 rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                        <div>
+                            <label class="mb-1 block text-center text-[9px] font-black uppercase text-slate-400">Largo (m)</label>
+                            <input type="number" step="0.01" name="caja_largo" value="{{ selected_caja_largo|default:'' }}" placeholder="0.00" class="vehicle-form-control text-center">
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-center text-[9px] font-black uppercase text-slate-400">Ancho (m)</label>
+                            <input type="number" step="0.01" name="caja_ancho" value="{{ selected_caja_ancho|default:'' }}" placeholder="0.00" class="vehicle-form-control text-center">
+                        </div>
+                        <div>
+                            <label class="mb-1 block text-center text-[9px] font-black uppercase text-slate-400">Alto (m)</label>
+                            <input type="number" step="0.01" name="caja_alto" value="{{ selected_caja_alto|default:'' }}" placeholder="0.00" class="vehicle-form-control text-center">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="vehicle-form-card">
+            <h4 class="vehicle-form-title text-slate-950">
+                <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 19h16M7 19V9m5 10V5m5 14v-7" />
+                </svg>
+                Operacion y Registro
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                    <label class="vehicle-form-label">No. de serie </label>
+                    <input type="text" name="numero_serie" required
+                           value="{{ selected_numero_serie|default:'' }}"
+                           placeholder="17 caracteres"
+                           class="vehicle-form-control uppercase">
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Km actual </label>
+                    <input type="number" name="kilometraje_actual" min="0" max="2147483647" step="1" required
+                           value="{{ selected_kilometraje }}"
+                           class="vehicle-form-control">
+                </div>
+
+                {% firstof request.POST.anio vehiculo.anio as selected_anio %}
+                {% firstof request.POST.numero_cilindros vehiculo.numero_cilindros as selected_cilindros %}
+                <div>
+                    <label for="anio_vehiculo" class="vehicle-form-label">Año del vehículo </label>
+                    <input id="anio_vehiculo" type="number" name="anio" min="1886" step="1" required value="{{ selected_anio }}" class="vehicle-form-control" placeholder="Ej. 2024">
+                </div>
+                <div>
+                    <label for="numero_cilindros" class="vehicle-form-label">Número de cilindros </label>
+                    <input id="numero_cilindros" type="number" name="numero_cilindros" min="1" max="32" step="1" required value="{{ selected_cilindros }}" class="vehicle-form-control" placeholder="Ej. 4">
+                </div>
+
+                {% firstof request.POST.tipo_combustible vehiculo.tipo_combustible as selected_tipo_combustible %}
+                <div>
+                    <label for="tipo_combustible" class="vehicle-form-label">Tipo de combustible </label>
+                    <select id="tipo_combustible" name="tipo_combustible" required class="vehicle-form-control">
+                        <option value="">Selecciona el combustible</option>
+                        <option value="MAGNA" {% if selected_tipo_combustible == 'MAGNA' %}selected{% endif %}>Magna</option>
+                        <option value="PREMIUM" {% if selected_tipo_combustible == 'PREMIUM' %}selected{% endif %}>Premium</option>
+                        <option value="DIESEL" {% if selected_tipo_combustible == 'DIESEL' %}selected{% endif %}>Diésel</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Combustible %</label>
+                    <input type="number" min="0" max="100" name="combustible_actual"
+                           value="{{ selected_combustible }}"
+                           class="vehicle-form-control">
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Derecho vehicular anual</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-black text-slate-400">$</span>
+                        <input type="number" step="0.01" name="derecho_vehicular_anual"
+                               value="{{ selected_derecho|default:'' }}"
+                               class="vehicle-form-control pl-7">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="vehicle-form-label">Estado operativo </label>
+                    <select name="estado" required class="vehicle-form-control">
+                        {% for estado in estados %}
+                            <option value="{{ estado }}" {% if selected_estado == estado or not selected_estado and estado == 'DISPONIBLE' %}selected{% endif %}>{{ estado }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="sm:col-span-2">
+                    <label class="vehicle-form-label">Notas / descripcion</label>
+                    <textarea name="descripcion" rows="2" class="vehicle-form-control min-h-20">{{ selected_descripcion|default:'' }}</textarea>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <aside class="space-y-6 md:sticky md:top-4">
+
+        <section class="vehicle-form-card">
+            <h4 class="vehicle-form-title text-slate-950">
+                <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3 4 7l8 4 8-4-8-4Zm-8 8 8 4 8-4M4 15l8 4 8-4" />
+                </svg>
+                Modelo 3D
+            </h4>
+
+            <label class="vehicle-form-label">Subir modelo GLB</label>
+            <input type="file" name="modelo_3d" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" class="vehicle-form-control text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200 file:px-3 file:py-2 file:text-xs file:font-black file:text-slate-800">
+            <p class="mt-2 text-[10px] font-semibold text-slate-500">
+                {% if vehiculo.modelo_3d %}
+                    Original: {{ vehiculo.modelo_3d|cut:"vehiculos/modelos_3d/" }}
+                    {% if vehiculo.modelo_3d_tablet %}<br>Tablet optimizada: {{ vehiculo.modelo_3d_tablet|cut:"vehiculos/modelos_3d/" }}.{% endif %}
+                {% else %}
+                    Opcional. Se recomienda formato GLB para conservar materiales y texturas.
+                {% endif %}
+                <br>Al guardar, el sistema conserva el original y crea automaticamente una copia ligera para Tablet. El proceso puede tardar algunos segundos.
+            </p>
+
+            <details class="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4" {% if selected_credito_modelo_url or selected_credito_autor_url %}open{% endif %}>
+                <summary class="cursor-pointer text-xs font-black uppercase tracking-[0.08em] text-blue-700">Créditos y licencia del modelo</summary>
+                <div class="mt-4 space-y-3">
+                    <div>
+                        <label class="vehicle-form-label">Enlace del modelo</label>
+                        <input type="url" name="credito_modelo_3d_url" value="{{ selected_credito_modelo_url|default:'' }}" placeholder="https://sketchfab.com/3d-models/..." class="vehicle-form-control">
+                    </div>
+                    <div>
+                        <label class="vehicle-form-label">Enlace del autor</label>
+                        <input type="url" name="credito_autor_3d_url" value="{{ selected_credito_autor_url|default:'' }}" placeholder="https://sketchfab.com/autor" class="vehicle-form-control">
+                    </div>
+                    <div>
+                        <label class="vehicle-form-label">Enlace de la plataforma</label>
+                        <input type="url" name="credito_plataforma_3d_url" value="{{ selected_credito_plataforma_url|default:'' }}" placeholder="https://sketchfab.com/" class="vehicle-form-control">
+                    </div>
+                    <div>
+                        <label class="vehicle-form-label">Licencia</label>
+                        <input type="text" name="credito_licencia_3d" value="{{ selected_credito_licencia|default:'' }}" placeholder="Ej. CC Attribution Creative Commons" maxlength="150" class="vehicle-form-control">
+                    </div>
+                    <div>
+                        <label class="vehicle-form-label">Modificaciones realizadas</label>
+                        <textarea name="credito_modificaciones_3d" rows="3" placeholder="Ej. Se cambiaron las texturas de la carrocería" class="vehicle-form-control">{{ selected_credito_modificaciones|default:'' }}</textarea>
+                    </div>
+                    <p class="text-[10px] font-semibold text-slate-500">Estos datos son opcionales, pero deben capturarse cuando la licencia del modelo exige atribución.</p>
+                </div>
+            </details>
+        </section>
+
+        <section class="vehicle-form-card">
+            <h4 class="vehicle-form-title text-slate-950">Fotografías del vehículo real</h4>
+            <label class="vehicle-form-label">Agregar fotografías (máximo 4)</label>
+            <input type="file" name="fotos_vehiculo" accept="image/jpeg,image/png" multiple class="vehicle-form-control text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200 file:px-3 file:py-2 file:text-xs file:font-black file:text-slate-800">
+            <p class="mt-2 text-[10px] font-semibold text-slate-500">Formatos JPG o PNG. Máximo 5 MB por fotografía.</p>
+            {% if vehiculo.pk and vehiculo.fotos.all %}
+                <div class="mt-4 grid grid-cols-2 gap-3">
+                    {% for foto in vehiculo.fotos.all %}
+                        <label class="overflow-hidden rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600">
+                            <img src="{{ foto.archivo.url }}" alt="Foto actual del vehículo" class="h-24 w-full rounded-md object-cover">
+                            <span class="mt-2 flex items-center gap-2"><input type="checkbox" name="eliminar_fotos" value="{{ foto.id }}"> Eliminar</span>
+                        </label>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </section>
+    </aside>
+</div>
+
+
+
+

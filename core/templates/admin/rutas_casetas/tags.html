@@ -1,0 +1,39 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-3xl space-y-5">
+    {% for message in messages %}
+        <div class="rounded-xl border px-4 py-3 text-sm font-black {% if message.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-emerald-200 bg-emerald-50 text-emerald-800{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <section class="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
+        <div class="border-b border-blue-100 bg-blue-50 p-5">
+            <p class="text-[10px] font-black uppercase tracking-[.22em] text-blue-700">Control de viajes</p>
+            <h1 class="mt-1 text-2xl font-black">Administrar TAG</h1>
+            <p class="mt-1 text-sm font-semibold text-slate-600">Los TAG en uso no pueden seleccionarse hasta confirmar su devolución.</p>
+        </div>
+
+        <div class="grid gap-3 p-5 sm:grid-cols-3">
+            {% for tag in tags %}
+                <article class="rounded-xl border p-4 {% if tag.estado == 'DISPONIBLE' %}border-emerald-200 bg-emerald-50{% else %}border-amber-200 bg-amber-50{% endif %}">
+                    <p class="text-lg font-black text-slate-950">{{ tag.nombre }}</p>
+                    <span class="mt-2 inline-flex rounded-lg bg-white px-3 py-1.5 text-xs font-black {% if tag.estado == 'DISPONIBLE' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ tag.get_estado_display }}</span>
+                </article>
+            {% empty %}
+                <p class="sm:col-span-3 rounded-xl border border-dashed border-slate-300 p-5 text-center font-bold text-slate-500">Todavía no hay TAG registrados.</p>
+            {% endfor %}
+        </div>
+    </section>
+
+    <form method="post" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        {% csrf_token %}
+        <label class="block">
+            <span class="text-xs font-black uppercase tracking-[.16em] text-slate-600">Nombre o número del nuevo TAG</span>
+            <input name="nombre" maxlength="50" placeholder="Ej. TAG 4" required class="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-300 bg-white px-4 text-base font-black focus:border-blue-600 focus:ring-blue-600">
+        </label>
+        <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <a href="{% url 'app_admin:rutas_casetas_list' %}" onclick="event.preventDefault(); window.smartBack(this.href)" class="flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-black text-slate-700">Cancelar</a>
+            <button class="min-h-12 rounded-xl bg-blue-600 px-6 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">Agregar TAG</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

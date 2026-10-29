@@ -1,0 +1,591 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <link rel="manifest" href="{% url 'push_manifest' %}">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="apple-touch-icon" href="{% static 'images/push-192.png' %}">
+    <title>Parque Vehicular - Acceso</title>
+
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script>
+        if (window.self !== window.top) {
+            window.top.location.href = window.location.href;
+        }
+    </script>
+    <script defer src="{% static 'js/app.js' %}"></script>
+<style>
+        *, *::before, *::after { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            color: #f8fafc;
+            background: #020617;
+        }
+
+        .fleet-login-page {
+            position: relative;
+            display: flex;
+            min-height: 100vh;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            padding: 0;
+            background:
+                radial-gradient(circle at 18% 18%, rgba(37, 99, 235, .18), transparent 28%),
+                radial-gradient(circle at 82% 78%, rgba(14, 165, 233, .14), transparent 34%),
+                linear-gradient(90deg, rgba(2, 6, 23, .56), rgba(15, 23, 42, .30), rgba(2, 6, 23, .58)),
+                url("{% static 'images/login-background.web.webp' %}");
+            background-size: cover;
+            background-position: center;
+        }
+
+        .fleet-login-page::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+            background-size: 48px 48px;
+            opacity: .45;
+            mask-image: linear-gradient(to bottom, transparent, black 18%, black 82%, transparent);
+            pointer-events: none;
+        }
+
+        .fleet-login-page::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                linear-gradient(90deg, rgba(2,6,23,.28), rgba(2,6,23,.08), rgba(2,6,23,.38)),
+                radial-gradient(circle at 50% 115%, rgba(37, 99, 235, .12), transparent 42%);
+            pointer-events: none;
+        }
+
+        .fleet-shell {
+            position: relative;
+            z-index: 2;
+            display: grid;
+            width: 100%;
+            min-height: 100vh;
+            grid-template-columns: minmax(0, 1fr) minmax(360px, 470px);
+            gap: clamp(2rem, 6vw, 7rem);
+            align-items: center;
+            padding: clamp(2rem, 6vw, 6.5rem);
+        }
+
+        .fleet-hero {
+            position: relative;
+            display: flex;
+            min-height: 100%;
+            flex-direction: column;
+            justify-content: center;
+            padding: 0;
+            overflow: visible;
+        }
+
+        .fleet-title {
+            font-size: clamp(2.5rem, 5.5vw, 4.25rem);
+            font-weight: 900;
+            line-height: 1.02;
+            letter-spacing: -0.04em;
+            color: #ffffff;
+            margin: 0 0 2rem 0;
+        }
+
+        .fleet-title span {
+            background: linear-gradient(135deg, #60a5fa 0%, #22d3ee 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .fleet-system {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 2.5rem;
+        }
+
+        .fleet-mark {
+            display: flex;
+            width: 46px;
+            height: 46px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2563eb, #0891b2);
+            box-shadow: 0 8px 20px -4px rgba(37, 99, 235, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .fleet-system-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin: 0;
+        }
+
+        .fleet-desc {
+            font-size: 1rem;
+            color: #94a3b8;
+            max-width: 460px;
+            line-height: 1.6;
+            margin: 0.5rem 0 0 0;
+        }
+
+        .fleet-feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+            border-top: 1px solid rgba(255,255,255,0.10);
+            padding-top: 2rem;
+        }
+
+        .fleet-feature {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            min-height: 118px;
+            padding: 1rem;
+            border: 1px solid rgba(147, 197, 253, 0.30);
+            border-radius: 18px;
+            background: transparent;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+
+        .fleet-feature svg {
+            color: #7dd3fc;
+            margin-bottom: 0.25rem;
+            filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.35));
+        }
+
+        .fleet-feature strong {
+            font-size: 0.98rem;
+            color: #ffffff;
+        }
+
+        .fleet-feature span {
+            font-size: 0.82rem;
+            color: #cbd5e1;
+        }
+
+        .fleet-auth-panel {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .fleet-auth-card {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.22);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(147, 197, 253, 0.18);
+            border-radius: 24px;
+            padding: clamp(2rem, 5vw, 3rem);
+            box-shadow: 0 16px 36px -30px rgba(0, 0, 0, 0.55);
+        }
+
+        .fleet-auth-logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            text-decoration: none;
+            margin-bottom: 2rem;
+        }
+
+        .fleet-auth-logo-icon {
+            display: flex;
+            width: 32px;
+            height: 32px;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+        }
+
+        .fleet-auth-logo-text {
+            font-size: 1rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: #ffffff;
+            text-transform: uppercase;
+        }
+
+        .auth-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #ffffff;
+            margin: 0 0 0.5rem 0;
+            letter-spacing: -0.02em;
+        }
+
+        .auth-subtitle {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin: 0 0 2rem 0;
+            line-height: 1.5;
+        }
+
+        .auth-form {
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+        }
+
+        .auth-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 0.5rem;
+        }
+
+        .auth-label-row .auth-label {
+            margin-bottom: 0;
+        }
+
+        .auth-input-wrap {
+            position: relative;
+        }
+
+        .auth-input-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #475569;
+            display: flex;
+            align-items: center;
+            pointer-events: none;
+            transition: color 0.2s;
+        }
+
+        .auth-input {
+            width: 100%;
+            height: 48px;
+            background: rgba(2, 6, 23, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 0 16px 0 46px;
+            font-size: 0.95rem;
+            color: #ffffff;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .auth-input::placeholder {
+            color: #475569;
+        }
+
+        .auth-input:focus {
+            border-color: #3b82f6;
+            background: rgba(2, 6, 23, 0.8);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+
+        .auth-input:focus + .auth-input-icon {
+            color: #3b82f6;
+        }
+
+        .auth-check-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            cursor: pointer;
+            user-select: none;
+            margin-top: 0.25rem;
+        }
+
+        .auth-checkbox {
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(2, 6, 23, 0.5);
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+            position: relative;
+            transition: all 0.2s;
+        }
+
+        .auth-checkbox:checked {
+            background: #3b82f6;
+            border-color: #3b82f6;
+        }
+
+        .auth-checkbox:checked::after {
+            content: "";
+            position: absolute;
+            left: 5px;
+            top: 2px;
+            width: 5px;
+            height: 9px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+
+        .auth-btn {
+            display: flex;
+            width: 100%;
+            height: 48px;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, #2563eb, #1d4ed8);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+            margin-top: 0.75rem;
+        }
+
+        .auth-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+        }
+
+        .auth-btn:active {
+            transform: translateY(0);
+        }
+
+        .auth-error-container {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .auth-error-msg {
+            color: #f87171;
+            font-size: 0.85rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .fleet-auth-footer {
+            margin-top: 2.5rem;
+            text-align: center;
+            font-size: 0.75rem;
+            color: #475569;
+        }
+
+        @media (max-width: 900px) {
+            .fleet-shell {
+                grid-template-columns: 1fr;
+                padding: 2rem;
+                justify-items: center;
+            }
+            .fleet-hero {
+                display: none;
+            }
+            .fleet-auth-card {
+                max-width: 440px;
+            }
+        }
+    </style>
+    <style>
+        .auth-check-label {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <main class="fleet-login-page">
+        <section class="fleet-shell">
+            <!-- Left Info Panel (Hero) -->
+            <aside class="fleet-hero">
+                <h1 class="fleet-title">
+                    Gesti&oacute;n de <span>parque vehicular</span>
+                </h1>
+
+                <div class="fleet-system">
+                    <div class="fleet-mark" aria-hidden="true">
+                        <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="white">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 17h8m-9 0a2 2 0 1 1-4 0m18 0a2 2 0 1 1-4 0M5 17H3v-5l2-5h10l3 5h3v5h-2M7 7l-1.4 4h10.8L14 7H7Z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <p class="fleet-system-name">Parque Vehicular</p>
+                        <p class="fleet-desc">
+                            Administra unidades, conductores, verificaciones, servicios, operaciones y evidencias desde un solo centro de control.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="fleet-feature-grid">
+                    <div class="fleet-feature">
+                        <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/>
+                        </svg>
+                        <strong>Flota</strong>
+                        <span>Estado y disponibilidad.</span>
+                    </div>
+
+                    <div class="fleet-feature">
+                        <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6l4 2m6-2a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z"/>
+                        </svg>
+                        <strong>Operaci&oacute;n</strong>
+                        <span>Operaciones vehiculares.</span>
+                    </div>
+
+                    <div class="fleet-feature">
+                        <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z"/>
+                        </svg>
+                        <strong>Seguridad</strong>
+                        <span>Acceso administrativo.</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right Login Form Panel -->
+            <section class="fleet-auth-panel">
+                <div class="fleet-auth-card">
+                    <div class="fleet-auth-logo">
+                        <span class="fleet-auth-logo-icon" aria-hidden="true">
+                            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="white">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                            </svg>
+                        </span>
+                        <span class="fleet-auth-logo-text">Parque Vehicular</span>
+                    </div>
+
+                    <h1 class="auth-title">Bienvenido de nuevo</h1>
+                    <p class="auth-subtitle">Ingresa al panel para administrar veh&iacute;culos, conductores y operaciones.</p>
+
+                    <!-- Error Messages -->
+                    {% if messages %}
+                        <div class="auth-error-container">
+                            {% for message in messages %}
+                                <div class="auth-error-msg {% if not forloop.first %}mt-2{% endif %}">
+                                    <svg class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3Z" />
+                                    </svg>
+                                    <span>{{ message }}</span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% if csrf_error %}
+                        <p role="alert">{{ csrf_error }}</p>
+                    {% endif %}
+                    <p id="login-submit-error" role="alert" hidden></p>
+                    <form method="POST" action="{% url 'login' %}" class="auth-form" id="login-form" data-csrf-url="{% url 'login_csrf_token' %}">
+                        {% csrf_token %}
+
+                        <div>
+                            <label for="username" class="auth-label">Usuario</label>
+                            <div class="auth-input-wrap">
+                                <span class="auth-input-icon">
+                                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 21a8 8 0 0 0-16 0m8-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/>
+                                    </svg>
+                                </span>
+                                <input id="username" type="text" name="username" value="{{ username|default:'' }}" required autofocus autocomplete="username" placeholder="Escribe tu usuario" class="auth-input">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="auth-label-row">
+                                <label for="password" class="auth-label">Contrase&ntilde;a</label>
+                            </div>
+                            <div class="auth-input-wrap">
+                                <span class="auth-input-icon">
+                                    <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2Zm10-10V7a4 4 0 0 0-8 0v4h8Z"/>
+                                    </svg>
+                                </span>
+                                <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="********" class="auth-input">
+                            </div>
+                        </div>
+
+                        <label for="remember_me" class="auth-check-label">
+                            <input id="remember_me" type="checkbox" name="remember" class="auth-checkbox">
+                            Mantener sesi&oacute;n
+                        </label>
+
+                        <button type="submit" class="auth-btn">
+                            Entrar al sistema
+                            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0-7 7m7-7H3"/>
+                            </svg>
+                        </button>
+                    </form>
+
+                    <p class="fleet-auth-footer">
+                        &copy; {% now "Y" %} Parque Vehicular - Acceso administrativo
+                    </p>
+                </div>
+            </section>
+        </section>
+    </main>
+    <script>
+        const loginForm = document.getElementById('login-form');
+        const loginButton = loginForm.querySelector('button[type="submit"]');
+        const loginError = document.getElementById('login-submit-error');
+        let loginSubmitting = false;
+        loginForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (loginSubmitting) return;
+            loginSubmitting = true;
+            loginButton.disabled = true;
+            loginError.hidden = true;
+            try {
+                // Otra pestaña o aplicación local puede haber cambiado la cookie.
+                const response = await fetch(loginForm.dataset.csrfUrl, {
+                    credentials: 'same-origin', cache: 'no-store',
+                    headers: {'Accept': 'application/json'}
+                });
+                if (!response.ok) throw new Error('csrf-refresh');
+                const data = await response.json();
+                if (!data.csrfToken) throw new Error('csrf-token');
+                loginForm.elements.csrfmiddlewaretoken.value = data.csrfToken;
+                HTMLFormElement.prototype.submit.call(loginForm);
+            } catch (error) {
+                loginError.textContent = 'No se pudo conectar con el servidor. Intenta entrar nuevamente.';
+                loginError.hidden = false;
+                loginSubmitting = false;
+                loginButton.disabled = false;
+            }
+        });
+        window.addEventListener('pageshow', (event) => {
+            loginSubmitting = false;
+            loginButton.disabled = false;
+            if (event.persisted) window.location.reload();
+        });
+    </script>
+</body>
+</html>
+
+

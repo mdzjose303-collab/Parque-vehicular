@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <title>Mobile - Actividades del chofer</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="driver-activities-page mx-auto min-h-screen px-4 py-6 sm:py-10">
+        <section class="driver-activities-shell overflow-hidden border border-blue-200 bg-white shadow-xl">
+            <header class="bg-gradient-to-br from-blue-600 to-blue-400 p-6 text-white">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <p class="text-[10px] font-black uppercase tracking-[.22em] text-blue-100">Mobile</p>
+                        <h1 class="mt-2 text-2xl font-black leading-tight">Actividades que debe realizar el chofer</h1>
+                        <p class="mt-2 text-sm font-semibold text-blue-50">{{ actividades|length }} actividad(es) activas</p>
+                    </div>
+                    <button type="button" data-open-activity class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-3xl font-black text-blue-700 shadow-lg" aria-label="Agregar actividad">+</button>
+                </div>
+            </header>
+
+            {% if messages %}<div class="space-y-2 px-5 pt-5">{% for message in messages %}<div class="rounded-xl border px-4 py-3 text-sm font-black {% if message.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-700{% else %}border-rose-200 bg-rose-50 text-rose-700{% endif %}">{{ message }}</div>{% endfor %}</div>{% endif %}
+
+            <div class="space-y-3 p-5">
+                {% for actividad in actividades %}
+                    <article class="driver-activity-card flex gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 shadow-sm">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-sm font-black text-blue-700">{{ actividad.orden }}</span>
+                        <p class="pt-1 text-sm font-bold leading-6 text-slate-800">{{ actividad.descripcion }}</p>
+                    </article>
+                {% empty %}
+                    <div class="rounded-2xl border border-dashed border-slate-300 p-8 text-center font-bold text-slate-500">No hay actividades registradas.</div>
+                {% endfor %}
+            </div>
+
+            <footer class="border-t border-slate-200 p-5">
+                <a href="{% url 'mobile:codigo' %}" class="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-950 px-5 font-black text-white">Volver</a>
+            </footer>
+        </section>
+    </main>
+
+    <dialog data-activity-dialog class="activity-dialog m-auto rounded-[1.5rem] border border-slate-300 bg-white p-0 shadow-2xl backdrop:bg-slate-950/70">
+        <form method="post" action="{% url 'mobile:actividad_create' %}" class="p-5">{% csrf_token %}
+            <div class="flex items-center justify-between"><div><p class="text-[10px] font-black uppercase tracking-[.2em] text-blue-600">Nueva actividad</p><h2 class="mt-1 text-xl font-black">Agregar a la lista</h2></div><button type="button" data-close-activity class="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-xl font-black">×</button></div>
+            <label class="mt-5 block text-xs font-black uppercase tracking-[.1em] text-slate-600">Actividad<textarea name="descripcion" required rows="5" placeholder="Escribe lo que debe realizar el chofer" class="mt-2 w-full rounded-2xl border border-slate-300 bg-slate-50 p-4 text-base font-bold normal-case tracking-normal outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"></textarea></label>
+            <button class="mt-4 flex min-h-14 w-full items-center justify-center rounded-2xl bg-blue-600 px-5 font-black text-white">Guardar actividad</button>
+        </form>
+    </dialog>
+    <style>
+        .driver-activities-page { max-width: 46rem; width: 100%; }
+        .driver-activities-shell { border-radius: 2rem; }
+        .activity-dialog { max-width: 32rem; width: calc(100% - 2rem); }
+        @media (max-width: 640px) {
+            .driver-activities-page { padding: .75rem; }
+            .driver-activities-shell { border-radius: 1.25rem; }
+            .driver-activities-shell header { padding: 1.15rem; }
+            .driver-activities-shell header h1 { font-size: 1.35rem; line-height: 1.2; }
+            .driver-activities-shell header button { border-radius: .85rem; height: 2.75rem; width: 2.75rem; }
+            .driver-activities-shell > div.space-y-3 { padding: .75rem; }
+            .driver-activity-card { border-radius: .9rem; gap: .65rem; padding: .8rem; }
+            .driver-activity-card > span { border-radius: .7rem; height: 2rem; width: 2rem; }
+            .driver-activity-card p { font-size: .82rem; line-height: 1.25rem; padding-top: .2rem; }
+            .driver-activities-shell footer { padding: .75rem; }
+        }
+    </style>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var dialog = document.querySelector('[data-activity-dialog]');
+            document.querySelector('[data-open-activity]').addEventListener('click', function () { dialog.showModal(); });
+            document.querySelector('[data-close-activity]').addEventListener('click', function () { dialog.close(); });
+            dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
+        });
+    </script>
+</body>
+</html>

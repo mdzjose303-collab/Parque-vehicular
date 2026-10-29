@@ -1,0 +1,42 @@
+# Entornos virtuales de Python
+venv/
+.venv/
+env/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Bases de datos locales
+db.sqlite3
+
+# Archivos generados por Django
+staticfiles/
+media/
+
+# Configuración local de VS Code
+.vscode/
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+
+# Dependencias de Node.js
+node_modules/
+
+# Registros de errores y ejecución
+*.log
+
+# Carpetas temporales
+tmp/
+
+# Archivos generados
+output/
+
+# Archivos privados
+private/

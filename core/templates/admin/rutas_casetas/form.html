@@ -1,0 +1,49 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-5xl space-y-5">
+    {% for message in messages %}<div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-black text-rose-700">{{ message }}</div>{% endfor %}
+    <form method="post" class="route-form space-y-5" data-saving-message="Guardando ruta…">{% csrf_token %}
+        <section class="route-form-card"><p class="text-[10px] font-black uppercase tracking-[.28em] text-blue-700">Rutas y casetas</p><h1 class="route-form-title mt-2"><span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">▤</span>{% if ruta %}Editar ruta{% else %}Datos de la ruta{% endif %}</h1>
+            <div class="mt-6 grid gap-4 sm:grid-cols-2">
+                <label class="text-sm font-black">Nombre de la ruta<input required name="nombre" value="{{ ruta.nombre|default:'' }}" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3"></label>
+                <label class="text-sm font-black">Tipo de vehículo
+                    <select required name="tipo_vehiculo" data-vehicle-type class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3">
+                        <option value="Automóvil" {% if not ruta or ruta.tipo_vehiculo == 'Automóvil' %}selected{% endif %}>Automóvil</option>
+                        <option value="Motocicleta" {% if ruta.tipo_vehiculo == 'Motocicleta' %}selected{% endif %}>Motocicleta</option>
+                        <option value="Camioneta SUV" {% if ruta.tipo_vehiculo == 'Camioneta SUV' %}selected{% endif %}>Camioneta SUV</option>
+                        <option value="Camioneta pickup" {% if ruta.tipo_vehiculo == 'Camioneta pickup' %}selected{% endif %}>Camioneta pickup</option>
+                        <option value="Van" {% if ruta.tipo_vehiculo == 'Van' %}selected{% endif %}>Van</option>
+                        <option value="Camión de 2 ejes" {% if ruta.tipo_vehiculo == 'Camión de 2 ejes' %}selected{% endif %}>Camión de 2 ejes</option>
+                        <option value="Camión de 3 ejes" {% if ruta.tipo_vehiculo == 'Camión de 3 ejes' %}selected{% endif %}>Camión de 3 ejes</option>
+                        <option value="Camión de 4 ejes" {% if ruta.tipo_vehiculo == 'Camión de 4 ejes' %}selected{% endif %}>Camión de 4 ejes</option>
+                        <option value="Autobús de 2 ejes" {% if ruta.tipo_vehiculo == 'Autobús de 2 ejes' %}selected{% endif %}>Autobús de 2 ejes</option>
+                        <option value="Autobús de 3 ejes" {% if ruta.tipo_vehiculo == 'Autobús de 3 ejes' %}selected{% endif %}>Autobús de 3 ejes</option>
+                        <option value="OTRO" {% if ruta and ruta.tipo_vehiculo != 'Automóvil' and ruta.tipo_vehiculo != 'Motocicleta' and ruta.tipo_vehiculo != 'Camioneta SUV' and ruta.tipo_vehiculo != 'Camioneta pickup' and ruta.tipo_vehiculo != 'Van' and ruta.tipo_vehiculo != 'Camión de 2 ejes' and ruta.tipo_vehiculo != 'Camión de 3 ejes' and ruta.tipo_vehiculo != 'Camión de 4 ejes' and ruta.tipo_vehiculo != 'Autobús de 2 ejes' and ruta.tipo_vehiculo != 'Autobús de 3 ejes' %}selected{% endif %}>Otro tipo…</option>
+                    </select>
+                    <input name="tipo_vehiculo_personalizado" data-custom-vehicle-type value="{% if ruta %}{{ ruta.tipo_vehiculo }}{% endif %}" placeholder="Escribe el tipo de vehículo" class="mt-2 hidden w-full rounded-lg border border-slate-300 px-4 py-3">
+                </label>
+                <label class="text-sm font-black">Origen<input required name="origen" value="{{ ruta.origen|default:'' }}" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3"></label><label class="text-sm font-black">Destino<input required name="destino" value="{{ ruta.destino|default:'' }}" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3"></label>
+                <label class="text-sm font-black">Fecha de actualización<input required type="date" name="fecha_actualizacion" value="{% if ruta %}{{ ruta.fecha_actualizacion|date:'Y-m-d' }}{% else %}{{ fecha_hoy|date:'Y-m-d' }}{% endif %}" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3"></label>
+                <div class="sm:col-span-2 grid gap-4 sm:grid-cols-2">
+                    <label class="text-sm font-black">Viáticos<input type="number" min="0" step="0.01" name="viaticos" value="{{ ruta.viaticos|default:'0.00' }}" placeholder="0.00" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3"></label>
+                </div>
+                <label class="text-sm font-black sm:col-span-2">Observaciones<textarea name="observaciones" rows="2" class="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3">{{ ruta.observaciones|default:'' }}</textarea></label>
+            </div>
+        </section>
+        <section class="route-form-card"><div class="flex items-center justify-between"><div><h2 class="route-form-title"><span class="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">$</span>Casetas de la ruta</h2><p class="text-sm font-semibold text-slate-500">Si el regreso cuesta lo mismo, repite el importe.</p></div><button type="button" data-add-toll class="rounded-lg bg-blue-100 px-4 py-2 text-sm font-black text-blue-800">+ Caseta</button></div>
+            <div class="mt-5 space-y-3" data-toll-list>{% for caseta in casetas_form %}<div class="toll-row" data-toll-row><input required name="caseta_nombre" value="{{ caseta.nombre }}" placeholder="Nombre de caseta"><input required type="number" min="0" step="0.01" name="caseta_costo_ida" value="{{ caseta.costo_ida }}" placeholder="Costo ida"><input required type="number" min="0" step="0.01" name="caseta_costo_regreso" value="{{ caseta.costo_regreso }}" placeholder="Costo regreso"><input type="url" name="caseta_url_facturacion" value="{{ caseta.url_facturacion|default:'' }}" placeholder="Enlace de facturación (opcional)"><button type="button" data-remove-toll>×</button></div>{% empty %}<div class="toll-row" data-toll-row><input required name="caseta_nombre" placeholder="Nombre de caseta"><input required type="number" min="0" step="0.01" name="caseta_costo_ida" placeholder="Costo ida"><input required type="number" min="0" step="0.01" name="caseta_costo_regreso" placeholder="Costo regreso"><input type="url" name="caseta_url_facturacion" placeholder="Enlace de facturación (opcional)"><button type="button" data-remove-toll>×</button></div>{% endfor %}</div>
+        </section>
+        <div class="flex justify-end gap-3"><a href="{% url 'app_admin:rutas_casetas_list' %}" onclick="event.preventDefault(); window.smartBack(this.href)" class="rounded-xl bg-slate-100 px-5 py-3 text-sm font-black text-slate-700">Cancelar</a><button class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">Guardar ruta</button></div>
+    </form>
+</div>
+<style>
+.route-form-card{background:#fff;border:1px solid #cbd5e1;border-radius:.9rem;box-shadow:0 16px 34px -28px rgba(15,23,42,.55);padding:1.25rem}.route-form-title{align-items:center;display:flex;font-size:1.35rem;font-weight:900;gap:.75rem;letter-spacing:0}.route-form label{color:#262626;display:block;font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}.route-form label input,.route-form label select,.route-form label textarea{background:rgba(249,250,251,.86);border:1px solid #b8c6d9;border-radius:.75rem;color:#111827;font-size:.92rem;font-weight:800;letter-spacing:0;min-height:3rem;text-transform:none;transition:.15s}.route-form label input:focus,.route-form label select:focus,.route-form label textarea:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.14);outline:none}.toll-row{display:grid;grid-template-columns:minmax(0,1fr) 8rem 8rem minmax(14rem,1.3fr) auto;gap:.75rem;padding:1rem;border:1px solid #dbe3ef;border-radius:.8rem;background:#f8fafc}.toll-row input{min-width:0;min-height:3rem;border:1px solid #b8c6d9;border-radius:.75rem;padding:.65rem .85rem;font-size:.9rem;font-weight:800}.toll-row input:focus{border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.14);outline:none}.toll-row button{border-radius:.65rem;background:#fff1f2;padding:.5rem .8rem;font-weight:900;color:#be123c}@media(max-width:900px){.toll-row{grid-template-columns:1fr 1fr}.toll-row input:first-child,.toll-row input:nth-child(4){grid-column:1/-1}}@media(max-width:640px){.toll-row{grid-template-columns:1fr}.toll-row input:first-child,.toll-row input:nth-child(4){grid-column:auto}.route-form-card{padding:1rem}}
+</style>
+<template id="toll-row-template"><div class="toll-row" data-toll-row><input required name="caseta_nombre" placeholder="Nombre de caseta"><input required type="number" min="0" step="0.01" name="caseta_costo_ida" placeholder="Costo ida"><input required type="number" min="0" step="0.01" name="caseta_costo_regreso" placeholder="Costo regreso"><input type="url" name="caseta_url_facturacion" placeholder="Enlace de facturación (opcional)"><button type="button" data-remove-toll>×</button></div></template>
+<script>
+document.addEventListener('DOMContentLoaded',function(){var s=document.querySelector('[data-vehicle-type]'),i=document.querySelector('[data-custom-vehicle-type]');function sync(){var custom=s.value==='OTRO';i.classList.toggle('hidden',!custom);i.required=custom;if(!custom)i.value='';}s.addEventListener('change',sync);sync();});
+document.addEventListener('click',function(e){if(e.target.closest('[data-add-toll]'))document.querySelector('[data-toll-list]').append(document.getElementById('toll-row-template').content.cloneNode(true));var r=e.target.closest('[data-remove-toll]');if(r&&document.querySelectorAll('[data-toll-row]').length>1)r.closest('[data-toll-row]').remove();});
+</script>
+{% include 'admin/_saving.html' %}
+{% endblock %}
+

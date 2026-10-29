@@ -1,0 +1,48 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+{% include 'admin/partials/depth_carousel.html' %}
+<style>
+    .route-glass-card {
+        border: 2px solid rgba(96,165,250,.70);
+        box-shadow: 0 10px 26px -18px rgba(30,64,175,.45), inset 0 1px 0 rgba(255,255,255,.70);
+    }
+    .route-glass-card .grid > div {
+        border-width: 2px;
+        box-shadow: 0 5px 12px -9px rgba(30,64,175,.45), inset 0 1px 0 rgba(255,255,255,.65);
+    }
+    .route-glass-card .grid > div:nth-child(1) { border-color: #60a5fa; }
+    .route-glass-card .grid > div:nth-child(2) { border-color: #94a3b8; }
+    .route-glass-card .grid > div:nth-child(3) { border-color: #34d399; }
+</style>
+<div class="mx-auto max-w-7xl space-y-6">
+    {% for message in messages %}<div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-black text-blue-800">{{ message }}</div>{% endfor %}
+    <section class="module-title-header relative overflow-hidden rounded-xl border border-blue-300/80 p-6 shadow-sm sm:p-8" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.34) 0%, rgba(96, 165, 250, 0.42) 44%, rgba(219, 234, 254, 0.82) 100%);">
+        <div class="pointer-events-none absolute -right-12 -top-16 h-48 w-72 rounded-full bg-blue-400/25 blur-3xl"></div>
+        <div class="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div><p class="text-[10px] font-black uppercase tracking-[.28em] text-blue-700">Planeación de viajes</p><h1 class="mt-2 text-4xl font-black text-neutral-950">Rutas y casetas</h1><p class="mt-2 text-sm font-semibold text-slate-600">Consulta cuánto costará aproximadamente viajar nuevamente al mismo destino.</p></div>
+            <div class="flex flex-wrap items-center justify-end gap-3">
+                <a href="/media/documentos/manual-tag-vehiculos.pdf" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-black text-blue-700 shadow-sm ring-1 ring-blue-300">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 2h9l5 5v15H6V2Zm8 1v5h5M9 13h6m-6 4h6"/></svg>
+                    Manual de TAG
+                </a>
+                <a href="{% url 'app_admin:ruta_caseta_create' %}" class="rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm">+ Agregar ruta</a>
+            </div>
+        </div>
+    </section>
+    <form method="get" class="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><input name="q" value="{{ busqueda }}" placeholder="Buscar por ruta, origen o destino" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-bold"><button class="rounded-lg bg-slate-900 px-5 py-3 text-sm font-black text-white">Buscar</button></form>
+    <section class="admin-depth-carousel" data-admin-depth-carousel style="--depth-carousel-height: 30rem; --depth-carousel-mobile-height: 31rem; --depth-card-top: 47%; --depth-card-width: 36rem; --depth-card-max: 36rem;">
+        <button type="button" class="admin-depth-control admin-depth-prev" data-admin-depth-prev aria-label="Ruta anterior"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 19-7-7 7-7"/></svg></button>
+        <button type="button" class="admin-depth-control admin-depth-next" data-admin-depth-next aria-label="Ruta siguiente"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 5 7 7-7 7"/></svg></button>
+        <div class="admin-depth-counter rounded-full bg-white/70 px-4 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-200 backdrop-blur-xl" data-admin-depth-counter></div>
+        {% for ruta in rutas %}
+            <article class="route-glass-card admin-depth-card rounded-xl border border-blue-200/80 p-5 shadow-lg shadow-slate-900/10 backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(255,255,255,.50) 0%, rgba(219,234,254,.42) 52%, rgba(255,255,255,.30) 100%);">
+                <p class="text-[10px] font-black uppercase tracking-[.2em] text-blue-700">{{ ruta.tipo_vehiculo }}</p><h2 class="mt-2 text-xl font-black text-neutral-950">{{ ruta.nombre }}</h2><p class="mt-1 text-sm font-bold text-slate-500">{{ ruta.origen }} → {{ ruta.destino }}</p>
+                <div class="mt-5 grid grid-cols-3 gap-2"><div class="rounded-lg border border-blue-200 bg-blue-50 p-3"><p class="text-[9px] font-black uppercase text-blue-700">Solo ida</p><p class="mt-2 text-xl font-black">${{ ruta.total_ida|floatformat:2 }}</p></div><div class="rounded-lg border border-slate-200 bg-slate-50 p-3"><p class="text-[9px] font-black uppercase text-slate-600">Regreso</p><p class="mt-2 text-xl font-black">${{ ruta.total_regreso|floatformat:2 }}</p></div><div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3"><p class="text-[9px] font-black uppercase text-emerald-700">Viaje redondo</p><p class="mt-2 text-xl font-black">${{ ruta.total_redondo|floatformat:2 }}</p></div></div>
+                <p class="mt-4 text-xs font-bold text-slate-500">{{ ruta.casetas.all|length }} caseta(s) · Actualizado {{ ruta.fecha_actualizacion|date:'d/m/Y' }}</p>
+                <a href="{% url 'app_admin:ruta_caseta_facturacion' ruta.id %}" data-admin-modal data-admin-modal-title="Factura tu ticket" class="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">Factura tu ticket</a>
+                <div class="admin-depth-actions mt-4 flex justify-end gap-2 border-t border-slate-300/70 pt-4"><a href="{% url 'app_admin:ruta_caseta_detail' ruta.id %}" class="rounded-lg px-4 py-2 text-sm font-black" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Ver detalles</a><a href="{% url 'app_admin:ruta_caseta_edit' ruta.id %}" class="rounded-lg px-4 py-2 text-sm font-black" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a></div>
+            </article>
+        {% empty %}<div class="rounded-xl border border-dashed border-slate-300 bg-white/50 p-10 text-center font-bold text-slate-500 backdrop-blur-xl">Todavía no hay rutas registradas.</div>{% endfor %}
+    </section>
+</div>
+{% endblock %}

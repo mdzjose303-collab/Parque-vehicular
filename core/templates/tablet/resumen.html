@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'tablet/_head.html' %}
+    <title>Tablet - Resumen de salida</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950">
+    <main class="flex min-h-screen w-full items-center px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+        <section class="w-full overflow-hidden rounded-[2rem] border border-blue-200 bg-white shadow-xl">
+            <div class="h-3 bg-blue-600"></div>
+            <div class="p-7 sm:p-10">
+                <p class="text-xs font-black uppercase tracking-[0.2em] text-blue-600">Información lista</p>
+                <h1 class="mt-2 text-4xl font-black">Revisa antes de usar el vehículo</h1>
+
+                {% if messages %}
+                    <div class="mt-5 space-y-3">
+                        {% for message in messages %}
+                            <div class="rounded-2xl border-2 border-red-300 bg-red-50 p-4 font-bold text-red-800">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+                    <div class="rounded-2xl bg-slate-50 p-5">
+                        <p class="text-xs font-black uppercase text-slate-400">Conductor</p>
+                        <p class="mt-2 text-2xl font-black">{{ conductor.nombre }}</p>
+                        <p class="mt-1 font-semibold text-slate-500">{{ conductor.empresa|default:"Sin empresa" }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-5">
+                        <p class="text-xs font-black uppercase text-slate-400">Vehículo</p>
+                        <p class="mt-2 text-2xl font-black">{{ vehiculo.placas }}</p>
+                        <p class="mt-1 font-semibold text-slate-500">
+                            {{ vehiculo.marca|default:"" }} {{ vehiculo.nombre_vehiculo|default:vehiculo.tipo_vehiculo }}
+                        </p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-5">
+                        <p class="text-xs font-black uppercase text-slate-400">Tipo</p>
+                        <p class="mt-2 text-xl font-black">
+                            {% if movimiento.tipo == 'SERVICIO_EXTERNO' %}
+                                {{ movimiento.servicio.tipo_label|default:"Servicio externo" }}
+                            {% else %}
+                                Movimiento manual
+                            {% endif %}
+                        </p>
+                        {% if movimiento.servicio.folio %}
+                            <p class="mt-1 font-semibold text-blue-600">{{ movimiento.servicio.folio }}</p>
+                        {% elif movimiento.servicio.titulo %}
+                            <p class="mt-1 font-semibold text-blue-600">{{ movimiento.servicio.titulo }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-5 xl:col-span-2">
+                        <p class="text-xs font-black uppercase text-slate-400">Destino</p>
+                        <p class="mt-2 text-xl font-black">{{ movimiento.destino }}</p>
+                    </div>
+                </div>
+
+                <div class="mt-4 rounded-2xl border border-slate-200 p-5">
+                    <p class="text-xs font-black uppercase text-slate-400">Motivo</p>
+                    <p class="mt-2 text-xl font-black">{{ movimiento.motivo }}</p>
+                    {% if movimiento.descripcion %}
+                        <p class="mt-2 font-medium text-slate-500">{{ movimiento.descripcion }}</p>
+                    {% endif %}
+                </div>
+
+                <fieldset class="mt-4 rounded-2xl border border-blue-200 bg-blue-50/60 p-4">
+                    <legend class="px-2 text-xs font-black uppercase tracking-[0.18em] text-blue-600">TAG para viaje largo · opcional</legend>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Selecciona uno solo si el viaje lo requiere. Quedará apartado hasta registrar la entrada.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <label class="w-40 cursor-pointer sm:w-44">
+                            <input type="radio" name="tag_id" value="" class="peer sr-only" checked form="form-finalizar-uso">
+                            <span class="flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">Sin TAG</span>
+                        </label>
+                        {% for tag in tags %}
+                            <label class="w-40 sm:w-44 {% if tag.estado == 'DISPONIBLE' %}cursor-pointer{% else %}cursor-not-allowed opacity-60{% endif %}">
+                                <input type="radio" name="tag_id" value="{{ tag.id }}" class="peer sr-only" form="form-finalizar-uso" {% if tag.estado != 'DISPONIBLE' %}disabled{% endif %}>
+                                <span class="flex min-h-12 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                    {{ tag.nombre }}
+                                    <small class="text-[10px] {% if tag.estado == 'DISPONIBLE' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ tag.get_estado_display }}</small>
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                <fieldset class="mt-4 rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+                    <legend class="px-2 text-xs font-black uppercase tracking-[0.18em] text-sky-700">Tarjeta de gasolina · opcional</legend>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Selecciona una solo si la necesitas durante el viaje. Quedará apartada hasta registrar su devolución.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <label class="w-40 cursor-pointer sm:w-44">
+                            <input type="radio" name="tarjeta_gasolina_id" value="" class="peer sr-only" checked form="form-finalizar-uso">
+                            <span class="flex h-14 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                Sin tarjeta
+                            </span>
+                        </label>
+                        {% for tarjeta in tarjetas_gasolina %}
+                            <label class="w-40 sm:w-44 {% if tarjeta.estado == 'DISPONIBLE' %}cursor-pointer{% else %}cursor-not-allowed opacity-60{% endif %}">
+                                <input type="radio" name="tarjeta_gasolina_id" value="{{ tarjeta.id }}" class="peer sr-only" form="form-finalizar-uso" {% if tarjeta.estado != 'DISPONIBLE' %}disabled{% endif %}>
+                                <span class="flex h-14 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                    {{ tarjeta.nombre }}
+                                    <small class="text-[10px] {% if tarjeta.estado == 'DISPONIBLE' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ tarjeta.get_estado_display }}</small>
+                                </span>
+                            </label>
+                        {% empty %}
+                            <div class="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-center text-xs font-bold text-slate-500">No hay tarjetas registradas.</div>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                <fieldset class="mt-4 rounded-2xl border border-violet-200 bg-violet-50/60 p-4">
+                    <legend class="px-2 text-xs font-black uppercase tracking-[0.18em] text-violet-700">Personas que irán en el vehículo · opcional</legend>
+                    <p class="mt-1 text-sm font-semibold text-slate-600">Selecciona los conductores registrados que acompañarán al conductor principal.</p>
+                    <div class="mt-3 flex max-h-52 flex-wrap gap-2 overflow-y-auto pr-1">
+                        {% for persona in conductores_acompanantes %}
+                            <label class="w-48 cursor-pointer sm:w-52">
+                                <input type="checkbox" name="acompanantes" value="{{ persona.id }}" class="peer sr-only" form="form-finalizar-uso">
+                                <span class="flex min-h-12 flex-col justify-center overflow-hidden rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-left text-sm font-black leading-tight text-slate-800 transition peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                    {{ persona.nombre }}
+                                    <small class="mt-0.5 break-words text-[10px] font-semibold leading-tight opacity-75">{{ persona.empresa.nombre|default:"Sin empresa" }}</small>
+                                </span>
+                            </label>
+                        {% empty %}
+                            <div class="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-center text-xs font-bold text-slate-500">No hay otros conductores activos registrados.</div>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                <div class="mt-7 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50 p-5 text-emerald-800">
+                    <p class="font-black">Finalizar y usar vehículo</p>
+                    <p class="mt-1 font-medium">La unidad quedará en uso inmediatamente. El checklist y las fotografías se harán desde el celular con QR o código de respaldo.</p>
+                </div>
+
+                <form id="form-finalizar-uso" method="POST" action="{% url 'tablet:finalizar_uso' vehiculo_id=vehiculo.id %}" class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    {% csrf_token %}
+                    <a href="{% url 'tablet:movimiento' vehiculo_id=vehiculo.id %}" onclick="event.preventDefault(); tabletReplace(this.href);" class="flex min-h-14 items-center justify-center rounded-2xl bg-slate-100 px-6 font-black text-slate-700">
+                        Cambiar movimiento
+                    </a>
+                    <a href="{% url 'tablet:cambiar_vehiculo' %}" onclick="event.preventDefault(); tabletReplace(this.href);" class="flex min-h-14 items-center justify-center rounded-2xl border-2 border-blue-200 bg-blue-50 px-6 font-black text-blue-700 transition hover:bg-blue-100">
+                        Cambiar vehículo
+                    </a>
+                    <button type="submit" class="flex min-h-14 items-center justify-center rounded-2xl bg-emerald-600 px-7 font-black text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-500">
+                        Finalizar y usar vehículo
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

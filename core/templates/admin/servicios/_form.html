@@ -1,0 +1,317 @@
+<style>
+    .service-form-title {
+        align-items: center;
+        display: flex;
+        font-size: .95rem;
+        font-weight: 900;
+        gap: .65rem;
+        letter-spacing: 0;
+        margin-bottom: .9rem;
+    }
+
+    .service-form-label {
+        color: #404040;
+        display: block;
+        font-size: .72rem;
+        font-weight: 900;
+        letter-spacing: .07em;
+        margin: 0 0 .45rem .2rem;
+        text-transform: uppercase;
+    }
+
+    .service-form-control {
+        background: rgba(249, 250, 251, .86);
+        border: 1px solid #cbd5e1;
+        border-radius: .75rem;
+        color: #111827;
+        font-size: .88rem;
+        font-weight: 800;
+        min-height: 2.55rem;
+        padding: .55rem .85rem;
+        width: 100%;
+    }
+
+    .service-form-control:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+        outline: none;
+    }
+
+    .service-form-card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: .9rem;
+        box-shadow: 0 16px 34px -28px rgba(15, 23, 42, .55);
+        padding: 1rem;
+    }
+
+    .service-form-layout {
+        display: grid;
+        gap: 1.25rem;
+        grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+    }
+
+    .service-main-grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .service-admin-grid {
+        display: grid;
+        gap: 1rem;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .service-wide {
+        grid-column: 1 / -1;
+    }
+
+    .service-check-card {
+        align-items: center;
+        background: #f8fafc;
+        border: 1px solid #dbe3ef;
+        border-radius: .8rem;
+        display: flex;
+        gap: .9rem;
+        justify-content: space-between;
+        padding: .85rem;
+    }
+
+    .service-form-actions {
+        align-items: center;
+        background: rgba(255, 255, 255, .98);
+        border-top: 1px solid #cbd5e1 !important;
+        bottom: 0 !important;
+        box-shadow: 0 -18px 45px -28px rgba(15, 23, 42, .65);
+        display: flex;
+        gap: .75rem;
+        justify-content: flex-end;
+        left: 0 !important;
+        margin: 0 !important;
+        padding: .8rem 1rem !important;
+        position: fixed !important;
+        right: 0 !important;
+        transform: none !important;
+        width: auto !important;
+        z-index: 80 !important;
+    }
+
+    .service-form-actions::before {
+        left: 0 !important;
+        right: 0 !important;
+    }
+
+    @media (max-width: 1100px) {
+        .service-form-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .service-main-grid,
+        .service-admin-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 640px) {
+        .service-main-grid,
+        .service-admin-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+
+{% firstof request.POST.vehiculo_id servicio.vehiculo_id as selected_vehiculo %}
+{% firstof request.POST.categoria servicio.categoria as selected_categoria %}
+{% firstof request.POST.fecha_inspeccion as post_fecha_inspeccion %}
+{% firstof request.POST.fecha_servicio_realizado as post_fecha_servicio %}
+{% firstof request.POST.proximo_servicio_fecha as post_proximo_fecha %}
+{% firstof request.POST.dia servicio.dia as selected_dia %}
+{% firstof request.POST.personal_reporta_falla servicio.personal_reporta_falla as selected_personal %}
+{% firstof request.POST.kilometraje servicio.kilometraje as selected_kilometraje %}
+{% firstof request.POST.proximo_servicio_km servicio.proximo_servicio_km as selected_proximo_km %}
+{% firstof request.POST.servicio_mecanico servicio.servicio_mecanico as selected_mecanico %}
+{% firstof request.POST.proveedor servicio.proveedor as selected_proveedor %}
+{% firstof request.POST.folio servicio.folio as selected_folio %}
+{% firstof request.POST.folio_fiscal servicio.folio_fiscal as selected_folio_fiscal %}
+{% firstof request.POST.costo_con_iva servicio.costo_con_iva as selected_costo %}
+{% firstof request.POST.proximo_servicio_tiempo_notas servicio.proximo_servicio_tiempo_notas as selected_notas_tiempo %}
+{% firstof request.POST.servicio_realizado_reportado servicio.servicio_realizado_reportado as selected_reportado %}
+{% firstof request.POST.observaciones_pendientes servicio.observaciones_pendientes as selected_observaciones %}
+
+<div class="space-y-6">
+    {% for message in messages %}
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    {% if capturaServiciosRestringida %}
+        <div class="rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-bold text-cyan-900">
+            Perfil de captura de taller: puedes registrar categorías distintas de Motor/Afinación. Los datos de kilometraje, próximos servicios, motivos y folios están reservados al administrador de servicios.
+        </div>
+    {% endif %}
+
+    <div class="service-form-layout">
+        <section class="service-form-card">
+            <h4 class="service-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+                    </svg>
+                </span>
+                Datos del servicio
+            </h4>
+
+            <div class="service-main-grid">
+                <div>
+                    <label class="service-form-label">Vehiculo </label>
+                    <select name="vehiculo_id" required class="service-form-control">
+                        <option value="">Seleccione un vehiculo</option>
+                        {% for vehiculo in vehiculos %}
+                            <option value="{{ vehiculo.id }}" {% if selected_vehiculo|stringformat:'s' == vehiculo.id|stringformat:'s' %}selected{% endif %}>
+                                {{ vehiculo.placas }} - {{ vehiculo.marca|default:'' }} {{ vehiculo.nombre_vehiculo|default:'' }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label class="service-form-label">Fecha servicio realizado </label>
+                    <input type="date" name="fecha_servicio_realizado" required
+                           value="{% if post_fecha_servicio %}{{ post_fecha_servicio }}{% else %}{{ servicio.fecha_servicio_realizado|date:'Y-m-d' }}{% endif %}"
+                           class="service-form-control">
+                </div>
+                <div>
+                    <label class="service-form-label">Categoría </label>
+                    <select name="categoria" required data-service-category class="service-form-control">
+                        <option value="">Seleccione una categoría</option>
+                        {% for codigo, nombre in categoriasServicio %}
+                            <option value="{{ codigo }}" {% if selected_categoria == codigo %}selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if not capturaServiciosRestringida %}
+                <div>
+                    <label class="service-form-label">Kilometraje</label>
+                    <input type="number" name="kilometraje" min="0" value="{{ selected_kilometraje|default:'' }}" class="service-form-control">
+                </div>
+                {% endif %}
+                {% if not capturaServiciosRestringida %}
+                <div data-maintenance-only>
+                    <label class="service-form-label">Proximo servicio km</label>
+                    <input type="number" name="proximo_servicio_km" min="0" value="{{ selected_proximo_km|default:'' }}" placeholder="Ej. 85000" class="service-form-control">
+                </div>
+                <div data-maintenance-only>
+                    <label class="service-form-label">Proximo servicio por fecha</label>
+                    <input type="date" name="proximo_servicio_fecha"
+                           value="{% if post_proximo_fecha %}{{ post_proximo_fecha }}{% else %}{{ servicio.proximo_servicio_fecha|date:'Y-m-d' }}{% endif %}"
+                           class="service-form-control">
+                </div>
+                {% endif %}
+                <div>
+                    <label class="service-form-label">Proveedor</label>
+                    <input type="text" name="proveedor" value="{{ selected_proveedor|default:'' }}" class="service-form-control">
+                </div>
+                <div>
+                    <label class="service-form-label">Costo con IVA</label>
+                    <input type="number" name="costo_con_iva" min="0" step="0.01" value="{{ selected_costo|default:'' }}" class="service-form-control">
+                </div>
+                <div class="service-wide">
+                    <label class="service-form-label">Servicio realizado o reportado</label>
+                    <textarea name="servicio_realizado_reportado" rows="3" class="service-form-control min-h-24">{{ selected_reportado|default:'' }}</textarea>
+                </div>
+                {% if not capturaServiciosRestringida %}<div class="service-wide" data-maintenance-only>
+                    <label class="service-form-label">Motivo del servicio</label>
+                    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <label class="service-check-card">
+                            <span>
+                                <span class="block text-sm font-black text-slate-950">Kilometraje</span>
+                                <span class="block text-xs font-semibold text-slate-500">Correspondia por kilometraje.</span>
+                            </span>
+                            <input type="checkbox" name="atiende_kilometraje" value="1" class="h-5 w-5 rounded border-slate-300 text-blue-600"
+                                   {% if request.POST.atiende_kilometraje or servicio.atiende_kilometraje %}checked{% endif %}>
+                        </label>
+                        <label class="service-check-card">
+                            <span>
+                                <span class="block text-sm font-black text-slate-950">Tiempo</span>
+                                <span class="block text-xs font-semibold text-slate-500">Correspondia por tiempo.</span>
+                            </span>
+                            <input type="checkbox" name="atiende_tiempo" value="1" class="h-5 w-5 rounded border-slate-300 text-blue-600"
+                                   {% if request.POST.atiende_tiempo or servicio.atiende_tiempo %}checked{% endif %}>
+                        </label>
+                    </div>
+                </div>{% endif %}
+                <div class="service-wide">
+                    <label class="service-form-label">Observaciones y/o pendientes</label>
+                    <textarea name="observaciones_pendientes" rows="3" class="service-form-control min-h-24">{{ selected_observaciones|default:'' }}</textarea>
+                </div>
+            </div>
+        </section>
+
+        <section class="service-form-card">
+            <h4 class="service-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 12 2 2 4-4M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4Z" />
+                    </svg>
+                </span>
+                Datos administrativos
+            </h4>
+
+            <div class="service-admin-grid">
+                <div>
+                    <label class="service-form-label">Fecha de inspeccion</label>
+                    <input type="date" name="fecha_inspeccion"
+                           value="{% if post_fecha_inspeccion %}{{ post_fecha_inspeccion }}{% else %}{{ servicio.fecha_inspeccion|date:'Y-m-d' }}{% endif %}"
+                           class="service-form-control">
+                </div>
+                <div>
+                    <label class="service-form-label">Dia</label>
+                    <input type="text" name="dia" value="{{ selected_dia|default:'' }}" placeholder="Automatico" class="service-form-control">
+                </div>
+                <div class="service-wide">
+                    <label class="service-form-label">Personal que reporta</label>
+                    <input type="text" name="personal_reporta_falla" value="{{ selected_personal|default:'' }}" class="service-form-control">
+                </div>
+                <div class="service-wide">
+                    <label class="service-form-label">Taller o mecanico</label>
+                    <input type="text" name="servicio_mecanico" value="{{ selected_mecanico|default:'' }}" class="service-form-control">
+                </div>
+                {% if not capturaServiciosRestringida %}
+                <div>
+                    <label class="service-form-label">Folio</label>
+                    <input type="text" name="folio" value="{{ selected_folio|default:'' }}" class="service-form-control">
+                </div>
+                <div>
+                    <label class="service-form-label">Folio fiscal</label>
+                    <input type="text" name="folio_fiscal" value="{{ selected_folio_fiscal|default:'' }}" class="service-form-control">
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+</div>
+
+<script>
+(() => {
+    const form = document.currentScript.closest('form');
+    if (!form) return;
+    const category = form.querySelector('[data-service-category]');
+    const maintenanceFields = [...form.querySelectorAll('[data-maintenance-only]')];
+    const updateMaintenanceFields = () => {
+        const visible = category.value === 'MOTOR_AFINACION';
+        maintenanceFields.forEach((container) => {
+            container.hidden = !visible;
+            container.querySelectorAll('input, select, textarea').forEach((field) => {
+                field.disabled = !visible;
+                if (!visible && (field.type === 'checkbox' || field.type === 'radio')) field.checked = false;
+            });
+        });
+    };
+    category.addEventListener('change', updateMaintenanceFields);
+    updateMaintenanceFields();
+})();
+</script>

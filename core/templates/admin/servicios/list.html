@@ -1,0 +1,221 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+{% include 'admin/partials/depth_carousel.html' %}
+<style>
+    .service-status-card {
+        border-color: #34d399;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .service-status-card[data-attention="true"] {
+        border-color: #fb923c;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.44) 0%, rgba(254, 215, 170, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .service-status-card[data-overdue-km="true"],
+    .service-status-card[data-overdue-time="true"] {
+        border-color: #fb7185;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.44) 0%, rgba(254, 205, 211, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .service-status-card[data-current="false"] {
+        border-color: #cbd5e1;
+        background: linear-gradient(135deg, rgba(100, 116, 139, 0.12) 0%, rgba(248, 250, 252, 0.72) 34%, rgba(255, 255, 255, 0.96) 82%);
+    }
+    .service-status-detail {
+        border-color: #a7f3d0;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .service-status-card[data-attention="true"] .service-status-detail {
+        border-color: #fed7aa;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.28) 0%, rgba(254, 215, 170, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .service-status-card[data-overdue-km="true"] .service-status-detail,
+    .service-status-card[data-overdue-time="true"] .service-status-detail {
+        border-color: #fecdd3;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .service-status-card[data-current="false"] .service-status-detail {
+        border-color: #e2e8f0;
+        background: linear-gradient(135deg, rgba(100, 116, 139, 0.10) 0%, rgba(248, 250, 252, 0.78) 48%, rgba(255, 255, 255, 0.96) 100%);
+    }
+    .service-status-card[data-attention="true"] .bg-amber-100 {
+        background: #ffedd5;
+        color: #9a3412;
+        --tw-ring-color: #fdba74;
+    }
+    .service-warning-card {
+        border: 2px solid #fb923c;
+        background: linear-gradient(135deg, rgba(249,115,22,.24), rgba(255,237,213,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(154,52,18,.45);
+    }
+    .service-warning-card[data-expired="true"] {
+        border-color: #f87171;
+        background: linear-gradient(135deg, rgba(239,68,68,.24), rgba(254,226,226,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(153,27,27,.45);
+    }
+    .service-warning-card:hover { box-shadow: 0 8px 20px -10px rgba(15,23,42,.35); }
+</style>
+<div class="mx-auto max-w-7xl space-y-7">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <section class="phone-module-header overflow-hidden rounded-xl border border-blue-200/80 shadow-sm backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.30) 0%, rgba(147, 197, 253, 0.55) 42%, rgba(255, 255, 255, 0.72) 100%);">
+        <div class="relative p-6 sm:p-8">
+            <div class="absolute right-0 top-0 h-32 w-64 rounded-bl-full bg-blue-300/80 blur-2xl"></div>
+            <div class="absolute bottom-0 right-32 h-20 w-52 rounded-t-full bg-blue-300/80 blur-2xl"></div>
+            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem;">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Mantenimiento preventivo</p>
+                    <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Servicios Vehiculares</h1>
+                    <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">
+                        Seguimiento de servicios vigentes, historial y alertas por kilometraje o fecha.
+                    </p>
+                </div>
+                <div class="flex flex-wrap justify-end gap-3">
+                {% if not capturaServiciosRestringida %}<a href="{% url 'app_admin:servicio_analisis' %}" data-admin-full-page
+                    class="inline-flex items-center justify-center rounded-lg bg-white px-5 py-3 text-sm font-black text-blue-700 shadow-sm ring-1 ring-blue-300">
+                    Análisis de gastos
+                </a>{% endif %}
+                <a href="{% url 'app_admin:servicio_create' %}"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-300 transition hover:bg-blue-700"
+                    style="margin-left: auto; flex-shrink: 0; width: 12rem; height: 6.5rem;">
+                    <span class="text-lg leading-none">+</span> Nuevo servicio
+                </a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="phone-metrics grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Total</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.total|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Servicios registrados</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m14.7 6.3 3 3M4 20l4.5-1 9-9a2.1 2.1 0 0 0-3-3l-9 9L4 20Z"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Vigentes</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.vigentes|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-emerald-600">Ultimo por vehiculo</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 13 4 4L19 7"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Atencion</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.alertas_servicio|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-amber-700">Proximos o vencidos</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100 text-amber-700 ring-1 ring-amber-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Historial</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.historial|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Servicios anteriores</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-50 text-slate-600 ring-1 ring-slate-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v5l3 2m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
+                </span>
+            </div>
+        </article>
+    </section>
+
+    {% if alertasServicio %}
+        <section class="overflow-hidden rounded-xl border border-amber-200 bg-white shadow-sm">
+            <div class="h-2 bg-gradient-to-r from-red-500 via-amber-500 to-amber-300"></div>
+            <div class="p-5">
+                <div class="mb-5 flex items-center gap-3">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 4h.01M10.3 4.3 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-neutral-950">Servicios que requieren atencion</h3>
+                        <p class="text-sm font-semibold text-neutral-500">{{ alertasServicio|length }} unidad(es) vencidas o cerca del proximo servicio por kilometraje/tiempo.</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {% for alerta in alertasServicio %}
+                        <a href="{% url 'app_admin:servicio_create' %}?from_service={{ alerta.id }}"
+                           class="service-warning-card rounded-xl border p-4 transition"
+                           data-expired="{% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}true{% else %}false{% endif %}">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-black {% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}text-red-900{% else %}text-amber-900{% endif %}">{{ alerta.vehiculo.placas }}</p>
+                                    <p class="truncate text-xs font-bold {% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}text-red-700{% else %}text-amber-700{% endif %}">{{ alerta.servicio_mecanico|default:'Servicio vehicular' }}</p>
+                                </div>
+                                <span class="rounded-lg px-2 py-1 text-xs font-black {% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}bg-red-100 text-red-800{% else %}bg-amber-100 text-amber-800{% endif %}">
+                                    {% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}Vencido{% else %}Atencion{% endif %}
+                                </span>
+                            </div>
+                            <div class="mt-3 space-y-1 text-xs font-bold {% if alerta.vencidoPorKilometraje or alerta.vencidoPorTiempo %}text-red-800{% else %}text-amber-800{% endif %}">
+                                {% if alerta.motivoAlertaServicio %}
+                                    <p class="rounded-lg bg-white/70 px-2 py-1 font-black">{{ alerta.motivoAlertaServicio }}</p>
+                                {% endif %}
+                                {% if alerta.proximo_servicio_km %}
+                                    <p>Km actual: {{ alerta.kilometrajeActualServicio }} / Próx: {{ alerta.proximo_servicio_km }}</p>
+                                {% endif %}
+                                {% if alerta.proximo_servicio_fecha %}
+                                    <p>Fecha: {{ alerta.proximo_servicio_fecha|date:'d/m/Y' }}</p>
+                                {% endif %}
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="space-y-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Servicios vigentes</p>
+                <h2 class="text-2xl font-black text-neutral-950">Ultimo servicio por vehiculo</h2>
+            </div>
+            <span class="w-fit rounded-lg bg-blue-100 px-3 py-2 text-xs font-black text-blue-800 ring-1 ring-blue-300">{{ serviciosVigentes|length }} vigente(s)</span>
+        </div>
+
+        <div class="admin-depth-carousel" data-admin-depth-carousel style="--depth-carousel-height: 35rem; --depth-card-top: 48%;">
+            <button type="button" class="admin-depth-control admin-depth-prev" data-admin-depth-prev aria-label="Servicio anterior">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 19-7-7 7-7"/></svg>
+            </button>
+            <button type="button" class="admin-depth-control admin-depth-next" data-admin-depth-next aria-label="Servicio siguiente">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 5 7 7-7 7"/></svg>
+            </button>
+            <div class="admin-depth-counter rounded-full bg-white/85 px-4 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-200" data-admin-depth-counter></div>
+            {% for servicio in serviciosVigentes %}
+                {% include 'admin/servicios/_card.html' %}
+            {% empty %}
+                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay servicios vigentes en esta pagina.</div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% include 'admin/servicios/_paginacion.html' with pagina=servicios %}
+
+</div>
+{% endblock %}

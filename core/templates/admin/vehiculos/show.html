@@ -1,0 +1,286 @@
+{% extends 'layouts/app.html' %}
+{% load static %}
+
+{% block extra_css %}
+<style>
+    @media (min-width: 1024px) {
+        .vehicle-detail-top {
+            display: grid !important;
+            grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr) !important;
+            align-items: stretch;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-6xl space-y-5">
+    <section class="vehicle-detail-top grid gap-5">
+        <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+            <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600">Detalle de vehiculo</p>
+            <a href="{% url 'app_admin:vehiculo_pdf' vehiculo.id %}" class="mt-3 inline-flex items-center justify-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100">Exportar PDF</a>
+            <div class="mt-3 flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                    <h1 class="truncate text-3xl font-black tracking-tight text-neutral-950">{{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}</h1>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">{{ vehiculo.placas|upper }} - {{ vehiculo.marca|default:'Sin marca' }}</p>
+                </div>
+                <span class="w-fit shrink-0 rounded-lg px-3 py-2 text-xs font-black {% if vehiculo.estado == 'DISPONIBLE' %}bg-emerald-100 text-emerald-700{% elif vehiculo.estado == 'EN_USO' %}bg-emerald-100 text-emerald-700{% elif vehiculo.estado == 'BAJA' %}bg-rose-100 text-rose-700{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}bg-amber-100 text-amber-700{% else %}bg-slate-100 text-slate-700{% endif %}">
+                    {{ vehiculo.estado }}
+                </span>
+            </div>
+
+            <div class="mt-5 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Razon social</p>
+                    <p class="mt-2 truncate text-lg font-black text-neutral-950">{{ vehiculo.empresa_propietaria.nombre|default:'Sin empresa' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Kilometraje</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.kilometraje_actual }} km</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Color</p>
+                    <p class="mt-2 truncate text-lg font-black text-neutral-950">{{ vehiculo.color|default:'-' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Caja</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{% if vehiculo.tiene_caja %}Si{% else %}No{% endif %}</p>
+                </div>
+            </div>
+        </article>
+
+        <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-black text-neutral-950">Modelo 3D</h2>
+                    {% if vehiculo.modelo_3d %}
+                        <p class="mt-1 text-sm font-semibold text-slate-500">GLB / GLTF cargado</p>
+                    {% else %}
+                        <p class="mt-1 text-sm font-semibold text-slate-500">Sin modelo 3D cargado</p>
+                    {% endif %}
+                </div>
+                {% if vehiculo.modelo_3d %}
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Arrastra para girar</p>
+                {% endif %}
+            </div>
+
+            {% if vehiculo.modelo_3d %}
+                <div
+                    class="mt-4 h-64 overflow-hidden rounded-lg border border-slate-200 bg-slate-50"
+                    data-vehicle3d
+                    data-model-url="/media/{{ vehiculo.modelo_3d }}"
+                    data-model-key="{{ vehiculo.marca|default:'' }} {{ vehiculo.nombre_vehiculo|default:'' }} {{ vehiculo.placas|default:'' }}"
+                >
+                    <div class="flex h-full items-center justify-center text-sm font-black text-slate-500">Cargando modelo 3D...</div>
+                </div>
+            {% else %}
+                <div class="mt-4 flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+                    <div class="rounded-lg bg-white p-4 ring-1 ring-slate-200">
+                        <svg class="h-10 w-10 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7h16M4 12h16M4 17h16M8 4v16m8-16v16" />
+                        </svg>
+                    </div>
+                    <p class="mt-3 text-sm font-black text-slate-500">Sin modelo 3D</p>
+                    <p class="mt-1 text-xs font-semibold text-slate-400">Sube un archivo GLB/GLTF desde editar vehiculo.</p>
+                </div>
+            {% endif %}
+
+            {% if vehiculo.credito_modelo_3d_url or vehiculo.credito_autor_3d_url or vehiculo.credito_plataforma_3d_url or vehiculo.credito_licencia_3d or vehiculo.credito_modificaciones_3d %}
+                <div class="mt-4 rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Créditos del modelo 3D</p>
+                    <div class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                        {% if vehiculo.credito_modelo_3d_url %}<p><span class="font-black text-slate-500">Modelo:</span> <a href="{{ vehiculo.credito_modelo_3d_url }}" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 underline">Ver fuente original</a></p>{% endif %}
+                        {% if vehiculo.credito_autor_3d_url %}<p><span class="font-black text-slate-500">Autor:</span> <a href="{{ vehiculo.credito_autor_3d_url }}" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 underline">Ver perfil</a></p>{% endif %}
+                        {% if vehiculo.credito_plataforma_3d_url %}<p><span class="font-black text-slate-500">Plataforma:</span> <a href="{{ vehiculo.credito_plataforma_3d_url }}" target="_blank" rel="noopener noreferrer" class="font-bold text-blue-700 underline">Abrir plataforma</a></p>{% endif %}
+                        {% if vehiculo.credito_licencia_3d %}<p><span class="font-black text-slate-500">Licencia:</span> <span class="font-bold">{{ vehiculo.credito_licencia_3d }}</span></p>{% endif %}
+                        {% if vehiculo.credito_modificaciones_3d %}<p class="sm:col-span-2"><span class="font-black text-slate-500">Modificaciones:</span> <span class="font-bold">{{ vehiculo.credito_modificaciones_3d }}</span></p>{% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </article>
+    </section>
+
+    {% if vehiculo.fotos.all %}
+        <section class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600">Galería</p>
+                <h2 class="text-xl font-black text-neutral-950">Fotografías del vehículo real</h2>
+                <p class="mt-1 text-sm font-semibold text-slate-500">Toca una fotografía para verla en tamaño grande.</p>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                {% for foto in vehiculo.fotos.all %}
+                    <button type="button" data-vehicle-photo="{{ foto.archivo.url }}" class="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-sm">
+                        <img src="{{ foto.archivo.url }}" alt="Fotografía {{ forloop.counter }} de {{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}" class="h-36 w-full object-cover transition duration-200 group-hover:scale-105 sm:h-44">
+                    </button>
+                {% endfor %}
+            </div>
+        </section>
+
+        <dialog id="vehicle-photo-dialog" class="m-auto w-[94vw] max-w-5xl overflow-hidden rounded-2xl border border-slate-600 bg-black p-0 shadow-2xl backdrop:bg-black/80">
+            <div class="relative flex max-h-[92vh] min-h-64 items-center justify-center bg-black">
+                <button type="button" data-close-vehicle-photo class="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-2xl font-black text-black shadow-lg" aria-label="Cerrar fotografía">×</button>
+                <img data-large-vehicle-photo src="" alt="Fotografía ampliada del vehículo" class="max-h-[92vh] w-full object-contain">
+            </div>
+        </dialog>
+    {% endif %}
+
+    <section class="grid gap-5 lg:grid-cols-2">
+        <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+            <h2 class="text-xl font-black text-neutral-950">Datos generales</h2>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Placas</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.placas|upper }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Marca</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.marca|default:'Sin marca' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Tipo</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.tipo_vehiculo|default:'Sin tipo' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Año del vehículo</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.anio|default_if_none:'Sin especificar' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Número de cilindros</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.numero_cilindros|default_if_none:'Sin especificar' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Tipo de combustible</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.get_tipo_combustible_display|default:'Sin especificar' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Combustible</p>
+                    <p class="mt-2 text-lg font-black text-neutral-950">{{ vehiculo.combustible_actual|default:0 }}%</p>
+                </div>
+            </div>
+        </article>
+
+        <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+            <h2 class="text-xl font-black text-neutral-950">Operacion</h2>
+            <div class="mt-4 grid gap-3">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Funcion vehicular</p>
+                    <p class="mt-2 font-black text-neutral-950">{{ vehiculo.funciones_vehiculares_texto }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Serie</p>
+                    <p class="mt-2 break-words font-black text-neutral-950">{{ vehiculo.numero_serie|default:'-' }}</p>
+                </div>
+            </div>
+        </article>
+
+        <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm lg:col-span-2">
+            <h2 class="text-xl font-black text-neutral-950">Especificaciones</h2>
+            <div class="mt-4 grid gap-3 lg:grid-cols-2">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Dimensiones de caja</p>
+                    {% if vehiculo.tiene_caja %}
+                        <div class="mt-3 grid grid-cols-3 gap-2">
+                            <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                <p class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Largo</p>
+                                <p class="mt-1 text-sm font-black text-neutral-950">{{ vehiculo.caja_largo|default:'-' }}</p>
+                            </div>
+                            <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                <p class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Ancho</p>
+                                <p class="mt-1 text-sm font-black text-neutral-950">{{ vehiculo.caja_ancho|default:'-' }}</p>
+                            </div>
+                            <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
+                                <p class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Alto</p>
+                                <p class="mt-1 text-sm font-black text-neutral-950">{{ vehiculo.caja_alto|default:'-' }}</p>
+                            </div>
+                        </div>
+                    {% else %}
+                        <p class="mt-2 font-black text-neutral-950">No aplica</p>
+                    {% endif %}
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Derecho vehicular anual</p>
+                    <p class="mt-2 font-black text-neutral-950">${{ vehiculo.derecho_vehicular_anual|default:'0.00' }}</p>
+                </div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 lg:col-span-2">
+                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Descripcion</p>
+                    <p class="mt-2 font-black text-neutral-950">{{ vehiculo.descripcion|default:'Sin descripcion' }}</p>
+                </div>
+            </div>
+        </article>
+    </section>
+
+    <section class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
+        <div class="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-600">Historial</p>
+                <h2 class="text-xl font-black text-neutral-950">Incidencias atendidas</h2>
+            </div>
+            <span class="w-fit rounded-lg bg-slate-100 px-3 py-2 text-xs font-black text-slate-600">
+                {{ incidenciasAtendidas|length }} registro(s)
+            </span>
+        </div>
+
+        {% if incidenciasAtendidas %}
+            <div class="mt-4 grid gap-3 lg:grid-cols-2">
+                {% for evidencia in incidenciasAtendidas %}
+                    <article class="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                        {% if evidencia.path %}
+                            <a href="{{ mediaUrl }}{{ evidencia.path }}" target="_blank" class="block max-h-56 overflow-hidden bg-white">
+                                <img src="{{ mediaUrl }}{{ evidencia.path }}" alt="Foto de incidencia atendida" class="h-56 w-full object-cover">
+                            </a>
+                        {% endif %}
+                        <div class="p-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">{{ evidencia.tipo }} - {{ evidencia.etapa }}</p>
+                                    <p class="mt-1 text-sm font-black text-neutral-950">{{ evidencia.descripcion|default:'Evidencia registrada desde Mobile.' }}</p>
+                                </div>
+                                <span class="shrink-0 rounded-lg bg-emerald-100 px-2.5 py-1 text-[10px] font-black uppercase text-emerald-700">Atendida</span>
+                            </div>
+                            <div class="mt-3 grid gap-2 text-xs font-semibold text-slate-500 sm:grid-cols-2">
+                                <p><span class="font-black text-slate-700">Reportada:</span> {{ evidencia.capturada_en|default:evidencia.created_at|date:"d/m/Y H:i" }}</p>
+                                <p><span class="font-black text-slate-700">Atendida:</span> {{ evidencia.atendida_en|date:"d/m/Y H:i" }}</p>
+                                <p><span class="font-black text-slate-700">Por:</span> {{ evidencia.atendida_por|default:'Tablet' }}</p>
+                                <p><span class="font-black text-slate-700">Conductor:</span> {{ evidencia.operacion_vehicular.conductor_nombre|default:'Sin registro' }}</p>
+                            </div>
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center">
+                <p class="text-sm font-black text-slate-600">Sin incidencias atendidas.</p>
+            </div>
+        {% endif %}
+    </section>
+</div>
+<script type="importmap">
+    {
+        "imports": {
+            "three": "{% static 'vendor/three/build/three.module.js' %}"
+        }
+    }
+</script>
+<script type="module" src="{% static 'js/vehicle3d-entry.js' %}?v=34"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var dialog = document.getElementById('vehicle-photo-dialog');
+        if (!dialog) return;
+        var largePhoto = dialog.querySelector('[data-large-vehicle-photo]');
+        document.querySelectorAll('[data-vehicle-photo]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                largePhoto.src = button.dataset.vehiclePhoto;
+                dialog.showModal();
+            });
+        });
+        dialog.querySelector('[data-close-vehicle-photo]').addEventListener('click', function () {
+            dialog.close();
+        });
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+    });
+</script>
+{% endblock %}
+
+

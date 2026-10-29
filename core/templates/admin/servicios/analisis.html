@@ -1,0 +1,198 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<script>
+    (() => {
+        if (window.parent === window) return;
+        const destination = new URL(window.location.href);
+        destination.searchParams.delete('modal');
+        window.parent.location.replace(destination.pathname + destination.search);
+    })();
+</script>
+<style>
+    .service-column-chart {
+        --chart-height: 350px;
+        --label-height: 76px;
+        position: relative;
+        display: grid;
+        grid-template-columns: 5rem minmax(880px, 1fr);
+        align-items: start;
+        min-width: 960px;
+        min-height: calc(var(--chart-height) + var(--label-height));
+        padding-top: 2.25rem;
+    }
+    .service-chart-scale {
+        position: relative;
+        height: var(--chart-height);
+        border-right: 3px solid #475569;
+        color: #64748b;
+        font-size: .68rem;
+        font-weight: 800;
+    }
+    .service-chart-tick {
+        position: absolute;
+        right: .7rem;
+        transform: translateY(50%);
+        white-space: nowrap;
+    }
+    .service-chart-plot {
+        position: relative;
+        display: flex;
+        align-items: end;
+        height: var(--chart-height);
+        border-bottom: 3px solid #475569;
+        background: repeating-linear-gradient(to top, transparent 0, transparent calc(25% - 1px), #dbe3ee calc(25% - 1px), #dbe3ee 25%);
+    }
+    .service-chart-month {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        height: 100%;
+        min-width: 108px;
+        flex: 1 0 108px;
+        padding: 0 .42rem;
+    }
+    .service-chart-bar {
+        position: relative;
+        width: min(2.25rem, 72%);
+        min-height: 5px;
+        border-radius: .45rem .45rem 0 0;
+        background: linear-gradient(180deg, #14b8a6, #0f9f91);
+        box-shadow: 0 8px 18px -11px rgba(15, 118, 110, .75);
+        transition: filter .18s ease, transform .18s ease;
+    }
+    .service-chart-month:nth-child(even) .service-chart-bar {
+        background: linear-gradient(180deg, #7069e8, #5b55d6);
+        box-shadow: 0 8px 18px -11px rgba(79, 70, 229, .75);
+    }
+    .service-chart-bar:hover { filter: brightness(1.07); transform: scaleX(1.08); }
+    .service-chart-value {
+        position: absolute;
+        bottom: calc(100% + .45rem);
+        left: 50%;
+        transform: translateX(-50%);
+        color: #334155;
+        font-size: .66rem;
+        font-weight: 900;
+        white-space: nowrap;
+    }
+    .service-chart-label {
+        position: absolute;
+        top: calc(100% + .7rem);
+        left: 50%;
+        transform: translateX(-50%);
+        color: #475569;
+        width: 102px;
+        text-align: center;
+        line-height: 1.15;
+    }
+    .service-chart-vehicle {
+        display: block;
+        color: #1e293b;
+        font-size: .68rem;
+        font-weight: 900;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+    .service-chart-plates {
+        display: block;
+        margin-top: .2rem;
+        color: #64748b;
+        font-size: .62rem;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+    .service-chart-empty {
+        align-self: end;
+        width: .45rem;
+        height: .45rem;
+        margin-bottom: -.2rem;
+        border-radius: 999px;
+        background: #cbd5e1;
+    }
+    @media (max-width: 767px) {
+        .service-column-chart { --chart-height: 280px; --label-height: 82px; grid-template-columns: 4rem minmax(760px, 1fr); min-width: 830px; }
+        .service-chart-month { padding-inline: .28rem; }
+        .service-chart-value { font-size: .6rem; }
+    }
+</style>
+<div class="mx-auto max-w-7xl space-y-6 px-3 py-5 sm:px-4">
+    <section class="rounded-xl border border-blue-200 p-6 shadow-sm" style="background:linear-gradient(135deg,rgba(37,99,235,.28),rgba(219,234,254,.8),white)">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div><p class="text-xs font-black uppercase tracking-[.22em] text-blue-700">Análisis de mantenimiento</p><h1 class="mt-2 text-3xl font-black">Gastos por categoría y vehículo</h1><p class="mt-2 font-semibold text-slate-600">Compara qué unidad gasta más y cómo cambia el gasto cada mes.</p></div>
+            <div class="flex flex-wrap gap-2 lg:ml-auto lg:self-start">
+                <a href="{% url 'app_admin:servicio_analisis_pdf' %}" class="rounded-lg bg-rose-50 px-4 py-3 text-sm font-black text-rose-700 ring-1 ring-rose-200">Exportar todo en PDF</a>
+                <a href="{% url 'app_admin:servicio_analisis_excel' %}" class="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-700 ring-1 ring-emerald-200">Exportar todo en Excel</a>
+                <a href="{% url 'app_admin:servicios_list' %}" target="_top" class="rounded-lg bg-white px-5 py-3 text-sm font-black text-blue-700 ring-1 ring-blue-300">Volver a servicios</a>
+            </div>
+        </div>
+        <form method="get" target="_top" data-topbar-ignore class="mt-6 grid gap-4 rounded-xl border border-white/80 bg-white/75 p-5 shadow-sm backdrop-blur-sm sm:grid-cols-2 xl:grid-cols-4">
+            <label class="text-xs font-black uppercase text-slate-500">Año<select name="anio" class="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-950"><option value="" {% if anio is None %}selected{% endif %}>Todos</option>{% for item in anios %}<option value="{{ item }}" {% if item == anio %}selected{% endif %}>{{ item }}</option>{% endfor %}</select></label>
+            <label class="text-xs font-black uppercase text-slate-500">Mes<select name="mes" class="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-950"><option value="" {% if mes is None %}selected{% endif %}>Todos</option>{% for numero,nombre in meses %}<option value="{{ numero }}" {% if numero == mes %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></label>
+            <label class="text-xs font-black uppercase text-slate-500">Categoría<select name="categoria" class="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-950"><option value="">Todas</option>{% for codigo,nombre in categorias %}<option value="{{ codigo }}" {% if codigo == categoria %}selected{% endif %}>{{ nombre }}</option>{% endfor %}</select></label>
+            <button class="self-end rounded-lg bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-blue-700">Aplicar filtros</button>
+        </form>
+    </section>
+
+    <section class="grid gap-4 sm:grid-cols-2">
+        <article class="rounded-xl border border-blue-200 bg-blue-50 p-5"><p class="text-xs font-black uppercase text-blue-700">Gasto filtrado</p><p class="mt-2 text-3xl font-black">${{ total_gasto|floatformat:2 }}</p></article>
+        <article class="rounded-xl border border-emerald-200 bg-emerald-50 p-5"><p class="text-xs font-black uppercase text-emerald-700">Servicios incluidos</p><p class="mt-2 text-3xl font-black">{{ total_servicios }}</p></article>
+    </section>
+
+    <section class="grid gap-6 xl:grid-cols-2">
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-xl font-black">Gasto por categoría</h2><div class="mt-5 space-y-4">{% for item in por_categoria %}<div><div class="mb-1 flex justify-between gap-3 text-sm"><span class="font-black">{{ item.nombre }}</span><span class="font-bold">${{ item.total|floatformat:2 }} · {{ item.servicios }} servicio(s)</span></div><div class="h-4 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-blue-600" data-chart-width="{{ item.porcentaje|stringformat:'g' }}"></div></div></div>{% empty %}<p class="text-sm font-semibold text-slate-500">No hay gastos con estos filtros.</p>{% endfor %}</div></article>
+        <article class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-xl font-black">Comparación de vehículos</h2><div class="mt-5 space-y-4">{% for item in por_vehiculo %}<div><div class="mb-1 flex justify-between gap-3 text-sm"><span class="font-black">{{ item.nombre }} · {{ item.vehiculo__placas }}</span><span class="font-bold">${{ item.total|floatformat:2 }}</span></div><div class="h-4 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-emerald-500" data-chart-width="{{ item.porcentaje|stringformat:'g' }}"></div></div></div>{% empty %}<p class="text-sm font-semibold text-slate-500">No hay vehículos para comparar.</p>{% endfor %}</div></article>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div><h2 class="text-xl font-black">Gasto por vehículo · {{ periodo_nombre }}</h2><p class="mt-1 text-sm font-semibold text-slate-500">Sumatoria de todos los vehículos durante el periodo seleccionado. Desliza horizontalmente en pantallas pequeñas.</p></div>
+            <span class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-black text-slate-600">Mayor gasto: ${{ max_gasto_vehiculo|floatformat:2 }}</span>
+        </div>
+        <div class="mt-5 overflow-x-auto">
+            <div class="service-column-chart" role="img" aria-label="Gráfica del gasto por vehículo: {{ periodo_nombre }}">
+                <div class="service-chart-scale" aria-hidden="true">
+                    <span class="service-chart-tick" style="bottom:100%">100%</span>
+                    <span class="service-chart-tick" style="bottom:75%">75%</span>
+                    <span class="service-chart-tick" style="bottom:50%">50%</span>
+                    <span class="service-chart-tick" style="bottom:25%">25%</span>
+                    <span class="service-chart-tick" style="bottom:0">$0</span>
+                </div>
+                <div class="service-chart-plot">
+                    {% for item in grafica_vehiculos %}
+                        <div class="service-chart-month" title="{{ item.nombre }} · {{ item.placas }}: ${{ item.total|floatformat:2 }}">
+                            {% if item.total %}
+                                <div class="service-chart-bar" data-chart-height="{{ item.porcentaje|stringformat:'g' }}">
+                                    <span class="service-chart-value">${{ item.total|floatformat:0 }}</span>
+                                </div>
+                            {% else %}
+                                <span class="service-chart-empty" aria-hidden="true"></span>
+                            {% endif %}
+                            <span class="service-chart-label">
+                                <span class="service-chart-vehicle">{{ item.nombre }}</span>
+                                <span class="service-chart-plates">{{ item.placas }}</span>
+                            </span>
+                        </div>
+                    {% empty %}<p class="p-5 text-sm font-semibold text-slate-500">No hay vehículos registrados.</p>{% endfor %}
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-xl font-black">Vehículo con mayor gasto por categoría</h2><p class="mt-1 text-sm font-semibold text-slate-500">{% if mes %}Comparación del mes seleccionado.{% else %}Comparación acumulada del año.{% endif %}</p><div class="mt-5 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-blue-50"><tr><th class="p-3">Categoría</th><th class="p-3">Vehículo</th><th class="p-3">Placas</th><th class="p-3 text-right">Gasto</th></tr></thead><tbody>{% for item in lideres %}<tr class="border-t"><td class="p-3 font-black text-blue-700">{{ item.categoria }}</td><td class="p-3 font-bold">{{ item.vehiculo }}</td><td class="p-3">{{ item.placas }}</td><td class="p-3 text-right font-black">${{ item.total|floatformat:2 }}</td></tr>{% empty %}<tr><td colspan="4" class="p-5 text-slate-500">No hay datos para esta comparación.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<script>
+    (() => {
+        const percentage = (value) => `${Math.max(0, Math.min(100, Number(value) || 0))}%`;
+
+        document.querySelectorAll('[data-chart-width]').forEach((bar) => {
+            bar.style.width = percentage(bar.dataset.chartWidth);
+        });
+
+        document.querySelectorAll('[data-chart-height]').forEach((bar) => {
+            bar.style.height = percentage(bar.dataset.chartHeight);
+        });
+    })();
+</script>
+{% endblock %}

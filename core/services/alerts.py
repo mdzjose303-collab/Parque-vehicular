@@ -1,0 +1,255 @@
+import datetime
+
+from django.db.models import OuterRef, Subquery
+from django.urls import reverse
+from django.utils import timezone
+
+from ..models import Conductor, ServicioVehicular, VerificacionVehicular
+from .verification_calendar import ensure_annual_verifications, verification_schedule
+
+
+def license_alerts(days=30):
+    limit_date = timezone.localdate() + datetime.timedelta(days=days)
+    return (
+        Conductor.objects.filter(
+            activo=True,
+            licencia_vencimiento__isnull=False,
+            licencia_vencimiento__lte=limit_date,
+        )
+        .select_related("empresa")
+        .order_by("licencia_vencimiento")
+    )
+
+
+def latest_services_by_vehicle():
+    ultimo_id = ServicioVehicular.objects.filter(vehiculo_id=OuterRef("vehiculo_id")).order_by(
+        "-fecha_servicio_realizado", "-id"
+    ).values("id")[:1]
+    servicios_qs = ServicioVehicular.objects.filter(pk=Subquery(ultimo_id)).select_related("vehiculo").order_by(
+        "-fecha_servicio_realizado", "-id"
+    )
+    latest = {}
+    for servicio in servicios_qs:
+        if servicio.vehiculo_id not in latest:
+            latest[servicio.vehiculo_id] = servicio
+    return latest
+
+
+def latest_maintenance_services_by_vehicle():
+    ultimo_id = ServicioVehicular.objects.filter(
+        vehiculo_id=OuterRef("vehiculo_id"),
+        categoria=ServicioVehicular.CATEGORIA_MOTOR_AFINACION,
+    ).order_by("-fecha_servicio_realizado", "-id").values("id")[:1]
+    services = ServicioVehicular.objects.filter(
+        pk=Subquery(ultimo_id),
+        categoria=ServicioVehicular.CATEGORIA_MOTOR_AFINACION,
+    ).select_related("vehiculo").order_by("-fecha_servicio_realizado", "-id")
+    return {service.vehiculo_id: service for service in services}
+
+
+def service_alerts(latest_services=None):
+    if latest_services is None:
+        latest_services = latest_maintenance_services_by_vehicle()
+    return [
+        servicio for servicio in latest_services.values()
+        if servicio.requiereAtencion()
+    ]
+
+
+def _verification_period_state(fecha_inicio, fecha_limite, realizado_at=None, fecha_realizada=None):
+    hoy = timezone.localdate()
+    if realizado_at:
+        fecha_realizada = fecha_realizada or timezone.localtime(realizado_at).date()
+        return {
+            "estado_visual": "vigente",
+            "etiqueta": "Realizada",
+            "detalle_alerta": f"Realizada el {fecha_realizada:%d/%m/%Y}",
+            "nivel": "success",
+            "requiere_atencion": False,
+            "realizada": True,
+            "fecha_realizada": fecha_realizada,
+        }
+    if hoy < fecha_inicio:
+        dias = (fecha_inicio - hoy).days
+        return {
+            "estado_visual": "programada",
+            "etiqueta": "Programada",
+            "detalle_alerta": f"Inicia el {fecha_inicio:%d/%m/%Y} (faltan {dias} días)",
+            "nivel": "info",
+            "requiere_atencion": False,
+            "realizada": False,
+            "fecha_realizada": None,
+        }
+    if hoy > fecha_limite:
+        dias = (hoy - fecha_limite).days
+        return {
+            "estado_visual": "vencida",
+            "etiqueta": "Vencida",
+            "detalle_alerta": f"Venció el {fecha_limite:%d/%m/%Y} ({dias} días de atraso)",
+            "nivel": "danger",
+            "requiere_atencion": True,
+            "realizada": False,
+            "fecha_realizada": None,
+        }
+    dias = (fecha_limite - hoy).days
+    return {
+        "estado_visual": "atencion",
+        "etiqueta": "Pendiente",
+        "detalle_alerta": f"Quedan {dias} días; vence el {fecha_limite:%d/%m/%Y}",
+        "nivel": "warning",
+        "requiere_atencion": True,
+        "realizada": False,
+        "fecha_realizada": None,
+    }
+
+
+def verification_period_items(verificaciones_qs=None):
+    if verificaciones_qs is None:
+        verificaciones_qs = VerificacionVehicular.objects.filter(eliminada=False).select_related("vehiculo").order_by(
+            "-anio",
+            "vehiculo__placas",
+            "id",
+        )
+    periodos = []
+
+    for verificacion in verificaciones_qs:
+        try:
+            schedule = verification_schedule(verificacion.vehiculo.placas, verificacion.anio)
+        except (ValueError, TypeError):
+            continue
+        period_data = (
+            {
+                "periodo_numero": 1,
+                "periodo_nombre": "Primer periodo",
+                **schedule['periodos'][0],
+                "importe": verificacion.importe_1er_periodo,
+                "realizado_at": verificacion.realizado_1er_periodo_at,
+                "fecha_registrada": verificacion.fecha_verificacion,
+            },
+            {
+                "periodo_numero": 2,
+                "periodo_nombre": "Segundo periodo",
+                **schedule['periodos'][1],
+                "importe": verificacion.importe_2do_periodo,
+                "realizado_at": verificacion.realizado_2do_periodo_at,
+                "fecha_registrada": verificacion.fecha_verificacion_2do_periodo,
+            },
+        )
+
+        for period in period_data:
+            state = _verification_period_state(
+                period['fecha_inicio'], period['fecha_limite'],
+                period['realizado_at'], period['fecha_registrada'],
+            )
+            periodos.append({
+                "key": f"{verificacion.id}-{period['periodo_numero']}",
+                "verificacion": verificacion,
+                "vehiculo": verificacion.vehiculo,
+                "anio": verificacion.anio,
+                "estado_general": verificacion.estado,
+                "observaciones": verificacion.observaciones,
+                "terminacion": schedule['terminacion'],
+                "color_codigo": schedule['color_codigo'],
+                "color_nombre": schedule['color_nombre'],
+                **period,
+                "fecha_verificacion": state['fecha_realizada'],
+                **state,
+            })
+
+    return sorted(
+        periodos,
+        key=lambda item: (
+            item["fecha_inicio"],
+            -item["anio"],
+            item["vehiculo"].placas if item["vehiculo"] else "",
+            item["periodo_numero"],
+        ),
+    )
+
+
+def primary_verification_alerts(periods):
+    """Returns only the most urgent active period for each vehicle."""
+    selected = {}
+    priority = {'vencida': 0, 'atencion': 1}
+    for period in periods:
+        if not period['requiere_atencion'] or not period.get('vehiculo'):
+            continue
+        vehicle_id = period['vehiculo'].id
+        candidate_key = (
+            priority.get(period['estado_visual'], 2),
+            period['fecha_limite'],
+            period['periodo_numero'],
+        )
+        current = selected.get(vehicle_id)
+        if current is None or candidate_key < current[0]:
+            selected[vehicle_id] = (candidate_key, period)
+    return [item[1] for item in sorted(selected.values(), key=lambda item: item[0])]
+
+
+def verification_alerts():
+    current_year = timezone.localdate().year
+    ensure_annual_verifications(current_year)
+    periods = verification_period_items(
+        VerificacionVehicular.objects.select_related('vehiculo').filter(anio=current_year, eliminada=False)
+    )
+    return primary_verification_alerts(periods)
+
+
+def global_alert_summary():
+    licencias_qs = license_alerts()
+    licencias_total = licencias_qs.count()
+    servicios_alerta = service_alerts()
+    verificaciones_alerta = verification_alerts()
+
+    alertas = {
+        "total": licencias_total + len(servicios_alerta) + len(verificaciones_alerta),
+        "licencias": licencias_total,
+        "servicios": len(servicios_alerta),
+        "verificaciones": len(verificaciones_alerta),
+        "items": [],
+    }
+
+    for conductor in licencias_qs[:5]:
+        alertas["items"].append({
+            "tipo": "Licencia",
+            "titulo": conductor.nombre,
+            "detalle": "Vencida" if conductor.licencia_vencida() else f"Vence {conductor.licencia_vencimiento:%d/%m/%Y}",
+            "url": reverse("app_admin:conductor_detail", args=[conductor.id]),
+            "nivel": "danger" if conductor.licencia_vencida() else "warning",
+        })
+
+    for servicio in servicios_alerta[:5]:
+        alertas["items"].append({
+            "tipo": "Servicio",
+            "titulo": servicio.vehiculo.placas if servicio.vehiculo_id else "Vehiculo",
+            "detalle": servicio.motivoAlertaServicio() or "Requiere atencion",
+            "url": f"{reverse('app_admin:servicio_create')}?from_service={servicio.id}",
+            "nivel": "warning",
+        })
+
+    for periodo in verificaciones_alerta[:5]:
+        vehicle = periodo["vehiculo"]
+        vehicle_name = vehicle.nombre_vehiculo or vehicle.marca or "Vehículo sin nombre"
+        alertas["items"].append({
+            "tipo": "Verificacion",
+            "titulo": f"{vehicle.placas} · {vehicle_name}",
+            "detalle": f"{periodo['periodo_nombre']}: {periodo['detalle_alerta']}",
+            "url": reverse("app_admin:verificacion_edit", args=[periodo["verificacion"].id]),
+            "nivel": periodo["nivel"],
+        })
+
+    alertas["items"] = alertas["items"][:8]
+    return alertas
+
+
+def empty_global_alert_summary():
+    return {
+        "total": 0,
+        "licencias": 0,
+        "servicios": 0,
+        "verificaciones": 0,
+        "items": [],
+    }
+
+
+

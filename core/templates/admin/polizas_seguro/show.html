@@ -1,0 +1,17 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-6xl space-y-6 px-3 py-5 sm:px-4">
+  <section class="rounded-xl border border-blue-300 p-6 shadow-sm" style="background:linear-gradient(135deg,rgba(37,99,235,.3),rgba(219,234,254,.8),white)">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div><p class="text-xs font-black uppercase tracking-[.2em] text-blue-700">Documentos actuales</p><h1 class="mt-2 text-3xl font-black">{{ poliza.empresa.nombre }}</h1><p class="mt-1 font-bold text-slate-600">{{ poliza.aseguradora }} · Póliza {{ poliza.numero_poliza }}</p></div>
+      <div class="flex flex-wrap gap-2"><a href="{% url 'app_admin:poliza_seguro_pdf' poliza.id %}" target="_blank" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-black text-white">Abrir última póliza</a>{% if poliza.archivo_endoso %}<a href="{% url 'app_admin:poliza_seguro_endoso_pdf' poliza.id %}" target="_blank" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-black text-white">Abrir último endoso</a>{% endif %}<a href="{% url 'app_admin:polizas_seguro_list' %}" class="rounded-lg bg-white px-4 py-3 text-sm font-black text-blue-700 ring-1 ring-blue-200">Volver</a></div>
+    </div>
+    <div class="mt-5 grid gap-3 sm:grid-cols-3"><div class="rounded-lg bg-white/80 p-3 ring-1 ring-white"><p class="text-[10px] font-black uppercase text-slate-500">Inicio</p><p class="mt-1 font-black">{{ poliza.fecha_inicio|date:'d/m/Y' }}</p></div><div class="rounded-lg bg-white/80 p-3 ring-1 ring-white"><p class="text-[10px] font-black uppercase text-slate-500">Vencimiento</p><p class="mt-1 font-black">{{ poliza.fecha_fin|date:'d/m/Y' }}</p></div><div class="rounded-lg bg-white/80 p-3 ring-1 ring-white"><p class="text-[10px] font-black uppercase text-slate-500">Estado</p><p class="mt-1 font-black">{{ poliza.estado_vigencia|capfirst }}</p></div></div>
+  </section>
+
+  <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-xl font-black">Documentos reemplazados</h2><p class="mt-1 text-sm font-semibold text-slate-500">Versiones anteriores conservadas al editar este registro.</p>
+    <div class="mt-4 grid gap-3">{% for item in historial_reemplazos %}<article class="rounded-xl border border-slate-200 bg-slate-50 p-4"><div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="font-black">{{ item.aseguradora }} · {{ item.numero_poliza }}</p><p class="mt-1 text-xs font-bold text-slate-500">Vigencia {{ item.fecha_inicio|date:'d/m/Y' }} – {{ item.fecha_fin|date:'d/m/Y' }} · Reemplazado {{ item.reemplazado_en|date:'d/m/Y H:i' }}</p></div><div class="flex flex-wrap gap-2"><a href="{% url 'app_admin:poliza_seguro_historial_pdf' item.id 'poliza' %}" target="_blank" class="rounded-lg bg-blue-50 px-3 py-2 text-sm font-black text-blue-700">Abrir póliza anterior</a>{% if item.archivo_endoso %}<a href="{% url 'app_admin:poliza_seguro_historial_pdf' item.id 'endoso' %}" target="_blank" class="rounded-lg bg-amber-50 px-3 py-2 text-sm font-black text-amber-800">Abrir endoso anterior</a>{% endif %}</div></div></article>{% empty %}<p class="rounded-xl border border-dashed border-slate-300 p-6 text-center font-semibold text-slate-500">Todavía no hay documentos reemplazados.</p>{% endfor %}</div>
+  </section>
+</div>
+{% endblock %}

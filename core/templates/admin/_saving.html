@@ -1,0 +1,33 @@
+<script>
+    (() => {
+        document.querySelectorAll('form[data-saving-message]').forEach((form) => {
+            if (form.dataset.savingReady) return;
+            form.dataset.savingReady = '1';
+            // form.elements also contains the external Services submit button.
+            const button = Array.from(form.elements).find((item) => item.matches('button[type="submit"]'));
+            const label = button?.querySelector('[data-submit-label]');
+            if (!label) return;
+            const original = label.textContent;
+            let submitting = false;
+            form.addEventListener('submit', (event) => {
+                if (event.defaultPrevented) return;
+                if (submitting) { event.preventDefault(); return; }
+                submitting = true;
+                queueMicrotask(() => {
+                    if (event.defaultPrevented) { submitting = false; return; }
+                    label.textContent = form.dataset.savingMessage;
+                    button.disabled = true;
+                    button.setAttribute('aria-disabled', 'true');
+                    form.setAttribute('aria-busy', 'true');
+                });
+            });
+            window.addEventListener('pageshow', () => {
+                submitting = false;
+                label.textContent = original;
+                button.disabled = false;
+                button.removeAttribute('aria-disabled');
+                form.removeAttribute('aria-busy');
+            });
+        });
+    })();
+</script>

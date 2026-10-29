@@ -1,0 +1,577 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'tablet/_head.html' %}
+    <title>Tablet - Reconocimiento facial</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950">
+    <main x-data="faceScanner()" class="mx-auto flex min-h-screen max-w-6xl flex-col px-5 py-6 sm:px-8">
+        <header class="mb-6 flex items-center justify-between gap-4">
+            <a href="{% url 'tablet:vehiculos' %}" onclick="event.preventDefault(); tabletReplace(this.href);" class="inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-4 py-3 font-bold shadow-sm">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 18-6-6 6-6"/></svg>
+                Cambiar vehículo
+            </a>
+            <div class="text-right">
+                <p class="text-xs font-black uppercase tracking-widest text-emerald-600">Unidad seleccionada</p>
+                <p class="text-2xl font-black">{{ vehiculo.placas }}</p>
+            </div>
+        </header>
+
+        <section class="flex flex-1 justify-center">
+            <div class="relative flex min-h-[560px] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-neutral-950 p-6 text-white shadow-2xl">
+                <div class="relative flex flex-1 items-center justify-center overflow-hidden rounded-2xl border-2 border-blue-500/50 bg-black">
+                    <video x-ref="video" x-show="cameraActive" autoplay playsinline muted class="absolute inset-0 h-full w-full object-cover"></video>
+
+                    <div x-show="!cameraActive" class="px-6 text-center">
+                        <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl bg-blue-500/15 text-blue-400">
+                            <svg class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0Zm-2 14a6 6 0 0 1 12 0M3 7V4a1 1 0 0 1 1-1h3m14 4V4a1 1 0 0 0-1-1h-3M3 17v3a1 1 0 0 0 1 1h3m14-4v3a1 1 0 0 1-1 1h-3"/>
+                            </svg>
+                        </div>
+                        <h1 class="mt-5 text-3xl font-black">Reconocimiento facial</h1>
+                        <p class="mx-auto mt-3 max-w-md text-neutral-400">La cámara identificará al conductor. No necesitas iniciar sesión.</p>
+                    </div>
+
+                    <div x-show="cameraActive" class="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        <div class="h-72 w-56 rounded-[2rem] border-4 border-blue-400 shadow-[0_0_40px_rgba(96,165,250,0.5)]"></div>
+                    </div>
+
+                    <div x-show="cameraActive" class="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 rounded-2xl bg-black/70 px-5 py-3 text-center backdrop-blur">
+                        <p class="text-xs font-black uppercase tracking-widest text-blue-300" x-text="livenessRunning ? 'Prueba de vida' : (isSubmitting ? 'Validando identidad' : 'Captura automática')"></p>
+                        <p class="mt-1 text-2xl font-black" x-text="livenessRunning ? 'En curso' : (autoCountdown > 0 ? autoCountdown : 'Listo')"></p>
+                    </div>
+                </div>
+
+                <form method="POST" action="{% url 'tablet:validar_rostro' vehiculo_id=vehiculo.id %}" class="hidden" x-ref="faceForm" @submit.prevent="captureAndSubmit($event)">
+                    {% csrf_token %}
+                    <input type="hidden" name="rostro_captura" x-ref="faceCapture">
+                    <input type="hidden" name="liveness_nonce" value="{{ liveness_nonce }}">
+                    <input type="hidden" name="liveness_completed" value="0" x-ref="livenessCompleted">
+                </form>
+
+                <button type="button" @click="toggleCamera()"
+                    :disabled="isSubmitting"
+                    class="mt-5 min-h-16 rounded-2xl bg-blue-600 px-6 py-4 text-lg font-black transition active:scale-[0.98] hover:bg-blue-700 disabled:cursor-wait disabled:opacity-70"
+                    x-text="cameraActive ? (isSubmitting ? 'Validando...' : 'Detener cámara') : 'Abrir cámara para reconocer rostro'"></button>
+
+                <p x-show="message" x-text="message" class="mt-3 text-center text-sm font-bold text-amber-300"></p>
+                <div x-show="false" class="hidden">
+                    <p class="text-sm font-black text-blue-200">Diagnóstico facial</p>
+                    <div class="mt-2 grid gap-1 text-left sm:grid-cols-2">
+                        <p>FaceMesh JS: <span x-text="diagnostic.faceMeshScript"></span></p>
+                        <p>FaceDetector: <span x-text="diagnostic.faceDetector"></span></p>
+                        <p>Video: <span x-text="diagnostic.video"></span></p>
+                        <p>Motor: <span x-text="diagnostic.engine"></span></p>
+                    </div>
+                    <p class="mt-2 text-amber-200" x-show="diagnostic.error" x-text="diagnostic.error"></p>
+                </div>
+                {% if messages %}
+                    <div class="mt-4 space-y-3">
+                        {% for message in messages %}
+                            <div class="rounded-2xl border border-red-500/40 bg-red-950/60 px-5 py-4 text-center text-sm font-black text-red-200">
+                                {{ message }}
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+
+    <script src="{% static 'mediapipe/face_mesh/face_mesh.js' %}"></script>
+    <script>
+        function faceScanner() {
+            let faceMeshInstance = null;
+            let lastFaceMeshResult = null;
+            let detectedFaceBox = null;
+
+            return {
+                cameraActive: false,
+                stream: null,
+                message: '',
+                faceMesh: null,
+                faceMeshReady: false,
+                faceMeshWarmed: false,
+                lastFaceResult: null,
+                autoTimer: null,
+                countdownTimer: null,
+                autoCountdown: 0,
+                isSubmitting: false,
+                livenessRunning: false,
+                livenessCompleted: false,
+                diagnostic: {
+                    visible: false,
+                    faceMeshScript: 'pendiente',
+                    faceDetector: 'pendiente',
+                    video: 'pendiente',
+                    engine: 'pendiente',
+                    error: '',
+                },
+                updateDiagnostic(error = '') {
+                    this.diagnostic.visible = false;
+                    this.diagnostic.faceMeshScript = window.FaceMesh ? 'cargado' : 'no cargado';
+                    this.diagnostic.faceDetector = 'FaceDetector' in window ? 'disponible' : 'no disponible';
+                    this.diagnostic.video = `${this.$refs.video?.videoWidth || 0}x${this.$refs.video?.videoHeight || 0}`;
+                    this.diagnostic.engine = this.faceMeshReady ? 'MediaPipe listo' : 'MediaPipe no listo';
+                    this.diagnostic.error = error;
+                },
+                async captureAndSubmit(event) {
+                    if (this.isSubmitting) {
+                        return;
+                    }
+
+                    const form = event?.target || this.$refs.faceForm;
+
+                    if (this.cameraActive && this.$refs.video.videoWidth > 0) {
+                        this.updateDiagnostic();
+                        if (!this.livenessCompleted) {
+                            const livenessOk = await this.runLivenessChallenge();
+                            if (!livenessOk) {
+                                this.scheduleAutoValidation(this.message || 'No se completó la prueba de vida. Intenta de nuevo.');
+                                return;
+                            }
+                        }
+
+                        this.message = 'Analizando rostro...';
+                        const faceValidation = await this.validateFaceBeforeCapture();
+
+                        if (!faceValidation.ok) {
+                            if (faceValidation.retry === false) {
+                                this.message = faceValidation.message;
+                                this.clearAutoValidation();
+                                return;
+                            }
+
+                            this.scheduleAutoValidation(faceValidation.message);
+                            return;
+                        }
+
+                        const videoWidth = this.$refs.video.videoWidth;
+                        const videoHeight = this.$refs.video.videoHeight;
+                        const crop = detectedFaceBox || { x: 0, y: 0, width: videoWidth, height: videoHeight };
+                        const canvas = document.createElement('canvas');
+                        canvas.width = crop.width;
+                        canvas.height = crop.height;
+                        canvas.getContext('2d').drawImage(
+                            this.$refs.video,
+                            crop.x,
+                            crop.y,
+                            crop.width,
+                            crop.height,
+                            0,
+                            0,
+                            canvas.width,
+                            canvas.height
+                        );
+                        this.$refs.faceCapture.value = canvas.toDataURL('image/jpeg', 0.82);
+                    }
+
+                    if (!this.$refs.faceCapture.value) {
+                        this.message = 'Abre la cámara para capturar el rostro.';
+                        return;
+                    }
+
+                    this.isSubmitting = true;
+                    this.message = 'Validando identidad facial...';
+                    this.clearAutoValidation();
+
+                    setTimeout(() => {
+                        HTMLFormElement.prototype.submit.call(form);
+                    }, 80);
+                },
+                eyeRatio(landmarks, upper, lower, outer, inner) {
+                    const vertical = Math.hypot(landmarks[upper].x - landmarks[lower].x, landmarks[upper].y - landmarks[lower].y);
+                    const horizontal = Math.hypot(landmarks[outer].x - landmarks[inner].x, landmarks[outer].y - landmarks[inner].y) || 0.001;
+                    return vertical / horizontal;
+                },
+                async nextLandmarks() {
+                    lastFaceMeshResult = null;
+                    await faceMeshInstance.send({ image: this.$refs.video });
+                    return lastFaceMeshResult?.multiFaceLandmarks?.[0] || null;
+                },
+                async runLivenessChallenge() {
+                    let ready = false;
+                    try {
+                        ready = await this.initFaceMesh();
+                    } catch (error) {
+                        this.message = 'No se pudo iniciar la prueba de vida.';
+                        return false;
+                    }
+                    if (!ready) {
+                        this.message = 'La prueba de vida requiere el validador facial local.';
+                        return false;
+                    }
+
+                    this.clearAutoValidation();
+                    this.livenessRunning = true;
+                    let phase = 'BLINK';
+                    let sawOpenEyes = false;
+                    let sawClosedEyes = false;
+                    let sawCenteredFace = false;
+                    let eyeBaseline = 0;
+                    let openFrames = 0;
+                    let closedFrames = 0;
+                    const deadline = Date.now() + 22000;
+                    this.message = 'Mira al frente, cierra ambos ojos un instante y vuelve a abrirlos.';
+
+                    try {
+                        while (Date.now() < deadline && this.cameraActive) {
+                            const landmarks = await this.nextLandmarks();
+                            if (!landmarks) {
+                                this.message = 'Mantén el rostro completo dentro del recuadro.';
+                                await new Promise(resolve => setTimeout(resolve, 140));
+                                continue;
+                            }
+
+                            const leftEye = this.eyeRatio(landmarks, 159, 145, 33, 133);
+                            const rightEye = this.eyeRatio(landmarks, 386, 374, 362, 263);
+                            const eyeOpenness = (leftEye + rightEye) / 2;
+                            const eyeDistance = Math.abs(landmarks[263].x - landmarks[33].x) || 0.001;
+                            const noseOffset = (landmarks[1].x - ((landmarks[33].x + landmarks[263].x) / 2)) / eyeDistance;
+
+                            if (phase === 'BLINK') {
+                                eyeBaseline = Math.max(eyeBaseline, eyeOpenness);
+                                const openThreshold = Math.max(0.07, eyeBaseline * 0.82);
+                                const closedThreshold = Math.max(0.035, eyeBaseline * 0.72);
+
+                                if (eyeOpenness >= openThreshold) {
+                                    openFrames += 1;
+                                    if (openFrames >= 3) sawOpenEyes = true;
+                                }
+                                if (sawOpenEyes && eyeOpenness <= closedThreshold) {
+                                    closedFrames += 1;
+                                    if (closedFrames >= 1) sawClosedEyes = true;
+                                }
+                                if (sawClosedEyes && eyeOpenness >= openThreshold) {
+                                    phase = 'TURN';
+                                    this.message = 'Bien. Ahora gira la cabeza claramente hacia un lado.';
+                                }
+                            } else if (phase === 'TURN') {
+                                if (Math.abs(noseOffset) > 0.28) {
+                                    phase = 'CENTER';
+                                    this.message = 'Vuelve a mirar de frente para terminar.';
+                                }
+                            } else if (phase === 'CENTER') {
+                                if (Math.abs(noseOffset) < 0.13 && eyeOpenness > 0.16) {
+                                    sawCenteredFace = true;
+                                    break;
+                                }
+                            }
+                            await new Promise(resolve => setTimeout(resolve, 140));
+                        }
+                    } catch (error) {
+                        this.updateDiagnostic(`Prueba de vida: ${error?.message || error}`);
+                    }
+
+                    this.livenessRunning = false;
+                    if (!(sawOpenEyes && sawClosedEyes && sawCenteredFace)) {
+                        this.livenessCompleted = false;
+                        this.$refs.livenessCompleted.value = '0';
+                        this.message = 'No se comprobó presencia real. Parpadea, gira la cabeza y vuelve al frente.';
+                        return false;
+                    }
+
+                    this.livenessCompleted = true;
+                    this.$refs.livenessCompleted.value = '1';
+                    this.message = 'Prueba de vida completada. Mantén el rostro de frente.';
+                    await new Promise(resolve => setTimeout(resolve, 450));
+                    return true;
+                },
+                async initFaceMesh() {
+                    if (this.faceMeshReady) {
+                        return true;
+                    }
+
+                    if (!window.FaceMesh) {
+                        this.updateDiagnostic('window.FaceMesh no existe. No cargó face_mesh.js desde public/mediapipe.');
+                        return false;
+                    }
+
+                    faceMeshInstance = new FaceMesh({
+                        locateFile: (file) => `{% static 'mediapipe/face_mesh' %}/${file}`,
+                    });
+
+                    faceMeshInstance.setOptions({
+                        maxNumFaces: 1,
+                        selfieMode: true,
+                        refineLandmarks: true,
+                        minDetectionConfidence: 0.45,
+                        minTrackingConfidence: 0.45,
+                    });
+
+                    faceMeshInstance.onResults((results) => {
+                        lastFaceMeshResult = results;
+                    });
+
+                    this.faceMeshReady = true;
+                    this.updateDiagnostic('MediaPipe creado. Esperando primer analisis.');
+
+                    return true;
+                },
+                async validateFaceBeforeCapture() {
+                    let ready = false;
+
+                    try {
+                        ready = await this.initFaceMesh();
+                    } catch (error) {
+                        this.updateDiagnostic(`MediaPipe init falló: ${error?.message || error}`);
+                        return {
+                            ok: false,
+                            retry: false,
+                            message: `MediaPipe no pudo iniciar: ${error?.message || error}`,
+                        };
+                    }
+
+                    if (!ready) {
+                        return {
+                            ok: false,
+                            retry: false,
+                            message: 'No cargó el validador facial local. Revisa los archivos de MediaPipe.',
+                        };
+                    }
+
+                    const timeoutMs = this.faceMeshWarmed ? 7000 : 25000;
+                    const timeout = new Promise((_, reject) => {
+                        setTimeout(() => reject(new Error('MEDIAPIPE_TIMEOUT')), timeoutMs);
+                    });
+
+                    let landmarks = null;
+
+                    try {
+                        await Promise.race([
+                            (async () => {
+                                for (let attempt = 1; attempt <= 4; attempt++) {
+                                    lastFaceMeshResult = null;
+                                    await new Promise(resolve => setTimeout(resolve, attempt === 1 ? 120 : 320));
+                                    await faceMeshInstance.send({ image: this.$refs.video });
+
+                                    landmarks = lastFaceMeshResult?.multiFaceLandmarks?.[0] || null;
+
+                                    if (landmarks) {
+                                        break;
+                                    }
+                                }
+                            })(),
+                            timeout,
+                        ]);
+                        this.faceMeshWarmed = true;
+                    } catch (error) {
+                        this.updateDiagnostic(`MediaPipe send falló: ${error?.message || error}`);
+                        return {
+                            ok: false,
+                            retry: false,
+                            message: `MediaPipe no pudo analizar el rostro: ${error?.message || error}`,
+                        };
+                    }
+
+                    if (!landmarks) {
+                        return {
+                            ok: false,
+                            message: 'No detecto un rostro. Colócate dentro del recuadro.',
+                        };
+                    }
+
+                    const validation = this.validateFaceLandmarks(landmarks);
+
+                    if (validation.ok) {
+                        detectedFaceBox = this.getFaceCropBox(landmarks);
+                    }
+
+                    return validation;
+                },
+                async validateWithNativeFaceDetector() {
+                    if (!('FaceDetector' in window)) {
+                        this.updateDiagnostic('FaceDetector no está disponible y MediaPipe no inició.');
+                        return {
+                            ok: false,
+                            retry: false,
+                            message: 'No se pudo iniciar el validador facial en este navegador. Usa Chrome actualizado o revisamos el motor local.',
+                        };
+                    }
+
+                    try {
+                        const detector = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 });
+                        const faces = await detector.detect(this.$refs.video);
+
+                        if (!faces.length) {
+                            return {
+                                ok: false,
+                                message: 'No detecto un rostro. Colócate dentro del recuadro.',
+                            };
+                        }
+
+                        const box = faces[0].boundingBox;
+                        const videoWidth = this.$refs.video.videoWidth || 1;
+                        const videoHeight = this.$refs.video.videoHeight || 1;
+                        const centerX = (box.x + box.width / 2) / videoWidth;
+                        const centerY = (box.y + box.height / 2) / videoHeight;
+                        const width = box.width / videoWidth;
+                        const height = box.height / videoHeight;
+
+                        if (width < 0.16 || height < 0.22) {
+                            return { ok: false, message: 'Acércate un poco más a la cámara.' };
+                        }
+
+                        if (centerX < 0.25 || centerX > 0.75 || centerY < 0.22 || centerY > 0.78) {
+                            return { ok: false, message: 'Centra tu rostro dentro del recuadro.' };
+                        }
+
+                        return { ok: true, message: 'Rostro válido.' };
+                    } catch (error) {
+                        return {
+                            ok: false,
+                            retry: false,
+                            message: 'El navegador no pudo validar el rostro. Revisa permisos de cámara o actualiza Chrome.',
+                        };
+                    }
+                },
+                validateFaceLandmarks(landmarks) {
+                    const points = {
+                        leftEyeOuter: landmarks[33],
+                        leftEyeInner: landmarks[133],
+                        rightEyeInner: landmarks[362],
+                        rightEyeOuter: landmarks[263],
+                        noseTip: landmarks[1],
+                        mouthTop: landmarks[13],
+                        mouthLeft: landmarks[61],
+                        mouthRight: landmarks[291],
+                        chin: landmarks[152],
+                        forehead: landmarks[10],
+                    };
+
+                    if (Object.values(points).some(point => !point)) {
+                        return { ok: false, message: 'Rostro incompleto. Descubre ojos, nariz y boca.' };
+                    }
+
+                    const xs = landmarks.map(point => point.x);
+                    const ys = landmarks.map(point => point.y);
+                    const minX = Math.min(...xs);
+                    const maxX = Math.max(...xs);
+                    const minY = Math.min(...ys);
+                    const maxY = Math.max(...ys);
+                    const width = maxX - minX;
+                    const height = maxY - minY;
+                    const centerX = minX + width / 2;
+                    const centerY = minY + height / 2;
+
+                    if (width < 0.16 || height < 0.22) {
+                        return { ok: false, message: 'Acércate un poco más a la cámara.' };
+                    }
+
+                    if (centerX < 0.25 || centerX > 0.75 || centerY < 0.22 || centerY > 0.78) {
+                        return { ok: false, message: 'Centra tu rostro dentro del recuadro.' };
+                    }
+
+                    const eyeDistance = Math.abs(points.rightEyeOuter.x - points.leftEyeOuter.x);
+                    const mouthWidth = Math.abs(points.mouthRight.x - points.mouthLeft.x);
+                    const faceHeight = Math.abs(points.chin.y - points.forehead.y);
+                    const noseToMouth = Math.abs(points.mouthTop.y - points.noseTip.y);
+
+                    if (eyeDistance < 0.08) {
+                        return { ok: false, message: 'Ambos ojos deben estar visibles.' };
+                    }
+
+                    if (mouthWidth < 0.035 || noseToMouth < 0.018 || faceHeight < 0.22) {
+                        return { ok: false, message: 'Rostro parcialmente cubierto. Descubre nariz y boca.' };
+                    }
+
+                    const yaw = Math.abs(points.noseTip.x - ((points.leftEyeInner.x + points.rightEyeInner.x) / 2));
+
+                    if (yaw > 0.085) {
+                        return { ok: false, message: 'Mira de frente a la cámara.' };
+                    }
+
+                    return { ok: true, message: 'Rostro válido.' };
+                },
+                getFaceCropBox(landmarks) {
+                    const videoWidth = this.$refs.video.videoWidth || 640;
+                    const videoHeight = this.$refs.video.videoHeight || 480;
+                    const xs = landmarks.map(point => point.x);
+                    const ys = landmarks.map(point => point.y);
+                    const minX = Math.max(0, Math.min(...xs));
+                    const maxX = Math.min(1, Math.max(...xs));
+                    const minY = Math.max(0, Math.min(...ys));
+                    const maxY = Math.min(1, Math.max(...ys));
+                    const faceWidth = (maxX - minX) * videoWidth;
+                    const faceHeight = (maxY - minY) * videoHeight;
+                    const paddingX = faceWidth * 0.55;
+                    const paddingY = faceHeight * 0.45;
+                    const x = Math.max(0, Math.floor((minX * videoWidth) - paddingX));
+                    const y = Math.max(0, Math.floor((minY * videoHeight) - paddingY));
+                    const right = Math.min(videoWidth, Math.ceil((maxX * videoWidth) + paddingX));
+                    const bottom = Math.min(videoHeight, Math.ceil((maxY * videoHeight) + paddingY));
+
+                    return {
+                        x,
+                        y,
+                        width: Math.max(180, right - x),
+                        height: Math.max(180, bottom - y),
+                    };
+                },
+                scheduleAutoValidation(customMessage = null) {
+                    this.clearAutoValidation();
+                    this.autoCountdown = this.faceMeshWarmed ? 3 : 6;
+                    this.message = customMessage || (this.faceMeshWarmed
+                        ? 'Quédate frente a la cámara. Validaremos automáticamente.'
+                        : 'Preparando validador facial. Quédate frente a la cámara.');
+
+                    this.countdownTimer = setInterval(() => {
+                        this.autoCountdown = Math.max(0, this.autoCountdown - 1);
+                    }, 1000);
+
+                    this.autoTimer = setTimeout(() => {
+                        if (this.cameraActive && !this.isSubmitting) {
+                            this.captureAndSubmit({ target: this.$refs.faceForm });
+                        }
+                    }, this.faceMeshWarmed ? 3600 : 6600);
+                },
+                clearAutoValidation() {
+                    if (this.autoTimer) {
+                        clearTimeout(this.autoTimer);
+                        this.autoTimer = null;
+                    }
+
+                    if (this.countdownTimer) {
+                        clearInterval(this.countdownTimer);
+                        this.countdownTimer = null;
+                    }
+                },
+                async toggleCamera() {
+                    if (this.cameraActive) {
+                        this.stopCamera();
+                        return;
+                    }
+
+                    if (!navigator.mediaDevices?.getUserMedia) {
+                        this.message = 'La cámara no está disponible en este navegador.';
+                        return;
+                    }
+
+                    try {
+                        this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+                        this.$refs.video.srcObject = this.stream;
+                        await this.$refs.video.play();
+                        this.cameraActive = true;
+                        this.livenessCompleted = false;
+                        this.$refs.livenessCompleted.value = '0';
+                        this.scheduleAutoValidation('Prepárate: deberás parpadear, girar la cabeza y volver al frente.');
+                    } catch (error) {
+                        this.message = 'No fue posible abrir la cámara. Revisa los permisos.';
+                    }
+                },
+                stopCamera() {
+                    this.clearAutoValidation();
+                    this.autoCountdown = 0;
+                    this.stream?.getTracks().forEach(track => track.stop());
+                    this.stream = null;
+                    this.cameraActive = false;
+                    this.livenessRunning = false;
+                    this.livenessCompleted = false;
+                    this.$refs.livenessCompleted.value = '0';
+                }
+            }
+        }
+    </script>
+</body>
+</html>

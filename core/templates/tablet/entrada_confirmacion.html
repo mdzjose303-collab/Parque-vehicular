@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'tablet/_head.html' %}
+    <title>Tablet - Entrada registrada</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950">
+    <main class="mx-auto flex min-h-screen max-w-4xl items-center px-5 py-8">
+        <section class="w-full overflow-hidden rounded-[2rem] border border-blue-300 bg-white text-center shadow-2xl shadow-blue-600/15">
+            <div class="bg-blue-600 px-6 py-10 text-white">
+                <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-5xl">✓</div>
+                <p class="mt-5 text-xs font-black uppercase tracking-[0.22em]">Vehículo disponible</p>
+                <h1 class="mt-2 text-4xl font-black">Entrada registrada</h1>
+                <p class="mt-2 text-lg font-semibold text-blue-50">{{ operacion.hora_entrada?.format('d/m/Y · H:i') }}</p>
+            </div>
+
+            <div class="p-7 sm:p-10">
+                <p class="text-lg font-semibold text-slate-500">
+                    Gracias, <strong class="text-slate-950">{{ operacion.conductor_nombre }}</strong>.
+                    La unidad volvió a quedar disponible.
+                </p>
+
+                <div class="mt-8 grid gap-4 text-left sm:grid-cols-2">
+                    <div class="rounded-2xl bg-blue-50 p-5">
+                        <p class="text-xs font-black uppercase tracking-wider text-blue-600">Vehículo</p>
+                        <p class="mt-2 text-2xl font-black">{{ operacion.vehiculo.placas }}</p>
+                        <p class="mt-1 font-semibold text-slate-500">{{ operacion.vehiculo.marca|default:"" }} {{ operacion.vehiculo.nombre_vehiculo|default:operacion.vehiculo.tipo_vehiculo }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-blue-50 p-5">
+                        <p class="text-xs font-black uppercase tracking-wider text-blue-600">Destino atendido</p>
+                        <p class="mt-2 text-xl font-black">{{ operacion.destino }}</p>
+                        <p class="mt-1 font-semibold text-slate-500">{{ operacion.motivo }}</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-5">
+                        <p class="text-xs font-black uppercase tracking-wider text-slate-400">Registro final</p>
+                        <p class="mt-2 font-black">{{ number_format(operacion.km_final) }} km · {{ operacion.combustible_final }}% combustible</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 p-5">
+                        <p class="text-xs font-black uppercase tracking-wider text-slate-400">Duración</p>
+                        <p class="mt-2 font-black">
+                            {% if operacion.hora_salida and operacion.hora_entrada %}
+                                {{ operacion.hora_salida.diffForHumans(operacion.hora_entrada, true) }}
+                            {% else %}
+                                Sin calcular
+                            {% endif %}
+                        </p>
+                    </div>
+                </div>
+
+                <a href="{% url 'tablet:vehiculos' %}" onclick="event.preventDefault(); tabletReplace(this.href);" class="mt-8 inline-flex min-h-16 w-full items-center justify-center rounded-2xl bg-slate-950 px-8 text-lg font-black text-white shadow-lg transition hover:bg-slate-800 sm:w-auto">
+                    Volver a vehículos
+                </a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

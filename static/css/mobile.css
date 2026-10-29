@@ -1,0 +1,70 @@
+/* Compact layouts for phones only. Desktop and tablet layouts remain independent. */
+@media (max-width: 767px) {
+    html { overflow-wrap: break-word; }
+    body main { min-width: 0; }
+    main > div.px-4.py-7, .modal-mode main > div { padding: 12px !important; }
+    main .max-w-7xl, main .max-w-6xl { max-width: 100%; }
+    main h1 { font-size: 1.5rem !important; line-height: 1.2 !important; overflow-wrap: anywhere; }
+    main h2 { font-size: 1.125rem !important; line-height: 1.3 !important; }
+    main .p-5, main .p-6, main .p-7, main .p-8 { padding: 12px !important; }
+    main .gap-5, main .gap-6, main .gap-7 { gap: 12px !important; }
+    main .space-y-5 > :not([hidden]) ~ :not([hidden]),
+    main .space-y-6 > :not([hidden]) ~ :not([hidden]),
+    main .space-y-7 > :not([hidden]) ~ :not([hidden]) { margin-top: 14px !important; }
+    main .mt-5, main .mt-6, main .mt-8 { margin-top: 12px !important; }
+    main .pt-5, main .pt-6 { padding-top: 12px !important; }
+    main .grid > *, main .flex > * { min-width: 0; }
+    main .flex > span[class*="rounded"] { flex-shrink: 0; }
+    main .truncate { white-space: normal; overflow-wrap: anywhere; }
+    main input:not([type=checkbox]):not([type=radio]):not([type=file]), main select, main textarea {
+        max-width: 100%; min-height: 44px; font-size: 16px !important;
+    }
+    main button, main a[class*="rounded"] { min-height: 44px; }
+    main table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    main table th, main table td { padding: 10px !important; }
+    main table td { overflow-wrap: anywhere; }
+    .phone-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+    .phone-metrics > * { padding: 12px !important; min-height: 105px; }
+    .phone-metrics > * > .flex { gap: 5px !important; position: relative; }
+    .phone-metrics > * > .flex > div { padding-right: 23px; }
+    .phone-metrics > * > .flex > span { position: absolute; right: 0; top: 0; width: 28px !important; height: 28px !important; }
+    .phone-metrics svg { width: 16px !important; height: 16px !important; }
+    .phone-metrics .text-3xl { font-size: 1.6rem !important; line-height: 1.1; margin-top: 10px !important; }
+    .phone-metrics .text-sm { font-size: 12px !important; line-height: 1.35; }
+    .phone-metrics [class*="tracking-"] { letter-spacing: .03em !important; font-size: 9px; }
+    .dashboard-premium .h-56.w-56 { width: 164px; height: 164px; }
+    .dashboard-premium .h-40.w-40 { width: 116px; height: 116px; }
+    /* Inline chart images and decoration in module headings must not set the width. */
+    .phone-module-header [style*="width: 12rem"] { display: none; }
+    .phone-module-header > div > .flex { flex-wrap: wrap; }
+    .phone-module-header [class*="text-4xl"] { font-size: 1.5rem !important; }
+    .admin-depth-carousel { min-height: 0 !important; padding: 58px 0 12px; overflow: visible !important; }
+    .admin-depth-card { display: none !important; }
+    .admin-depth-card[data-carousel-state="active"] {
+        display: block !important; position: relative !important; inset: auto !important;
+        width: 100% !important; max-width: 100% !important; transform: none !important; opacity: 1;
+    }
+    .admin-depth-control { top: 24px !important; width: 44px !important; height: 44px !important; }
+    .admin-depth-prev { left: 0; } .admin-depth-next { right: 0; }
+    .admin-depth-counter { top: 8px !important; bottom: auto !important; }
+    .admin-depth-actions { display: flex; flex-wrap: wrap; gap: 8px !important; }
+    .admin-depth-actions > a, .admin-depth-actions > button, .admin-depth-actions > form { flex: 1 1 120px; text-align: center; }
+    .admin-depth-actions > a { display: inline-flex; align-items: center; justify-content: center; }
+    .admin-depth-actions > form button { width: 100%; }
+    .admin-modal-shell { height: 96vh !important; height: 96dvh !important; max-width: 100% !important; }
+    .admin-modal-shell > div:first-child { min-height: 64px !important; padding: 10px 12px !important; }
+    .admin-modal-shell h3 { font-size: 17px !important; }
+    .admin-modal-shell iframe { width: 100%; border: 0; }
+    .modal-mode main { height: 100vh !important; height: 100dvh !important; }
+    .modal-mode main > div { padding-bottom: 20px !important; }
+    .modal-mode form > div.flex.justify-end.gap-3.border-t {
+        position: static !important; display: flex !important; flex-wrap: wrap;
+        padding: 12px 0 !important; box-shadow: none; gap: 8px !important;
+    }
+    .modal-mode form > div.flex.justify-end.gap-3.border-t > a,
+    .modal-mode form > div.flex.justify-end.gap-3.border-t > button { flex: 1 1 120px; min-width: 0 !important; padding: 10px !important; }
+    .driver-form-card, .vehicle-form-card, .verification-form-card, .service-form-card { padding: 12px !important; }
+    [data-driver-photo] > .flex { flex-direction: column; }
+    [data-driver-photo] .driver-file-zone { min-height: 44px; }
+    [data-driver-photo] video { max-width: 100% !important; }
+}

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <title>Mobile - Registro de entrada</title>
+    <style>
+        .return-choice-yes:checked + .return-choice-yes-label {
+            background: #dcfce7 !important;
+            border-color: #16a34a !important;
+            color: #166534 !important;
+        }
+        .return-choice-no:checked + .return-choice-no-label {
+            background: #fee2e2 !important;
+            border-color: #ef4444 !important;
+            color: #b91c1c !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="mx-auto max-w-md px-3 py-4 sm:px-4">
+        <form action="{% url 'mobile:regreso_guardar' token=operacion.mobile_regreso_token %}" method="POST" enctype="multipart/form-data"
+              class="overflow-hidden rounded-3xl border border-slate-300 bg-white shadow-xl">
+            {% csrf_token %}
+
+            <header class="border-b border-slate-200 bg-white p-4">
+                <p class="text-[11px] font-black uppercase tracking-[0.18em] text-blue-600">Registro de entrada</p>
+                <h1 class="mt-1 text-2xl font-black">{{ operacion.vehiculo.nombre_vehiculo|default:operacion.vehiculo.placas }}</h1>
+                <p class="mt-1 font-semibold text-slate-500">{{ operacion.vehiculo.placas }} · {{ operacion.conductor_nombre }}</p>
+                <div class="mt-3 rounded-2xl bg-blue-50 p-3 text-blue-900">
+                    <p class="text-xs font-black uppercase">Salida</p>
+                    <p class="mt-1 font-black">{{ operacion.hora_salida|date:"d/m/Y H:i"|default:"Sin registro" }}</p>
+                </div>
+            </header>
+
+            <div class="space-y-4 p-4">
+                {% if messages %}
+                    <div class="rounded-2xl border-2 border-red-300 bg-red-50 p-4 text-red-800">
+                        <p class="font-black">Revisa la informacion marcada.</p>
+                        <ul class="mt-2 list-disc space-y-1 pl-5 font-semibold">
+                            {% for message in messages %}
+                                <li>{{ message }}</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endif %}
+
+                <label class="block rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                    <span class="text-xs font-black uppercase tracking-wider text-blue-600">Kilometraje final</span>
+                    <div class="mt-3 flex items-center gap-3">
+                        <input type="number" name="km_final" min="{{ operacion.km_inicial|default:operacion.vehiculo.kilometraje_actual }}"
+                               value="{{ operacion.vehiculo.kilometraje_actual|default:operacion.km_inicial }}" required inputmode="numeric"
+                               class="min-h-14 w-full rounded-2xl border-2 border-blue-200 bg-white px-4 text-xl font-black focus:border-blue-600 focus:ring-blue-600">
+                        <span class="font-black text-slate-500">km</span>
+                    </div>
+                </label>
+
+                <fieldset class="rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                    <legend class="px-1 text-xs font-black uppercase tracking-wider text-blue-600">Combustible final</legend>
+                    <div class="fuel-gauge" data-fuel-gauge>
+                        {% for nivel in niveles %}
+                            <label class="cursor-pointer">
+                                <input type="radio" name="combustible_final" value="{{ nivel.valor }}" data-fuel-value="{{ nivel.valor }}" class="sr-only" required>
+                                <span class="fuel-option" data-fuel-option>{{ nivel.etiqueta }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
+
+                {% if operacion.tag_id and operacion.tag_llevado != False %}
+                    <fieldset class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+                        <legend class="px-1 text-xs font-black uppercase tracking-wider text-amber-700">Devolución de TAG</legend>
+                        <p class="mt-1 text-lg font-black text-slate-950">¿Regresaste {{ operacion.tag.nombre }}?</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-600">Confirma la devolución para que vuelva a quedar disponible.</p>
+                        <div class="mt-4 grid grid-cols-2 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tag_devuelto" value="1" class="return-choice-yes peer sr-only" required>
+                                <span class="return-choice-yes-label flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-2 text-center font-black">Sí, lo regresé</span>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tag_devuelto" value="0" class="return-choice-no peer sr-only" required>
+                                <span class="return-choice-no-label flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-2 text-center font-black">No se regresó</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                {% else %}
+                    <fieldset disabled class="rounded-2xl border border-slate-200 bg-slate-100 p-4 opacity-70">
+                        <legend class="px-1 text-xs font-black uppercase tracking-wider text-slate-500">Devolución de TAG</legend>
+                        <p class="mt-1 font-black text-slate-500">Deshabilitado: este viaje salió sin TAG.</p>
+                    </fieldset>
+                {% endif %}
+
+                {% if operacion.tarjeta_gasolina_id and operacion.tarjeta_gasolina_llevada != False %}
+                    <fieldset class="rounded-2xl border-2 border-blue-300 p-4" style="background:#eff6ff;border-color:#93c5fd;">
+                        <legend class="px-1 text-xs font-black uppercase tracking-wider text-blue-700">Devolución de tarjeta de gasolina</legend>
+                        <p class="mt-1 text-lg font-black text-slate-950">¿Regresaste {{ operacion.tarjeta_gasolina.nombre }}?</p>
+                        <p class="mt-1 text-sm font-semibold text-slate-600">Confirma la devolución para que vuelva a quedar disponible.</p>
+                        <div class="mt-4 grid grid-cols-2 gap-3">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tarjeta_gasolina_devuelta" value="1" class="return-choice-yes peer sr-only" required>
+                                <span class="return-choice-yes-label flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-2 text-center font-black">Sí, la regresé</span>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tarjeta_gasolina_devuelta" value="0" class="return-choice-no peer sr-only" required>
+                                <span class="return-choice-no-label flex min-h-12 items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-2 text-center font-black">No se regresó</span>
+                            </label>
+                        </div>
+                    </fieldset>
+                {% else %}
+                    <fieldset disabled class="rounded-2xl border border-slate-200 bg-slate-100 p-4 opacity-70">
+                        <legend class="px-1 text-xs font-black uppercase tracking-wider text-slate-500">Devolución de tarjeta de gasolina</legend>
+                        <p class="mt-1 font-black text-slate-500">Deshabilitado: este viaje salió sin tarjeta de gasolina.</p>
+                    </fieldset>
+                {% endif %}
+
+                <section x-data="{ damage: '0', files: [] }" class="rounded-2xl border border-slate-300 p-4">
+                    <p class="text-[11px] font-black uppercase tracking-[0.16em] text-amber-600">Evidencia de regreso</p>
+                    <h2 class="mt-1 text-xl font-black">¿Hay algún daño?</h2>
+
+                    <div class="mt-5 grid gap-3">
+                        <label class="cursor-pointer">
+                            <input x-model="damage" type="radio" name="reporta_danio_regreso" value="0" class="peer sr-only" required checked>
+                            <span class="flex min-h-12 items-center justify-center rounded-2xl border-2 border-slate-300 bg-slate-50 px-3 text-center font-black peer-checked:border-emerald-600 peer-checked:bg-emerald-50 peer-checked:text-emerald-800">No, esta bien</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input x-model="damage" type="radio" name="reporta_danio_regreso" value="1" class="peer sr-only" required>
+                            <span class="flex min-h-12 items-center justify-center rounded-2xl border-2 border-slate-300 bg-slate-50 px-3 text-center font-black peer-checked:border-red-600 peer-checked:bg-red-50 peer-checked:text-red-800">Si, reportar</span>
+                        </label>
+                    </div>
+
+                    <label x-show="damage === '1'" x-cloak class="mt-4 block">
+                        <span class="font-black">Describe donde esta el daño</span>
+                        <textarea name="descripcion_danio_regreso" rows="3"
+                                  class="mt-2 w-full rounded-2xl border-2 border-red-200 bg-red-50/40 p-4 font-semibold"></textarea>
+                    </label>
+
+                    <label class="mt-5 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50 px-4 text-center text-blue-800 transition hover:border-blue-500">
+                        <span class="text-base font-black">Tomar fotografias</span>
+                        <span class="mt-1 text-xs font-semibold">Hasta 8 imagenes</span>
+                        <input type="file" name="fotos" accept="image/*" capture="environment" multiple class="sr-only"
+                               @change="files = Array.from($event.target.files).slice(0, 8)">
+                        <p x-show="files.length" class="mt-3 font-black" x-text="`${files.length} fotografia${files.length === 1 ? '' : 's'} lista${files.length === 1 ? '' : 's'}`"></p>
+                    </label>
+                </section>
+            </div>
+
+            <footer class="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 p-4 backdrop-blur">
+                <button type="submit" class="min-h-14 w-full rounded-2xl bg-blue-600 px-6 font-black text-white shadow-lg shadow-blue-600/25 transition hover:bg-blue-500">
+                    Registrar entrada
+                </button>
+            </footer>
+        </form>
+    </main>
+</body>
+</html>

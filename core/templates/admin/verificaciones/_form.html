@@ -1,0 +1,175 @@
+<style>
+    .verification-form-title {
+        align-items: center;
+        display: flex;
+        font-size: .95rem;
+        font-weight: 900;
+        gap: .65rem;
+        letter-spacing: 0;
+        margin-bottom: .9rem;
+    }
+
+    .verification-form-label {
+        color: #404040;
+        display: block;
+        font-size: .72rem;
+        font-weight: 900;
+        letter-spacing: .07em;
+        margin: 0 0 .45rem .2rem;
+        text-transform: uppercase;
+    }
+
+    .verification-form-control {
+        background: rgba(249, 250, 251, .86);
+        border: 1px solid #cbd5e1;
+        border-radius: .75rem;
+        color: #111827;
+        font-size: .88rem;
+        font-weight: 800;
+        min-height: 2.55rem;
+        padding: .55rem .85rem;
+        width: 100%;
+    }
+
+    .verification-form-control:focus {
+        border-color: #2563eb;
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, .14);
+        outline: none;
+    }
+
+    .verification-form-card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: .9rem;
+        box-shadow: 0 16px 34px -28px rgba(15, 23, 42, .55);
+        padding: 1rem;
+    }
+</style>
+
+{% firstof request.POST.vehiculo_id verificacion.vehiculo_id as selected_vehiculo %}
+{% firstof request.POST.anio verificacion.anio as selected_anio %}
+{% firstof request.POST.importe_1er_periodo verificacion.importe_1er_periodo as selected_importe_1 %}
+{% firstof request.POST.importe_2do_periodo verificacion.importe_2do_periodo as selected_importe_2 %}
+{% firstof request.POST.observaciones verificacion.observaciones as selected_observaciones %}
+
+<div class="space-y-6">
+    {% for message in messages %}
+        <div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-800">
+            {{ message }}
+        </div>
+    {% endfor %}
+
+    <section class="verification-form-card">
+        <h4 class="verification-form-title text-slate-950">
+            <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M5 11h14M6 21h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                </svg>
+            </span>
+            Registro anual
+        </h4>
+
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+                <label class="verification-form-label">Unidad / vehiculo </label>
+                <select name="vehiculo_id" required data-verification-vehicle class="verification-form-control">
+                    <option value="">Seleccione una unidad</option>
+                    {% for vehiculo in vehiculos %}
+                        <option value="{{ vehiculo.id }}" data-plates="{{ vehiculo.placas }}" {% if selected_vehiculo|stringformat:'s' == vehiculo.id|stringformat:'s' %}selected{% endif %}>
+                            {{ vehiculo.nombre_vehiculo|default:vehiculo.marca|default:'Sin nombre' }} - {{ vehiculo.placas|default:'Sin placas' }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="verification-form-label">Anio </label>
+                <input type="number" name="anio" min="2020" max="2100" required value="{{ selected_anio|default:'' }}" data-verification-year class="verification-form-control">
+            </div>
+        </div>
+        <div data-verification-schedule class="mt-4 hidden rounded-xl border p-4">
+            <p class="text-xs font-black uppercase tracking-[.18em]" data-verification-color></p>
+            <p class="mt-1 text-sm font-bold text-slate-600">Calendario calculado automáticamente con la terminación de placa <span data-verification-ending></span>.</p>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <section class="verification-form-card">
+            <h4 class="verification-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m9 12 2 2 4-4M12 3l8 4v5c0 5-3.5 8.5-8 9-4.5-.5-8-4-8-9V7l8-4Z" />
+                    </svg>
+                </span>
+                Primer periodo
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="verification-form-label">Periodo automático</label>
+                    <div class="verification-form-control" data-first-period>Selecciona un vehículo</div>
+                </div>
+                <div>
+                    <label class="verification-form-label">Importe</label>
+                    <input type="number" step="0.01" min="0" name="importe_1er_periodo" value="{{ selected_importe_1|default:'' }}" class="verification-form-control">
+                </div>
+            </div>
+        </section>
+
+        <section class="verification-form-card">
+            <h4 class="verification-form-title text-slate-950">
+                <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 text-amber-700">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5h6m-7 4h8m-9 4h10m-8 4h6M5 3h14v18H5V3Z" />
+                    </svg>
+                </span>
+                Segundo periodo
+            </h4>
+
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                    <label class="verification-form-label">Periodo automático</label>
+                    <div class="verification-form-control" data-second-period>Selecciona un vehículo</div>
+                </div>
+                <div>
+                    <label class="verification-form-label">Importe</label>
+                    <input type="number" step="0.01" min="0" name="importe_2do_periodo" value="{{ selected_importe_2|default:'' }}" class="verification-form-control">
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <section class="verification-form-card">
+        <label class="verification-form-label">Observaciones generales</label>
+        <textarea name="observaciones" rows="2" class="verification-form-control min-h-20">{{ selected_observaciones|default:'' }}</textarea>
+    </section>
+</div>
+<script>
+(() => {
+    const vehicle = document.querySelector('[data-verification-vehicle]');
+    const year = document.querySelector('[data-verification-year]');
+    const box = document.querySelector('[data-verification-schedule]');
+    const groups = {
+        '5':['Amarillo','Enero - Febrero','Julio - Agosto','#facc15'], '6':['Amarillo','Enero - Febrero','Julio - Agosto','#facc15'],
+        '7':['Rosa','Febrero - Marzo','Agosto - Septiembre','#f9a8d4'], '8':['Rosa','Febrero - Marzo','Agosto - Septiembre','#f9a8d4'],
+        '3':['Rojo','Marzo - Abril','Septiembre - Octubre','#ef4444'], '4':['Rojo','Marzo - Abril','Septiembre - Octubre','#ef4444'],
+        '1':['Verde','Abril - Mayo','Octubre - Noviembre','#84cc16'], '2':['Verde','Abril - Mayo','Octubre - Noviembre','#84cc16'],
+        '9':['Azul','Mayo - Junio','Noviembre - Diciembre','#0ea5e9'], '0':['Azul','Mayo - Junio','Noviembre - Diciembre','#0ea5e9']
+    };
+    const paint = () => {
+        const plates = vehicle.selectedOptions[0]?.dataset.plates || '';
+        const ending = [...plates].reverse().find((character) => /\d/.test(character));
+        const schedule = groups[ending];
+        box.classList.toggle('hidden', !schedule);
+        document.querySelector('[data-first-period]').textContent = schedule ? schedule[1] : 'Selecciona un vehículo';
+        document.querySelector('[data-second-period]').textContent = schedule ? schedule[2] : 'Selecciona un vehículo';
+        if (!schedule) return;
+        box.style.background = `${schedule[3]}22`;
+        box.style.borderColor = schedule[3];
+        box.querySelector('[data-verification-color]').textContent = `Engomado ${schedule[0]} · Año ${year.value || ''}`;
+        box.querySelector('[data-verification-ending]').textContent = ending;
+    };
+    vehicle.addEventListener('change', paint);
+    year.addEventListener('input', paint);
+    paint();
+})();
+</script>

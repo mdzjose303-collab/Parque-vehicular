@@ -1,0 +1,568 @@
+﻿{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    {% include 'layouts/_session_history.html' %}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <link rel="manifest" href="{% url 'push_manifest' %}">
+    <meta name="theme-color" content="#2563eb">
+    <link rel="apple-touch-icon" href="{% static 'images/push-192.png' %}">
+
+    <title>{% block title %}Parque Vehicular{% endblock %}</title>
+
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script defer src="{% static 'js/app.js' %}"></script>
+<!-- Custom CSS (app.css styles portados) -->
+    <style>
+        .app-interface main .phone-module-header,
+        .app-interface main .policy-header,
+        .app-interface main .module-title-header {
+            background: linear-gradient(135deg, rgba(37,99,235,.40) 0%, rgba(147,197,253,.68) 42%, rgba(255,255,255,.88) 100%) !important;
+            border: 2px solid #93c5fd !important;
+            box-shadow: 0 10px 24px -16px rgba(30,64,175,.50), inset 0 1px 0 rgba(255,255,255,.70) !important;
+        }
+        .app-interface main .phone-module-header h1,
+        .app-interface main .policy-header h1,
+        .app-interface main .module-title-header h1 {
+            color: #0f172a;
+            font-weight: 900;
+            letter-spacing: -.025em;
+            text-shadow: 0 1px 0 rgba(255,255,255,.55);
+        }
+        .app-interface main .phone-module-header p.text-slate-500,
+        .app-interface main .phone-module-header p.text-slate-600,
+        .app-interface main .policy-header p.text-slate-700,
+        .app-interface main .module-title-header p.text-slate-600 { color: #334155; }
+        * { scrollbar-width: thin; scrollbar-color: #64748b transparent; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #64748b80; border-radius: 20px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2563eb; }
+        [x-cloak] { display: none !important; }
+
+        .modal-mode form > div.flex.justify-end.gap-3.border-t {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 40;
+            margin: 0 !important;
+            padding: 0.8rem 1rem !important;
+            border-top: 1px solid #cbd5e1 !important;
+            background: rgba(226, 232, 240, 0.98);
+            box-shadow: 0 -18px 45px -28px rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(12px);
+        }
+
+        .modal-mode form { padding-bottom: 1.5rem !important; }
+
+        .modal-mode form > div.flex.justify-end.gap-3.border-t::before {
+            content: "";
+            position: absolute;
+            left: 1.25rem;
+            right: 1.25rem;
+            top: 0;
+            height: 1px;
+            background: rgba(148, 163, 184, 0.35);
+        }
+
+        .modal-mode form > div.flex.justify-end.gap-3.border-t > a,
+        .modal-mode form > div.flex.justify-end.gap-3.border-t > button,
+        .modal-mode form > div.flex.justify-end.gap-3.border-t form > button {
+            min-width: 9rem;
+            min-height: 3rem;
+        }
+
+        .modal-mode main > div { padding-bottom: 5.5rem !important; }
+        .modal-mode .mx-auto > form { margin-bottom: 0 !important; }
+        .modal-mode .mx-auto > form > div.flex.justify-end.gap-3.border-t { justify-content: flex-end !important; }
+
+        .modal-mode .app-interface,
+        .modal-mode main,
+        .modal-mode main > div {
+            background: #edf3f8 !important;
+        }
+
+        .app-interface {
+            background:
+                radial-gradient(circle at 12% 12%, rgba(37, 99, 235, 0.16), transparent 34%),
+                radial-gradient(circle at 86% 24%, rgba(37, 99, 235, 0.16), transparent 32%),
+                radial-gradient(circle at 52% 92%, rgba(37, 99, 235, 0.14), transparent 34%),
+                linear-gradient(180deg, #f8fafc 0%, #dbeafe 42%, #f8fafc 100%) !important;
+            background-attachment: fixed !important;
+        }
+
+        .app-interface main {
+            background: transparent !important;
+        }
+
+        .app-interface > div > header.fixed.top-0 {
+            background: rgba(255, 255, 255, 0.98) !important;
+            border-color: #dbe3ef !important;
+            color: #0f172a !important;
+            box-shadow: 0 18px 45px -28px rgba(15, 23, 42, 0.45) !important;
+        }
+
+        .app-interface > div > header.fixed.top-0 .text-white,
+        .app-interface > div > header.fixed.top-0 .text-neutral-400,
+        .app-interface > div > header.fixed.top-0 .text-neutral-500 {
+            color: #0f172a !important;
+        }
+
+        .app-interface > div > header.fixed.top-0 .bg-neutral-900,
+        .app-interface > div > header.fixed.top-0 button,
+        .app-interface > div > header.fixed.top-0 [x-show="open"] {
+            background: #ffffff !important;
+            border-color: #cbd5e1 !important;
+            color: #0f172a !important;
+        }
+
+        .app-interface > div > header.fixed.top-0 button:hover {
+            background: #f8fafc !important;
+            border-color: #94a3b8 !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 {
+            background:
+                radial-gradient(circle at 0% 18%, rgba(37, 99, 235, 0.32), transparent 42%),
+                radial-gradient(circle at 100% 42%, rgba(37, 99, 235, 0.16), transparent 40%),
+                linear-gradient(90deg, #dbeafe 0%, #bfdbfe 50%, #eff6ff 100%) !important;
+            border-right: 2px solid #93c5fd !important;
+            color: #0f172a !important;
+            box-shadow: 12px 0 30px -20px rgba(30, 64, 175, 0.50) !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 > div:first-child {
+            border-color: transparent !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 > div:first-child::after {
+            background: transparent !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 .text-white,
+        .app-interface > div > aside.fixed.inset-y-0 .text-neutral-400,
+        .app-interface > div > aside.fixed.inset-y-0 .text-neutral-500 {
+            color: #64748b !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 > div:first-child .text-white,
+        .app-interface > div > aside.fixed.inset-y-0 > div:first-child .block.truncate.text-sm {
+            color: #0f172a !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav {
+            padding-left: 0.95rem !important;
+            padding-right: 0.95rem !important;
+            scrollbar-color: #cbd5e1 transparent !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a,
+        .app-interface > div > aside.fixed.inset-y-0 nav button,
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a {
+            min-height: 3.05rem !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            color: #64748b !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a {
+            min-height: 2.3rem !important;
+            padding-left: 0.85rem !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav a *,
+        .app-interface > div > aside.fixed.inset-y-0 nav button * {
+            color: #64748b !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav span.flex.h-9,
+        .app-interface > div > aside.fixed.inset-y-0 nav span.flex.h-6,
+        .app-interface > div > aside.fixed.inset-y-0 a > span.flex.h-11 {
+            width: 1.55rem !important;
+            height: 1.55rem !important;
+            min-width: 1.55rem !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            color: #94a3b8 !important;
+            box-shadow: none !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav span.flex.h-6 {
+            width: 1.25rem !important;
+            height: 1.25rem !important;
+            min-width: 1.25rem !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a:hover,
+        .app-interface > div > aside.fixed.inset-y-0 nav button:hover,
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a:hover {
+            background: rgba(37, 99, 235, 0.12) !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a:hover *,
+        .app-interface > div > aside.fixed.inset-y-0 nav button:hover *,
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a:hover * {
+            color: #1d4ed8 !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a[class*="ring-1"],
+        .app-interface > div > aside.fixed.inset-y-0 nav button[class*="ring-1"],
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a[class*="ring-1"] {
+            background: linear-gradient(90deg, rgba(37, 99, 235, 0.36) 0%, rgba(37, 99, 235, 0.24) 48%, rgba(37, 99, 235, 0.12) 100%) !important;
+            color: #1e40af !important;
+            border-radius: 10px !important;
+            box-shadow: inset 4px 0 0 #1d4ed8, inset 0 0 0 1px rgba(37,99,235,.30) !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a[class*="ring-1"] *,
+        .app-interface > div > aside.fixed.inset-y-0 nav button[class*="ring-1"] *,
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a[class*="ring-1"] * {
+            color: #2563eb !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a[class*="ring-1"] {
+            background: linear-gradient(110deg, #2563eb, #3b82f6) !important;
+            color: #ffffff !important;
+            font-weight: 800 !important;
+            box-shadow: inset 4px 0 0 #1e40af, 0 5px 12px -7px rgba(30,64,175,.65) !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav div[x-show] a[class*="ring-1"] * {
+            color: #ffffff !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 nav > a > span.absolute,
+        .app-interface > div > aside.fixed.inset-y-0 nav button > span.absolute {
+            display: none !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 .border-l {
+            border-color: rgba(37, 99, 235, 0.32) !important;
+        }
+
+        .app-interface > div > aside.fixed.inset-y-0 > button[type="button"] {
+            background: #ffffff !important;
+            border: 0 !important;
+            color: #64748b !important;
+            box-shadow: 0 10px 28px -18px rgba(15, 23, 42, 0.6) !important;
+        }
+
+        .topbar-search-slot {
+            width: 100%;
+            max-width: min(58rem, calc(100vw - 30rem));
+        }
+
+        .topbar-search-slot > p {
+            display: none !important;
+        }
+
+        .topbar-search-slot form {
+            width: 100%;
+            max-width: 54rem;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+        }
+
+        .topbar-search-slot form > div {
+            display: flex !important;
+            grid-template-columns: none !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+        }
+
+        .topbar-search-slot .relative {
+            min-height: 0 !important;
+            flex: 1 1 16rem !important;
+        }
+
+        .topbar-search-slot input,
+        .topbar-search-slot select {
+            height: 2.45rem !important;
+            min-height: 2.45rem !important;
+            min-width: 10rem !important;
+            border-radius: 0.65rem !important;
+            border-color: #cbd5e1 !important;
+            background: rgba(255, 255, 255, 0.94) !important;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+            font-size: 0.82rem !important;
+            box-shadow: 0 8px 22px -20px rgba(15, 23, 42, 0.45) !important;
+        }
+
+        .topbar-search-slot input {
+            min-width: 18rem !important;
+        }
+
+        .topbar-search-slot svg.pointer-events-none {
+            left: 0.75rem !important;
+            width: 1rem !important;
+            height: 1rem !important;
+        }
+
+        .topbar-search-slot .relative input {
+            padding-left: 2.25rem !important;
+        }
+
+        .topbar-search-slot button {
+            height: 2.45rem !important;
+            min-height: 2.45rem !important;
+            border-radius: 0.65rem !important;
+            background: #111827 !important;
+            padding: 0 1rem !important;
+            font-size: 0.8rem !important;
+            color: #ffffff !important;
+            box-shadow: none !important;
+            white-space: nowrap !important;
+        }
+
+        .topbar-search-source {
+            display: none !important;
+        }
+
+        @media (max-width: 1023px) {
+            .topbar-search-source {
+                display: block !important;
+            }
+        }
+
+        @keyframes notification-bell-ring {
+            0%, 76%, 100% { transform: rotate(0deg) scale(1); }
+            80% { transform: rotate(16deg) scale(1.05); }
+            84% { transform: rotate(-14deg) scale(1.05); }
+            88% { transform: rotate(11deg) scale(1.04); }
+            92% { transform: rotate(-7deg) scale(1.03); }
+            96% { transform: rotate(4deg) scale(1.02); }
+        }
+
+        .notification-bell.has-alerts .notification-bell-icon {
+            transform-origin: 50% 12%;
+            animation: notification-bell-ring 3.8s ease-in-out infinite;
+            filter: drop-shadow(0 6px 10px rgba(37, 99, 235, 0.32));
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+
+    <script>
+        (function () {
+            localStorage.removeItem('theme');
+            document.documentElement.classList.remove('dark');
+        })();
+
+        window.smartBack = function (fallbackUrl) {
+            if (window.parent && window.parent !== window) {
+                if (typeof window.parent.closeAdminModalFromIframe === 'function') {
+                    window.parent.closeAdminModalFromIframe();
+                    return;
+                }
+                window.parent.postMessage({ type: 'admin-modal-close' }, window.location.origin);
+                return;
+            }
+            window.location.assign(fallbackUrl);
+        };
+
+    </script>
+<link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=1">
+</head>
+
+<body class="font-sans antialiased {% if is_modal %}modal-mode{% endif %} {% if is_detail %}detail-mode{% endif %}">
+
+    <div x-data="{
+            sidebarOpen: false,
+            sidebarCollapsed: localStorage.getItem('sidebarCollapsed') === 'true',
+            modalOpen: false,
+            modalUrl: '',
+            modalTitle: '',
+            toggleSidebar() {
+                this.sidebarCollapsed = !this.sidebarCollapsed;
+                localStorage.setItem('sidebarCollapsed', this.sidebarCollapsed);
+            },
+            openModal(url, title) {
+                const modalTarget = new URL(url, window.location.origin);
+                modalTarget.searchParams.set('modal', '1');
+                this.modalUrl = modalTarget.pathname + modalTarget.search;
+                this.modalTitle = title || 'Detalle';
+                this.modalOpen = true;
+                document.body.classList.add('overflow-hidden');
+            },
+            closeModal() {
+                this.modalOpen = false;
+                this.modalUrl = '';
+                document.body.classList.remove('overflow-hidden');
+            },
+            modalSaved() {
+                this.closeModal();
+                window.location.reload();
+            }
+        }" @open-admin-modal.window="openModal($event.detail.url, $event.detail.title)"
+        @admin-modal-close.window="closeModal()" @admin-modal-saved.window="modalSaved()"
+        @admin-modal-title.window="modalTitle = $event.detail.title"
+        class="app-interface min-h-screen bg-[#f4f6f8] text-slate-900">
+        
+        {% if not is_modal %}
+            {% include 'layouts/navigation.html' %}
+        {% endif %}
+
+        <!-- Page Content -->
+        {% if is_modal %}
+            <main class="flex flex-col h-screen overflow-hidden bg-neutral-50">
+                <div class="flex-1 overflow-y-auto px-4 py-6 sm:px-6 lg:px-8">
+        {% else %}
+            <main class="min-h-screen transition-all duration-300 lg:pl-20 lg:pt-16"
+                :class="sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'">
+                
+                {% if header_title %}
+                    <div class="border-b border-neutral-200 bg-white/95 px-4 py-5 shadow-sm backdrop-blur sm:px-6 lg:px-8">
+                        <div class="app-page-header mx-auto max-w-7xl">
+                            <h2 class="font-semibold text-xl text-neutral-800 leading-tight">
+                                {{ header_title }}
+                            </h2>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div class="px-4 py-7 sm:px-6 lg:px-8">
+        {% endif %}
+                    {% block content %}{% endblock %}
+                </div>
+            </main>
+
+        {% if not is_modal %}
+            <!-- Modal global para cargar IFrames de CRUD -->
+            <div x-show="modalOpen" x-cloak x-transition.opacity
+                class="fixed inset-0 z-[100] flex items-center justify-center bg-neutral-950/70 p-3 backdrop-blur-sm sm:p-6"
+                @keydown.escape.window="closeModal()">
+                <div class="absolute inset-0" @click="closeModal()"></div>
+
+                <section x-show="modalOpen" x-transition
+                    class="admin-modal-shell relative flex h-[92vh] w-full flex-col overflow-hidden rounded-xl border border-slate-400 bg-white shadow-[0_24px_70px_-18px_rgba(15,23,42,0.55)]"
+                    :class="(modalUrl.includes('/servicios-vehiculares') || (!modalUrl.includes('/create') && !modalUrl.includes('/edit'))) ? 'max-w-6xl' : 'max-w-4xl'">
+                    
+                    <div class="flex min-h-28 items-center justify-between border-b border-neutral-800 bg-neutral-950 px-7 py-5 sm:px-9">
+                        <div class="text-left">
+                            <p class="text-xs font-medium text-blue-300">Ventana emergente</p>
+                            <h3 class="mt-1 text-xl font-semibold leading-tight text-white" x-text="modalTitle"></h3>
+                        </div>
+
+                        <button type="button" @click="closeModal()"
+                            class="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-neutral-700 bg-neutral-900 text-neutral-300 transition hover:border-neutral-500 hover:bg-neutral-800 hover:text-white"
+                            title="Cerrar">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"
+                                    d="M6 18 18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <iframe :src="modalUrl" class="min-h-0 flex-1 bg-neutral-50" title="MÃ³dulo"></iframe>
+                </section>
+            </div>
+        {% endif %}
+    </div>
+
+    {% block extra_js %}{% endblock %}
+
+    {% if not is_modal %}
+        <script>
+            window.closeAdminModalFromIframe = function () {
+                window.dispatchEvent(new CustomEvent('admin-modal-close'));
+            };
+
+            window.addEventListener('message', function (event) {
+                if (event.origin !== window.location.origin) return;
+                if (!event.data) return;
+
+                if (event.data.type === 'admin-modal-close') {
+                    window.closeAdminModalFromIframe();
+                    return;
+                }
+
+                if (event.data.type === 'admin-modal-saved') {
+                    window.dispatchEvent(new CustomEvent('admin-modal-saved'));
+                    return;
+                }
+
+                if (event.data.type === 'admin-modal-title' && event.data.title) {
+                    window.dispatchEvent(new CustomEvent('admin-modal-title', {
+                        detail: { title: event.data.title }
+                    }));
+                }
+            });
+
+            document.addEventListener('DOMContentLoaded', function () {
+                const slot = document.getElementById('topbar-search-slot');
+                if (!slot) return;
+
+                const source = document.querySelector('main form[method="get"]:not([data-topbar-ignore]), main form[method="GET"]:not([data-topbar-ignore])');
+                if (!source) return;
+
+                source.classList.add('topbar-search-source');
+
+                const clone = source.cloneNode(true);
+                clone.classList.remove('topbar-search-source');
+                clone.classList.add('topbar-search-form');
+                clone.querySelectorAll('[id]').forEach(function (node) {
+                    node.removeAttribute('id');
+                });
+
+                slot.replaceChildren(clone);
+            });
+
+            document.addEventListener('click', function (event) {
+                const link = event.target.closest('a[href]');
+                if (!link || !link.closest('main')) return;
+                if (link.target === '_blank' || link.hasAttribute('download')) return;
+                if (link.hasAttribute('data-admin-full-page')) return;
+
+                const url = new URL(link.href, window.location.origin);
+                if (url.origin !== window.location.origin) return;
+
+                const modalPattern = /^\/admin\/(?:empresas|vehiculos|servicios-vehiculares|verificaciones-vehiculares|polizas-seguro|conductores|rutas-casetas)(?:\/create\/?|\/[^\/]+\/?(?:edit\/?)?)$/;
+
+                const explicitlyModal = link.hasAttribute('data-admin-modal');
+                if (!explicitlyModal && !modalPattern.test(url.pathname)) return;
+
+                event.preventDefault();
+
+                const title = link.dataset.adminModalTitle || (url.pathname.includes('/edit')
+                    ? 'Editar'
+                    : (url.pathname.includes('/create') ? 'Nuevo registro' : 'Mostrar detalles'));
+
+                window.dispatchEvent(new CustomEvent('open-admin-modal', {
+                    detail: {
+                        url: url.pathname + url.search,
+                        title: title
+                    }
+                }));
+            });
+        </script>
+    {% endif %}
+    {% if is_modal %}
+        <script>
+            (function () {
+                const path = window.location.pathname;
+                const title = path.includes('/facturacion')
+                    ? 'Factura tu ticket'
+                    : (path.includes('/edit')
+                        ? 'Editar'
+                        : (path.includes('/create') ? 'Nuevo registro' : 'Mostrar detalles'));
+
+                if (window.parent && window.parent !== window) {
+                    window.parent.postMessage({ type: 'admin-modal-title', title: title }, window.location.origin);
+                }
+            })();
+        </script>
+    {% endif %}
+</body>
+
+</html>
+

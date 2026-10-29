@@ -1,0 +1,264 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+{% include 'admin/partials/depth_carousel.html' %}
+<style>
+    .license-alert-card {
+        border: 2px solid #fb923c;
+        background: linear-gradient(135deg, rgba(249,115,22,.24), rgba(255,237,213,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(154,52,18,.45);
+    }
+    .license-alert-avatar { background: #fde68a; color: #92400e; }
+    .license-alert-name { color: #78350f; }
+    .license-alert-date { color: #b45309; }
+    .license-alert-badge { background: #fef3c7; color: #92400e; }
+    .license-alert-card[data-expired="true"] {
+        border-color: #f87171;
+        background: linear-gradient(135deg, rgba(239,68,68,.24), rgba(254,226,226,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(153,27,27,.45);
+    }
+    .license-alert-card[data-expired="true"] .license-alert-avatar { background: #fecaca; color: #991b1b; }
+    .license-alert-card[data-expired="true"] .license-alert-name { color: #7f1d1d; }
+    .license-alert-card[data-expired="true"] .license-alert-date { color: #b91c1c; }
+    .license-alert-card[data-expired="true"] .license-alert-badge { background: #fee2e2; color: #991b1b; }
+
+    .conductor-card {
+        border-color: #34d399;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .conductor-card[data-upcoming="true"] {
+        border-color: #fb923c;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.44) 0%, rgba(254, 215, 170, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .conductor-card[data-inactive="true"],
+    .conductor-card[data-expired="true"] {
+        border-color: #fb7185;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.44) 0%, rgba(254, 205, 211, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .conductor-status { background: #d1fae5; color: #047857; --tw-ring-color: #a7f3d0; }
+    .conductor-card[data-upcoming="true"] .conductor-status { background: #ffedd5; color: #9a3412; --tw-ring-color: #fdba74; }
+    .conductor-card[data-inactive="true"] .conductor-status,
+    .conductor-card[data-expired="true"] .conductor-status { background: #ffe4e6; color: #be123c; --tw-ring-color: #fecdd3; }
+    .conductor-detail-card {
+        border-color: #a7f3d0;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .conductor-card[data-upcoming="true"] .conductor-detail-card {
+        border-color: #fed7aa;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.28) 0%, rgba(254, 215, 170, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .conductor-card[data-inactive="true"] .conductor-detail-card,
+    .conductor-card[data-expired="true"] .conductor-detail-card {
+        border-color: #fecdd3;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+</style>
+<div class="mx-auto max-w-7xl space-y-7">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <section class="phone-module-header overflow-hidden rounded-xl border border-blue-200/80 shadow-sm backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.30) 0%, rgba(147, 197, 253, 0.55) 42%, rgba(255, 255, 255, 0.72) 100%);">
+        <div class="relative p-6 sm:p-8">
+            <div class="absolute right-0 top-0 h-32 w-64 rounded-bl-full bg-blue-300/80 blur-2xl"></div>
+            <div class="absolute bottom-0 right-32 h-20 w-52 rounded-t-full bg-blue-300/80 blur-2xl"></div>
+            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem;">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Gestion Humana</p>
+                    <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Conductores</h1>
+                    <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">
+                        Control de operadores, licencias, acceso mobile y registros faciales.
+                    </p>
+                </div>
+                <a href="{% url 'app_admin:conductor_create' %}"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-300 transition hover:bg-blue-700"
+                    style="margin-left: auto; flex-shrink: 0; width: 12rem; height: 6.5rem;">
+                    <span class="text-lg leading-none">+</span> Nuevo conductor
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="phone-metrics grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Total</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.total|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Conductores registrados</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 0 0-4-4h-1M9 20H4v-2a4 4 0 0 1 4-4h1m4-7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm8 2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Activos</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.activos|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-emerald-600">Disponibles para operar</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 13 4 4L19 7"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Inactivos</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.inactivos|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-rose-600">Dados de baja</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-rose-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18 18 6M6 6l12 12"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Licencias</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.alertas_licencia|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-blue-800">Alertas activas</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
+                </span>
+            </div>
+        </article>
+    </section>
+
+    {% if alertasLicencia %}
+        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div class="p-5">
+                <div class="mb-5 flex items-center gap-3">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 4h.01M10.3 4.3 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-neutral-950">Licencias que requieren atencion</h3>
+                        <p class="text-sm font-semibold text-neutral-500">{{ alertasLicencia|length }} conductor(es) con licencia vencida o que vence durante el proximo mes.</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {% for alerta in alertasLicencia %}
+                        <a href="{% url 'app_admin:conductor_detail' alerta.id %}"
+                           class="license-alert-card flex items-center gap-3 rounded-xl border p-3 transition hover:shadow-sm"
+                           data-expired="{{ alerta.licencia_vencida|yesno:'true,false' }}">
+                            <span class="license-alert-avatar flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black">
+                                {{ alerta.nombre|first|upper }}
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="license-alert-name block truncate text-sm font-black">{{ alerta.nombre }}</span>
+                                <span class="license-alert-date block truncate text-xs font-bold">
+                                    {% if alerta.licencia_vencida %}
+                                        Expiro el {{ alerta.licencia_vencimiento|date:'d/m/Y' }}
+                                    {% else %}
+                                        Vence el {{ alerta.licencia_vencimiento|date:'d/m/Y' }}
+                                    {% endif %}
+                                </span>
+                            </span>
+                            <span class="license-alert-badge rounded-lg px-2 py-1 text-xs font-black">
+                                {% if alerta.licencia_vencida %}Vencida{% else %}Atencion{% endif %}
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    <form method="get" class="rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
+        <div class="flex flex-col gap-3 lg:flex-row">
+            <input name="q" value="{{ q }}" class="h-12 flex-1 rounded-lg border border-slate-300 px-4 font-semibold outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Buscar por nombre o licencia...">
+            <select name="empresa_id" class="h-12 rounded-lg border border-slate-300 px-4 font-semibold outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+                <option value="">Todas las empresas</option>
+                {% for empresa in empresas %}
+                    <option value="{{ empresa.id }}" {% if empresaId|stringformat:'s' == empresa.id|stringformat:'s' %}selected{% endif %}>{{ empresa.nombre }}</option>
+                {% endfor %}
+            </select>
+            <button class="rounded-lg bg-neutral-950 px-6 py-3 text-sm font-black text-white">Buscar</button>
+        </div>
+    </form>
+
+    <section class="admin-depth-carousel" data-admin-depth-carousel style="--depth-carousel-height: 35rem; --depth-card-top: 48%;">
+        <button type="button" class="admin-depth-control admin-depth-prev" data-admin-depth-prev aria-label="Conductor anterior">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 19-7-7 7-7"/></svg>
+        </button>
+        <button type="button" class="admin-depth-control admin-depth-next" data-admin-depth-next aria-label="Conductor siguiente">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <div class="admin-depth-counter rounded-full bg-white/85 px-4 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-200" data-admin-depth-counter></div>
+        {% for conductor in conductores %}
+            <article class="conductor-card admin-depth-card overflow-hidden rounded-xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                     data-inactive="{{ conductor.activo|yesno:'false,true' }}"
+                     data-expired="{{ conductor.licencia_vencida|yesno:'true,false' }}"
+                     data-upcoming="{{ conductor.licencia_prox_a_vencer|yesno:'true,false' }}">
+                <div class="p-5">
+                    <div class="flex items-start gap-4">
+                        <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-blue-100 text-lg font-black text-blue-800 ring-1 ring-blue-300">
+                            {% if conductor.foto_rostro %}
+                                <img src="/media/{{ conductor.foto_rostro }}" alt="{{ conductor.nombre }}" class="h-full w-full object-cover">
+                            {% else %}
+                                {{ conductor.nombre|first|upper }}
+                            {% endif %}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h2 class="truncate text-xl font-black text-neutral-950">{{ conductor.nombre }}</h2>
+                            <p class="mt-1 text-sm font-semibold text-slate-500">{{ conductor.empresa.nombre }}</p>
+                        </div>
+                        <span class="conductor-status rounded-lg px-3 py-1.5 text-xs font-black ring-1">
+                            {% if not conductor.activo %}Inactivo{% elif conductor.licencia_vencida %}Licencia vencida{% elif conductor.licencia_prox_a_vencer %}Atencion{% else %}Activo{% endif %}
+                        </span>
+                    </div>
+
+                    <div class="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2">
+                        <div class="conductor-detail-card rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Licencia</p>
+                            <p class="mt-2 truncate text-lg font-black text-neutral-950">{{ conductor.tipo_licencia|default:'Sin registro' }}</p>
+                        </div>
+                        <div class="conductor-detail-card rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Expiracion</p>
+                            <p class="mt-2 truncate text-lg font-black text-neutral-950">{{ conductor.licencia_vencimiento|date:'d/m/Y'|default:'Sin expiracion' }}</p>
+                        </div>
+                        <div class="conductor-detail-card rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Sangre</p>
+                            <p class="mt-2 truncate text-lg font-black text-neutral-950">{{ conductor.tipo_sangre|default:'Sin registro' }}</p>
+                        </div>
+                        <div class="rounded-lg shadow-sm ring-1 ring-white/70 border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Rostro</p>
+                            <p class="mt-2 font-black text-neutral-950">{% if conductor.rostro_activo %}Registrado{% else %}Pendiente{% endif %}</p>
+                        </div>
+                    </div>
+
+                    <div class="admin-depth-actions mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4 transition">
+                        <a href="{% url 'app_admin:conductor_detail' conductor.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Mostrar detalles</a>
+                        <a href="{% url 'app_admin:conductor_edit' conductor.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a>
+                        <form method="post" action="{% url 'app_admin:conductor_delete' conductor.id %}" onsubmit="return confirm('Dar de baja conductor?')">
+                            {% csrf_token %}
+                            <button class="rounded-lg bg-red-50 px-4 py-2 text-sm font-black text-red-700 ring-1 ring-red-200 transition hover:bg-red-100">Baja</button>
+                        </form>
+                        <form method="post" action="{% url 'app_admin:conductor_destroy' conductor.id %}" onsubmit="return confirm('¿Eliminar definitivamente este conductor? Esta acción no se puede deshacer.')">
+                            {% csrf_token %}
+                            <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay conductores registrados.</div>
+        {% endfor %}
+    </section>
+</div>
+{% endblock %}
+

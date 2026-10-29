@@ -1,0 +1,383 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+<style>
+    .empresas-depth-carousel {
+        min-height: 27rem;
+        overflow: hidden;
+        position: relative;
+        touch-action: pan-y;
+    }
+
+    .empresa-carousel-card {
+        left: 50%;
+        max-width: min(34rem, 84vw);
+        opacity: 0;
+        position: absolute;
+        top: 49%;
+        transform: translate(-50%, -50%) scale(0.62);
+        transition: transform .42s cubic-bezier(.2, .85, .2, 1), opacity .3s ease, filter .3s ease;
+        width: 34rem;
+        z-index: 1;
+    }
+
+    .empresa-carousel-card[data-carousel-state="active"] {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        z-index: 5;
+    }
+
+    .empresa-carousel-card.company-active {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+
+    .empresa-carousel-card.company-inactive {
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.44) 0%, rgba(254, 205, 211, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+
+    .empresa-carousel-card[data-carousel-state="prev"] {
+        filter: saturate(.9);
+        opacity: .72;
+        transform: translate(-122%, -50%) scale(.72);
+        z-index: 3;
+    }
+
+    .empresa-carousel-card[data-carousel-state="next"] {
+        filter: saturate(.9);
+        opacity: .72;
+        transform: translate(22%, -50%) scale(.72);
+        z-index: 3;
+    }
+
+    .empresa-carousel-card[data-carousel-state="back"] {
+        filter: blur(.2px) saturate(.8);
+        opacity: .32;
+        transform: translate(-50%, -66%) scale(.56);
+        z-index: 2;
+    }
+
+    .empresa-carousel-card:not([data-carousel-state="active"]) .empresa-card-actions {
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .empresa-carousel-card:not([data-carousel-state="active"]) {
+        pointer-events: none;
+    }
+
+    .empresa-carousel-card[data-carousel-state="active"] {
+        pointer-events: auto;
+    }
+
+    .empresa-carousel-control {
+        align-items: center;
+        background: rgba(255, 255, 255, .82);
+        border: 1px solid rgba(148, 163, 184, .7);
+        border-radius: 999px;
+        box-shadow: 0 18px 40px -26px rgba(15, 23, 42, .75);
+        color: #0f172a;
+        display: flex;
+        height: 3rem;
+        justify-content: center;
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        transition: background .2s ease, transform .2s ease;
+        width: 3rem;
+        z-index: 8;
+    }
+
+    .empresa-carousel-control:hover {
+        background: #dbeafe;
+        transform: translateY(-50%) scale(1.04);
+    }
+
+    .empresa-carousel-control[disabled] {
+        display: none;
+    }
+
+    .empresa-carousel-prev {
+        left: .25rem;
+    }
+
+    .empresa-carousel-next {
+        right: .25rem;
+    }
+
+    .empresa-carousel-counter {
+        bottom: .5rem;
+        left: 50%;
+        position: absolute;
+        transform: translateX(-50%);
+        z-index: 8;
+    }
+
+    .empresa-stat-tile {
+        border-radius: .5rem;
+        border: 1px solid rgba(147, 197, 253, .8);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .08), inset 0 1px 0 rgba(255, 255, 255, .72);
+        padding: 1rem;
+    }
+
+    .empresa-stat-tile.is-active {
+        border-color: rgba(16, 185, 129, .55);
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+
+    .empresa-stat-tile.is-inactive {
+        border-color: rgba(244, 63, 94, .55);
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+
+    .empresa-stat-tile.is-soft-active {
+        border-color: rgba(16, 185, 129, .42);
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+
+    .empresa-stat-tile.is-soft-inactive {
+        border-color: rgba(244, 63, 94, .42);
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+
+    @media (max-width: 900px) {
+        .empresas-depth-carousel {
+            min-height: 31rem;
+        }
+
+        .empresa-carousel-card[data-carousel-state="prev"],
+        .empresa-carousel-card[data-carousel-state="next"],
+        .empresa-carousel-card[data-carousel-state="back"] {
+            opacity: 0;
+        }
+    }
+</style>
+<div class="mx-auto max-w-7xl space-y-7">
+    {% if messages %}
+        <div class="space-y-2">
+            {% for message in messages %}
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <section class="phone-module-header overflow-hidden rounded-xl border border-blue-200/80 shadow-sm backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.30) 0%, rgba(147, 197, 253, 0.55) 42%, rgba(255, 255, 255, 0.72) 100%);">
+        <div class="relative p-6 sm:p-8">
+            <div class="absolute right-0 top-0 h-32 w-64 rounded-bl-full bg-blue-300/80 blur-2xl"></div>
+            <div class="absolute bottom-0 right-32 h-20 w-52 rounded-t-full bg-blue-300/80 blur-2xl"></div>
+            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem;">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Directorio corporativo</p>
+                    <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Gestion de Empresas</h1>
+                    <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">
+                        Control de empresas propietarias, unidades asignadas y conductores registrados.
+                    </p>
+                </div>
+                <a href="{% url 'app_admin:empresa_create' %}"
+                    class="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-300 transition hover:bg-blue-700"
+                    style="margin-left: auto; flex-shrink: 0; width: 12rem; height: 6.5rem;">
+                    <span class="text-lg leading-none">+</span> Nueva empresa
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <section class="phone-metrics grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Total</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.total|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Empresas registradas</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9h1m-1 4h1m-1 4h1m4-8h1m-1 4h1m-1 4h1"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Activas</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.activas|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-emerald-600">Operando</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 13 4 4L19 7"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Inactivas</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.inactivas|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-rose-600">Dadas de baja</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-rose-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M6 18 18 6M6 6l12 12"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Con vehiculos</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.con_vehiculos|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Con flota asignada</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 17h8M6 17V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v10M5 17h14l1 3H4l1-3Z"/></svg>
+                </span>
+            </div>
+        </article>
+    </section>
+
+    <form method="get" class="rounded-xl border border-slate-300 bg-white p-4 shadow-sm">
+        <div class="flex flex-col gap-3 md:flex-row">
+            <div class="relative min-h-12 flex-1">
+                <svg class="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"/></svg>
+                <input name="q" value="{{ q }}" class="h-12 w-full rounded-lg border border-slate-300 bg-white pl-12 pr-4 font-semibold outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Buscar empresa por nombre...">
+            </div>
+            <button class="rounded-lg bg-neutral-950 px-6 py-3 text-sm font-black text-white transition hover:bg-neutral-800">Buscar</button>
+        </div>
+    </form>
+
+    <section class="empresas-depth-carousel" data-empresa-carousel>
+        <button type="button" class="empresa-carousel-control empresa-carousel-prev" data-empresa-carousel-prev aria-label="Empresa anterior">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 18-6-6 6-6" />
+            </svg>
+        </button>
+        <button type="button" class="empresa-carousel-control empresa-carousel-next" data-empresa-carousel-next aria-label="Siguiente empresa">
+            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 18 6-6-6-6" />
+            </svg>
+        </button>
+        <div class="empresa-carousel-counter rounded-full border border-blue-300 bg-white/85 px-4 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-blue-800 shadow-sm" data-empresa-carousel-counter></div>
+        {% for empresa in empresas %}
+            <article class="empresa-carousel-card group overflow-hidden rounded-xl border shadow-md backdrop-blur-xl ring-1 ring-white/60 transition hover:-translate-y-0.5 hover:shadow-lg {% if empresa.activo %}company-active border-emerald-300{% else %}company-inactive border-rose-300{% endif %}">
+                <div class="p-5">
+                    <div class="flex items-start gap-4">
+                        <div class="min-w-0 flex-1">
+                            <h2 class="truncate text-xl font-black text-neutral-950">{{ empresa.nombre }}</h2>
+                            <p class="mt-1 text-sm font-semibold text-slate-500">ID #{{ empresa.id|stringformat:"04d" }}</p>
+                        </div>
+                        <span class="rounded-lg px-3 py-1.5 text-xs font-black shadow-sm ring-1 {% if empresa.activo %}bg-emerald-100 text-emerald-700 ring-emerald-300{% else %}bg-rose-100 text-rose-700 ring-rose-300{% endif %}">
+                            {% if empresa.activo %}Activa{% else %}Inactiva{% endif %}
+                        </span>
+                    </div>
+
+                    <div class="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2">
+                        <div class="empresa-stat-tile {% if empresa.activo %}is-active{% else %}is-inactive{% endif %}">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Vehiculos</p>
+                            <p class="mt-2 text-xl font-black text-neutral-950">{{ empresa.vehiculos_count|default:0 }}</p>
+                        </div>
+                        <div class="empresa-stat-tile {% if empresa.activo %}is-active{% else %}is-inactive{% endif %}">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Conductores</p>
+                            <p class="mt-2 text-xl font-black text-neutral-950">{{ empresa.conductores_count|default:0 }}</p>
+                        </div>
+                        <div class="empresa-stat-tile {% if empresa.activo %}is-soft-active{% else %}is-soft-inactive{% endif %}">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Registrada</p>
+                            <p class="mt-2 text-base font-black text-neutral-950">{{ empresa.created_at|date:'d/m/Y'|default:'Sin fecha' }}</p>
+                        </div>
+                        <div class="empresa-stat-tile {% if empresa.activo %}is-soft-active{% else %}is-soft-inactive{% endif %}">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Actualizada</p>
+                            <p class="mt-2 text-base font-black text-neutral-950">{{ empresa.updated_at|date:'d/m/Y'|default:'Sin fecha' }}</p>
+                        </div>
+                    </div>
+
+                    <div class="empresa-card-actions mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4 transition">
+                        <a href="{% url 'app_admin:empresa_detail' empresa.id %}" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-black transition" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Mostrar detalles</a>
+                        <a href="{% url 'app_admin:empresa_edit' empresa.id %}" class="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-black transition" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a>
+                        <form method="post" action="{% url 'app_admin:empresa_delete' empresa.id %}"
+                              onsubmit="return confirm('{% if empresa.activo %}Estas seguro que deseas dar de baja esta empresa?{% else %}Estas seguro que deseas activar esta empresa?{% endif %}')">
+                            {% csrf_token %}
+                            {% if empresa.activo %}
+                                <button class="inline-flex h-9 items-center justify-center rounded-lg bg-red-50 px-3 text-xs font-black text-red-700 ring-1 ring-red-200 transition hover:bg-red-100">Baja</button>
+                            {% else %}
+                                <button class="inline-flex h-9 items-center justify-center rounded-lg bg-emerald-50 px-3 text-xs font-black text-emerald-700 ring-1 ring-emerald-200 transition hover:bg-emerald-100">Activar</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay empresas registradas.</div>
+        {% endfor %}
+    </section>
+</div>
+<script>
+    (() => {
+        const carousel = document.querySelector('[data-empresa-carousel]');
+        if (!carousel) return;
+
+        const cards = Array.from(carousel.querySelectorAll('.empresa-carousel-card'));
+        const prevButton = carousel.querySelector('[data-empresa-carousel-prev]');
+        const nextButton = carousel.querySelector('[data-empresa-carousel-next]');
+        const counter = carousel.querySelector('[data-empresa-carousel-counter]');
+        if (!cards.length) {
+            prevButton?.setAttribute('disabled', 'disabled');
+            nextButton?.setAttribute('disabled', 'disabled');
+            counter?.classList.add('hidden');
+            return;
+        }
+
+        let activeIndex = 0;
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        const relativeIndex = (index) => (index - activeIndex + cards.length) % cards.length;
+
+        const render = () => {
+            cards.forEach((card, index) => {
+                const rel = relativeIndex(index);
+                let state = 'hidden';
+                if (rel === 0) state = 'active';
+                else if (rel === 1) state = 'next';
+                else if (rel === cards.length - 1) state = 'prev';
+                else if (rel === 2) state = 'back';
+                card.dataset.carouselState = state;
+            });
+
+            const disabled = cards.length <= 1;
+            prevButton?.toggleAttribute('disabled', disabled);
+            nextButton?.toggleAttribute('disabled', disabled);
+            if (counter) {
+                counter.textContent = `${activeIndex + 1} / ${cards.length}`;
+                counter.classList.toggle('hidden', disabled);
+            }
+        };
+
+        const goTo = (nextIndex) => {
+            activeIndex = (nextIndex + cards.length) % cards.length;
+            render();
+        };
+
+        prevButton?.addEventListener('click', () => goTo(activeIndex - 1));
+        nextButton?.addEventListener('click', () => goTo(activeIndex + 1));
+
+        carousel.addEventListener('touchstart', (event) => {
+            const touch = event.changedTouches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+        }, { passive: true });
+
+        carousel.addEventListener('touchend', (event) => {
+            if (cards.length <= 1) return;
+            const touch = event.changedTouches[0];
+            const deltaX = touch.clientX - touchStartX;
+            const deltaY = touch.clientY - touchStartY;
+            if (Math.abs(deltaX) < 110 || Math.abs(deltaY) > 80) return;
+            goTo(activeIndex + (deltaX < 0 ? 1 : -1));
+        }, { passive: true });
+
+        render();
+    })();
+</script>
+{% endblock %}
+
+
+

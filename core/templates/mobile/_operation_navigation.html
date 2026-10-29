@@ -1,0 +1,48 @@
+{% if operacion %}
+<div id="operation-navigation-config"
+     hidden
+     data-home-url="{% url 'mobile:codigo' %}"
+     data-operation-id="{{ operacion.pk }}"
+     data-stage="{{ stage }}"
+     data-completed="{{ completed|yesno:'true,false' }}"
+     data-page="{{ request.resolver_match.url_name }}"></div>
+<script>
+    (() => {
+        const config = document.getElementById('operation-navigation-config');
+        if (!config) return;
+
+        const home = config.dataset.homeUrl;
+        const key = `parque.mobile.completed.${config.dataset.operationId}.${config.dataset.stage}`;
+        const completed = config.dataset.completed === 'true';
+        const capture = ['checklist', 'regreso'].includes(config.dataset.page);
+        const captureUrl = window.location.href;
+        const wasCompleted = () => {
+            try { return sessionStorage.getItem(key) === '1'; }
+            catch (_) { return false; }
+        };
+        const leave = (url) => {
+            document.documentElement.style.visibility = 'hidden';
+            window.location.replace(url);
+        };
+
+        if (completed) {
+            try { sessionStorage.setItem(key, '1'); } catch (_) { /* Server remains authoritative. */ }
+        }
+        if (!capture) return;
+        if (wasCompleted()) leave(home);
+
+        window.addEventListener('pageshow', (event) => {
+            if (wasCompleted()) {
+                leave(home);
+            } else if (event.persisted) {
+                // Revalidate a cached document, including completions in another tab.
+                // Use GET rather than replaying the form submission.
+                leave(captureUrl);
+            }
+        });
+        window.addEventListener('pagehide', (event) => {
+            if (event.persisted) document.documentElement.style.visibility = 'hidden';
+        });
+    })();
+</script>
+{% endif %}

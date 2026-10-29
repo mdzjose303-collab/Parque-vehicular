@@ -1,0 +1,277 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+{% include 'admin/partials/depth_carousel.html' %}
+<style>
+    .verification-alert {
+        border: 2px solid #fb923c;
+        background: linear-gradient(135deg, rgba(249,115,22,.24), rgba(255,237,213,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(154,52,18,.45);
+    }
+    .verification-alert-icon { background: #fde68a; color: #92400e; }
+    .verification-alert-title, .verification-alert-period { color: #92400e; }
+    .verification-alert-detail { color: #b45309; }
+    .verification-alert-badge { background: #fef3c7; color: #92400e; }
+    .verification-alert[data-status="vencida"] {
+        border-color: #f87171;
+        background: linear-gradient(135deg, rgba(239,68,68,.24), rgba(254,226,226,.90) 65%, rgba(255,255,255,.96));
+        box-shadow: 0 6px 16px -10px rgba(153,27,27,.45);
+    }
+    .verification-alert[data-status="vencida"] .verification-alert-icon { background: #fecaca; color: #991b1b; }
+    .verification-alert[data-status="vencida"] .verification-alert-title,
+    .verification-alert[data-status="vencida"] .verification-alert-period { color: #991b1b; }
+    .verification-alert[data-status="vencida"] .verification-alert-detail { color: #b91c1c; }
+    .verification-alert[data-status="vencida"] .verification-alert-badge { background: #fee2e2; color: #991b1b; }
+
+    .verification-card {
+        border-color: #fb923c;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.44) 0%, rgba(254, 215, 170, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .verification-card[data-status="vigente"] {
+        border-color: #34d399;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .verification-card[data-status="vencida"] {
+        border-color: #fb7185;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.44) 0%, rgba(254, 205, 211, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
+    }
+    .verification-status-badge { background: #ffedd5; color: #9a3412; --tw-ring-color: #fdba74; }
+    [data-status="vigente"] > * > * .verification-status-badge,
+    .verification-period[data-status="vigente"] .verification-status-badge { background: #d1fae5; color: #047857; --tw-ring-color: #a7f3d0; }
+    [data-status="vencida"] > * > * .verification-status-badge,
+    .verification-period[data-status="vencida"] .verification-status-badge { background: #ffe4e6; color: #be123c; --tw-ring-color: #fecdd3; }
+    .verification-period {
+        border-color: #fed7aa;
+        background: linear-gradient(135deg, rgba(249, 115, 22, 0.28) 0%, rgba(254, 215, 170, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .verification-period[data-status="vigente"] {
+        border-color: #a7f3d0;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .verification-period[data-status="vencida"] {
+        border-color: #fecdd3;
+        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
+    }
+    .verification-period-detail { color: #b45309; }
+    .verification-period[data-status="vigente"] .verification-period-detail { color: #047857; }
+    .verification-period[data-status="vencida"] .verification-period-detail { color: #be123c; }
+    .verification-period[data-status="programada"] .verification-period-detail { color: #1d4ed8; }
+</style>
+<div class="mx-auto max-w-7xl space-y-7">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800">{{ message }}</div>
+        {% endfor %}
+    {% endif %}
+
+    <section class="phone-module-header overflow-hidden rounded-xl border border-blue-200/80 shadow-sm backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.30) 0%, rgba(147, 197, 253, 0.55) 42%, rgba(255, 255, 255, 0.72) 100%);">
+        <div class="relative p-6 sm:p-8">
+            <div class="absolute right-0 top-0 h-32 w-64 rounded-bl-full bg-blue-300/80 blur-2xl"></div>
+            <div class="absolute bottom-0 right-32 h-20 w-52 rounded-t-full bg-blue-300/80 blur-2xl"></div>
+            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between" style="display: flex; align-items: flex-start; justify-content: space-between; gap: 1.25rem;">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Cumplimiento normativo</p>
+                    <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Verificaciones</h1>
+                    <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">
+                        Control por periodos, vencimientos, importes y estado de verificacion vehicular.
+                    </p>
+                </div>
+                <div class="rounded-xl border border-blue-200 bg-white/80 px-5 py-4 text-right shadow-sm" style="margin-left:auto">
+                    <p class="text-xs font-black uppercase tracking-[.18em] text-blue-700">Calendario automático</p>
+                    <p class="mt-1 text-sm font-bold text-slate-600">Una tarjeta vigente por vehículo</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="phone-metrics grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Periodos</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.total|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Tarjetas de verificacion</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-100 text-blue-800 ring-1 ring-blue-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3M5 11h14M7 21h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Vigentes</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.verificadas|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-emerald-600">Al dia</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 13 4 4L19 7"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Atencion</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.pendientes|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-amber-700">Pendientes o proximas</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-amber-100 text-amber-700 ring-1 ring-amber-300">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/></svg>
+                </span>
+            </div>
+        </article>
+
+        <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Vencidas</p>
+                    <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.vencidas|default:0 }}</p>
+                    <p class="mt-1 text-sm font-semibold text-rose-600">Fuera de periodo</p>
+                </div>
+                <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-rose-200">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 4h.01M10.3 4.3 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"/></svg>
+                </span>
+            </div>
+        </article>
+    </section>
+
+    {% if alertasVerificacion %}
+        <section class="overflow-hidden rounded-xl border border-slate-300/70 bg-white/45 shadow-sm backdrop-blur-xl">
+            <div class="p-5">
+                <div class="mb-5 flex items-center gap-3">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 ring-1 ring-amber-300">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 4h.01M10.3 4.3 2.8 17a2 2 0 0 0 1.7 3h15a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z" /></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-black text-neutral-950">Vehículos que requieren atención</h3>
+                        <p class="text-sm font-semibold text-neutral-500">{{ alertasVerificacion|length }} vehículo(s). Se muestra únicamente su periodo más urgente.</p>
+                    </div>
+                </div>
+
+                <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                    {% for alerta in alertasVerificacion %}
+                        <a href="{% url 'app_admin:verificacion_edit' alerta.verificacion.id %}"
+                           class="verification-alert flex items-center gap-3 rounded-xl border p-3 transition hover:shadow-sm"
+                           data-status="{{ alerta.estado_visual }}">
+                            <span class="verification-alert-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black">
+                                {{ alerta.vehiculo.placas|first|upper }}
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="verification-alert-title block truncate text-sm font-black">{{ alerta.vehiculo.placas }} · {{ alerta.vehiculo.nombre_vehiculo|default:alerta.vehiculo.marca|default:'Vehículo sin nombre' }}</span>
+                                <span class="verification-alert-period block truncate text-xs font-black">{{ alerta.periodo_nombre }}</span>
+                                <span class="verification-alert-detail block truncate text-xs font-bold">{{ alerta.detalle_alerta }}</span>
+                            </span>
+                            <span class="verification-alert-badge rounded-lg px-2 py-1 text-xs font-black">
+                                {{ alerta.etiqueta }}
+                            </span>
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="admin-depth-carousel" data-admin-depth-carousel data-verification-carousel style="--depth-carousel-height: 48rem; --depth-carousel-mobile-height: 72rem; --depth-card-top: 50%;">
+        <button type="button" class="admin-depth-control admin-depth-prev" data-admin-depth-prev aria-label="Verificacion anterior">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 19-7-7 7-7"/></svg>
+        </button>
+        <button type="button" class="admin-depth-control admin-depth-next" data-admin-depth-next aria-label="Verificacion siguiente">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 5 7 7-7 7"/></svg>
+        </button>
+        <div class="admin-depth-counter rounded-full bg-white/85 px-4 py-2 text-xs font-black text-slate-600 ring-1 ring-slate-200" data-admin-depth-counter></div>
+        {% for grupo in verificaciones %}
+            <article class="verification-card admin-depth-card overflow-hidden rounded-xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                     data-status="{{ grupo.estado_visual }}">
+                <div class="p-5">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-[10px] font-black uppercase tracking-[0.24em] text-neutral-500">Placas</p>
+                            <h2 class="mt-1 text-2xl font-black text-neutral-950">{{ grupo.vehiculo.placas }}</h2>
+                            <p class="mt-1 text-sm font-semibold text-slate-500">{{ grupo.vehiculo.nombre_vehiculo|default:grupo.vehiculo.marca }} - {{ grupo.anio }}</p>
+                            <p class="mt-2 text-xs font-black uppercase tracking-[.16em] text-blue-700">Terminación {{ grupo.terminacion }} · Engomado {{ grupo.color_nombre }}</p>
+                        </div>
+                        <span class="verification-status-badge rounded-lg px-3 py-1 text-xs font-black ring-1">
+                            {{ grupo.etiqueta }}
+                        </span>
+                    </div>
+
+                    <div class="mt-5 grid gap-3 border-t border-slate-200 pt-5 lg:grid-cols-2">
+                        {% for periodo in grupo.periodos %}
+                            <section class="verification-period rounded-lg border p-4 shadow-sm ring-1 ring-white/70"
+                                     data-status="{{ periodo.estado_visual }}">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">{{ periodo.periodo_nombre }}</p>
+                                        <p class="mt-2 font-black text-neutral-950">{{ periodo.rango_fechas|default:'Sin rango' }}</p>
+                                    </div>
+                                    <span class="verification-status-badge rounded-lg px-2 py-1 text-[11px] font-black ring-1">{{ periodo.etiqueta }}</span>
+                                </div>
+                                <div class="mt-4 grid gap-3">
+                                    <div class="rounded-lg border border-blue-200 bg-white/60 p-3 ring-1 ring-white/70">
+                                        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Importe</p>
+                                        <p class="mt-1 font-black text-neutral-950">${{ periodo.importe|default:'0.00' }}</p>
+                                    </div>
+                                    <div class="rounded-lg border border-blue-200 bg-white/60 p-3 ring-1 ring-white/70">
+                                        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Fecha de verificacion</p>
+                                        <p class="mt-1 font-black text-neutral-950">{{ periodo.fecha_verificacion|date:'d/m/Y'|default:'Sin fecha' }}</p>
+                                        <p class="mt-1 text-xs font-bold text-slate-500">Límite: {{ periodo.fecha_limite|date:'d/m/Y' }}</p>
+                                        <p class="verification-period-detail mt-1 text-sm font-bold">{{ periodo.detalle_alerta }}</p>
+                                        {% include 'admin/verificaciones/_accion_periodo.html' with verificacion=grupo.verificacion %}
+                                    </div>
+                                </div>
+                            </section>
+                        {% endfor %}
+                    </div>
+
+                    {% if grupo.verificacion.observaciones %}
+                        <div class="mt-4 rounded-lg border border-slate-200 bg-slate-50/70 p-4 shadow-sm ring-1 ring-white/70">
+                            <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Observaciones</p>
+                            <p class="mt-2 font-black text-neutral-950">{{ grupo.verificacion.observaciones }}</p>
+                        </div>
+                    {% endif %}
+
+                    <div class="admin-depth-actions mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4 transition">
+                        <a href="{% url 'app_admin:verificacion_detail' grupo.verificacion.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Mostrar detalles</a>
+                        <a href="{% url 'app_admin:verificacion_edit' grupo.verificacion.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a>
+                        <form method="post" action="{% url 'app_admin:verificacion_delete' grupo.verificacion.id %}" onsubmit="return confirm('Eliminar verificacion anual?')">
+                            {% csrf_token %}
+                            <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar</button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        {% empty %}
+            <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 xl:col-span-2">No hay verificaciones registradas.</div>
+        {% endfor %}
+    </section>
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('[data-verification-carousel]').forEach(function (carousel) {
+            var cards = Array.from(carousel.querySelectorAll('.admin-depth-card'));
+            if (!cards.length) return;
+            function fitCards() {
+                var tallest = Math.max.apply(null, cards.map(function (card) {
+                    return card.offsetHeight;
+                }));
+                // Keep the full card below the top edge and the counter below its actions.
+                carousel.style.minHeight = (tallest + 112) + 'px';
+                carousel.style.setProperty('--depth-card-top', (tallest / 2 + 32) + 'px');
+            }
+            fitCards();
+            window.addEventListener('resize', fitCards);
+            if (window.ResizeObserver) {
+                var observer = new ResizeObserver(fitCards);
+                cards.forEach(function (card) { observer.observe(card); });
+            }
+            if (document.fonts) document.fonts.ready.then(fitCards);
+        });
+    });
+</script>
+{% endblock %}
+
+
+

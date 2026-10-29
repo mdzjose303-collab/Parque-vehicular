@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <title>Mobile - Checklist completado</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="mx-auto flex min-h-screen max-w-lg items-center px-4 py-8">
+        <section class="w-full overflow-hidden rounded-[2rem] border border-emerald-300 bg-white text-center shadow-xl">
+            <div class="bg-emerald-600 px-6 py-10 text-white">
+                <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-5xl">&#10003;</div>
+                <p class="mt-5 text-xs font-black uppercase tracking-[0.22em]">Checklist completado</p>
+                <h1 class="mt-2 text-3xl font-black">Listo, buen viaje</h1>
+            </div>
+            <div class="p-6">
+                <p class="font-semibold text-slate-500">
+                    La revision de <strong class="text-slate-950">{{ operacion.vehiculo.placas }}</strong> quedo guardada.
+                </p>
+                <div class="mt-5 rounded-2xl bg-slate-50 p-4 text-left">
+                    <p class="text-xs font-black uppercase text-slate-400">Evidencias</p>
+                    <p class="mt-1 text-xl font-black">{{ evidencias_salida_count }} fotografia(s)</p>
+                </div>
+                {% if operacion.estado == 'ABIERTA' and operacion.mobile_regreso_token %}
+                    <a href="{% url 'mobile:regreso' token=operacion.mobile_regreso_token %}"
+                       class="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-blue-600 px-6 font-black text-white shadow-lg shadow-blue-600/25">
+                        Registrar regreso
+                    </a>
+                    <p class="mt-3 text-sm font-semibold text-slate-400">
+                        Tambien puedes volver a entrar a Mobile con el mismo codigo cuando regreses.
+                    </p>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>

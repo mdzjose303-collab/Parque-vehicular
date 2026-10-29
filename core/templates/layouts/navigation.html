@@ -1,0 +1,559 @@
+<!-- Django Navigation Sidebar & Header -->
+{% load static %}
+<div
+    x-data="{}"
+>
+    <!-- Desktop Sidebar -->
+    <aside
+        class="fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-neutral-800 bg-neutral-950 text-white shadow-2xl shadow-neutral-950/40 transition-all duration-300 lg:flex"
+        :class="sidebarCollapsed ? 'w-20' : 'w-64'"
+    >
+        <div class="relative flex h-20 items-center justify-between border-b border-neutral-800 px-4">
+            <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 via-cyan-500 to-emerald-400"></div>
+            <a href="{% url 'dashboard' %}" class="flex min-w-0 items-center gap-3">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-neutral-800 to-neutral-900 shadow-lg shadow-neutral-950/40 border border-neutral-700">
+                    <!-- SVG Car Icon -->
+                    <svg class="h-6 w-6 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="min-w-0">
+                    <span class="block truncate text-sm font-semibold text-white">Parque Vehicular</span>
+                    <span class="mt-1 block truncate text-[11px] font-normal text-neutral-500">Control operativo</span>
+                </span>
+            </a>
+        </div>
+
+        <nav data-module-navigation class="flex-1 space-y-1 overflow-y-auto px-3 py-5 [scrollbar-width:thin] [scrollbar-color:theme(colors.neutral.700)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-800 hover:[&::-webkit-scrollbar-thumb]:bg-white transition-colors [&::-webkit-scrollbar-track]:bg-transparent">
+            
+            <!-- Dashboard Item -->
+            {% if 'DASHBOARD' in user.modulos_asignados %}
+            <a
+                href="{% url 'dashboard' %}"
+                title="Dashboard"
+                class="group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-3 text-sm font-semibold transition {% if request.resolver_match.url_name == 'dashboard' %}bg-neutral-900 text-white shadow-lg shadow-neutral-950/30 ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+            >
+                {% if request.resolver_match.url_name == 'dashboard' %}
+                    <span class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-blue-500 to-cyan-400"></span>
+                {% endif %}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if request.resolver_match.url_name == 'dashboard' %}bg-blue-1000/20 text-blue-200 border-blue-400/35{% else %}bg-blue-1000/15 text-blue-300 border-blue-500/25{% endif %} group-hover:brightness-125">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13h8V3H3v10Zm10 8h8V3h-8v18ZM3 21h8v-6H3v6Z" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="truncate">Dashboard</span>
+            </a>
+            {% endif %}
+
+            <!-- Empresas Item -->
+            {% if 'EMPRESAS' in user.modulos_asignados %}
+            <a
+                href="{% url 'app_admin:empresas_list' %}"
+                title="Empresas"
+                class="group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'empresa' in request.resolver_match.url_name %}bg-neutral-900 text-white shadow-lg shadow-neutral-950/30 ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+            >
+                {% if 'empresa' in request.resolver_match.url_name %}
+                    <span class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-cyan-500 to-blue-400"></span>
+                {% endif %}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'empresa' in request.resolver_match.url_name %}bg-cyan-500/20 text-cyan-200 border-cyan-400/35{% else %}bg-cyan-500/15 text-cyan-300 border-cyan-500/25{% endif %} group-hover:brightness-125">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 21h16M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M9 7h1m-1 4h1m4-4h1m-1 4h1M9 21v-5h6v5" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="truncate">Empresas</span>
+            </a>
+            {% endif %}
+
+            <!-- Vehiculos Parent Item -->
+            {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados %}
+                        <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
+                <button
+                    @click="open = !open"
+                    title="Vehículos"
+                    class="w-full group relative flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+                >
+                    <div class="flex items-center gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %} group-hover:brightness-125">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                            </svg>
+                        </span>
+                        <span x-show="!sidebarCollapsed" x-transition class="truncate">Vehículos</span>
+                    </div>
+                    <svg x-show="!sidebarCollapsed" class="h-4 w-4 text-neutral-500 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7" />
+                    </svg>
+                </button>
+
+                <!-- Children Submenu -->
+                <div x-show="open && !sidebarCollapsed" x-transition class="ml-7 mt-1 space-y-1 border-l border-neutral-800 pl-4">
+                    <!-- Gestión de vehículos -->
+                    {% if 'VEHICULOS' in user.modulos_asignados %}
+                    <a
+                        href="{% url 'app_admin:vehiculos_list' %}"
+                        class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if 'vehiculo' in request.resolver_match.url_name %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}"
+                    >
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border {% if 'vehiculo' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %}">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                            </svg>
+                        </span>
+                        <span>Gestión de vehículos</span>
+                    </a>
+                    {% endif %}
+
+                    <!-- Servicios Vehiculares -->
+                    {% if 'SERVICIOS' in user.modulos_asignados %}
+                    <a
+                        href="{% url 'app_admin:servicios_list' %}"
+                        class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if 'servicio' in request.resolver_match.url_name %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}"
+                    >
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border {% if 'servicio' in request.resolver_match.url_name %}bg-blue-1000/20 text-blue-200 border-blue-400/35{% else %}bg-blue-1000/15 text-blue-300 border-blue-500/25{% endif %}">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5h6m-7 4h8m-8 4h5m-7 8h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2.5a2 2 0 0 0-3-2h-1a2 2 0 0 0-3 2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" />
+                            </svg>
+                        </span>
+                        <span>Servicios vehiculares</span>
+                    </a>
+                    {% endif %}
+
+                    <!-- Verificaciones Vehiculares -->
+                    {% if 'VERIFICACIONES' in user.modulos_asignados %}
+                    <a
+                        href="{% url 'app_admin:verificaciones_list' %}"
+                        class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if 'verificacion' in request.resolver_match.url_name %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}"
+                    >
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border {% if 'verificacion' in request.resolver_match.url_name %}bg-emerald-500/20 text-emerald-200 border-emerald-400/35{% else %}bg-emerald-500/15 text-emerald-300 border-emerald-500/25{% endif %}">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        </span>
+                        <span>Verificación vehicular</span>
+                    </a>
+                    {% endif %}
+
+                    {% if 'VERIFICACIONES' in user.modulos_asignados %}
+                    <a href="{% url 'app_admin:polizas_seguro_list' %}" class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if 'poliza' in request.resolver_match.url_name %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-blue-500/15 text-blue-300 border-blue-500/25">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 5h6m-6 4h6m-6 4h4"/></svg>
+                        </span>
+                        <span>Pólizas de seguro</span>
+                    </a>
+                    {% endif %}
+
+                    {% if 'RUTAS_CASETAS' in user.modulos_asignados %}
+                    <a
+                        href="{% url 'app_admin:rutas_casetas_list' %}"
+                        class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}"
+                    >
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-amber-500/15 text-amber-300 border-amber-500/25">
+                            <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 19h14M6 16l2-8h8l2 8M9 12h6"/></svg>
+                        </span>
+                        <span>Rutas y casetas</span>
+                    </a>
+                    {% endif %}
+                    {% if 'RECURSOS_VIAJE' in user.modulos_asignados %}
+                    <a href="{% url 'app_admin:recursos_viaje' %}" class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if request.resolver_match.url_name == 'recursos_viaje' %}bg-blue-1000/10 text-blue-100 ring-1 ring-blue-500/25{% else %}text-neutral-500 hover:bg-neutral-900 hover:text-neutral-200{% endif %}">
+                        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border bg-sky-500/15 text-sky-300 border-sky-500/25"><svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M3 5a2 2 0 0 1 2-2h5.6a2 2 0 0 1 1.4.6l8.4 8.4a2 2 0 0 1 0 2.8l-5.6 5.6a2 2 0 0 1-2.8 0L3.6 12A2 2 0 0 1 3 10.6V5Z"/></svg></span>
+                        <span>TAGs y tarjetas de gasolina</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Conductores Item -->
+            {% if 'CONDUCTORES' in user.modulos_asignados %}
+            <a
+                href="{% url 'app_admin:conductores_list' %}"
+                title="Conductores"
+                class="group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'conductor' in request.resolver_match.url_name %}bg-neutral-900 text-white shadow-lg shadow-neutral-950/30 ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+            >
+                {% if 'conductor' in request.resolver_match.url_name %}
+                    <span class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-emerald-500 to-green-400"></span>
+                {% endif %}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'conductor' in request.resolver_match.url_name %}bg-emerald-500/20 text-emerald-200 border-emerald-400/35{% else %}bg-emerald-500/15 text-emerald-300 border-emerald-500/25{% endif %} group-hover:brightness-125">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6 1a3 3 0 0 1 3 3v3m-3-9a3 3 0 1 0 0-6M6 12a3 3 0 0 0-3 3v3m3-9a3 3 0 1 1 0-6" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="truncate">Conductores</span>
+            </a>
+            {% endif %}
+
+            <!-- Mobile Item -->
+            {% if 'MOBILE' in user.modulos_asignados %}
+            <a
+                href="{% url 'mobile:codigo' %}"
+                title="Mobile"
+                class="group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'mobile' in request.path %}bg-neutral-900 text-white shadow-lg shadow-neutral-950/30 ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+            >
+                {% if 'mobile' in request.path %}
+                    <span class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-fuchsia-500 to-pink-400"></span>
+                {% endif %}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'mobile' in request.path %}bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/35{% else %}bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/25{% endif %} group-hover:brightness-125">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 2h4a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm1 17h2" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="truncate">Mobile</span>
+            </a>
+            {% endif %}
+
+            <!-- Tablet Item -->
+            {% if 'TABLET' in user.modulos_asignados %}
+            <a
+                href="{% url 'tablet:vehiculos' %}"
+                title="Tablet"
+                class="group relative flex items-center gap-3 overflow-hidden rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'tablet' in request.path %}bg-neutral-900 text-white shadow-lg shadow-neutral-950/30 ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+            >
+                {% if 'tablet' in request.path %}
+                    <span class="absolute inset-y-2 left-0 w-1 rounded-r-full bg-gradient-to-b from-cyan-500 to-blue-400"></span>
+                {% endif %}
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'tablet' in request.path %}bg-cyan-500/20 text-cyan-200 border-cyan-400/35{% else %}bg-cyan-500/15 text-cyan-300 border-cyan-500/25{% endif %} group-hover:brightness-125">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm6 14h.01" />
+                    </svg>
+                </span>
+                <span x-show="!sidebarCollapsed" x-transition class="truncate">Tablet</span>
+            </a>
+            {% endif %}
+
+            <div class="h-10"></div>
+        </nav>
+
+        <!-- Sidebar Collapse Toggle Button -->
+        <button
+            type="button"
+            @click="toggleSidebar()"
+            class="absolute -right-3 top-24 flex h-7 w-7 items-center justify-center rounded-full border border-neutral-700 bg-neutral-900 text-neutral-200 shadow-lg shadow-neutral-950/40 transition hover:scale-105 hover:border-blue-500 hover:text-white"
+            title="Contraer menú"
+        >
+            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+        </button>
+    </aside>
+
+    <!-- Desktop Header -->
+    <header
+        class="fixed right-0 top-0 z-30 hidden h-16 items-center border-b border-slate-200 bg-white px-6 shadow-sm transition-all duration-300 lg:flex"
+        :class="sidebarCollapsed ? 'left-20' : 'left-64'"
+    >
+        <div class="flex min-w-0 flex-1 items-center">
+            <div id="topbar-search-slot" class="topbar-search-slot flex min-w-0 flex-1 items-center">
+                <p class="text-sm font-semibold text-white">Sistema de gestión de parque vehicular</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <div x-data="{ open: false }" class="relative hidden" aria-hidden="true">
+                <button
+                    type="button"
+                    @click="open = !open"
+                    class="notification-bell {% if alertas_globales.total %}has-alerts{% endif %} relative flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-700 transition hover:border-blue-300 hover:bg-blue-100 hover:text-blue-800"
+                    title="Alertas"
+                >
+                    <svg class="notification-bell-icon h-6 w-6 {% if alertas_globales.total %}text-blue-800{% endif %}" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 0 1-6 0m6 0H9" />
+                    </svg>
+                </button>
+
+                <div
+                    x-show="open"
+                    @click.away="open = false"
+                    x-cloak
+                    class="absolute right-0 mt-2 w-96 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+                >
+                    <div class="border-b border-slate-200 p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-sm font-black text-neutral-950">Notificaciones</p>
+                                <p class="mt-1 text-xs font-semibold text-slate-500">{{ alertas_globales.total }} alerta(s) activas</p>
+                            </div>
+                            <span class="rounded-lg bg-blue-100 px-3 py-1 text-xs font-black text-blue-800 ring-1 ring-blue-100">Alertas</span>
+                        </div>
+                        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-[11px] font-black">
+                            <a href="{% url 'app_admin:conductores_list' %}" class="rounded-lg bg-slate-50 px-2 py-2 text-slate-600 ring-1 ring-slate-200">
+                                Licencias<br><span class="text-base text-neutral-950">{{ alertas_globales.licencias }}</span>
+                            </a>
+                            <a href="{% url 'app_admin:servicios_list' %}" class="rounded-lg bg-slate-50 px-2 py-2 text-slate-600 ring-1 ring-slate-200">
+                                Servicios<br><span class="text-base text-neutral-950">{{ alertas_globales.servicios }}</span>
+                            </a>
+                            <a href="{% url 'app_admin:verificaciones_list' %}" class="rounded-lg bg-slate-50 px-2 py-2 text-slate-600 ring-1 ring-slate-200">
+                                Verificacion<br><span class="text-base text-neutral-950">{{ alertas_globales.verificaciones }}</span>
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="max-h-80 overflow-y-auto p-2">
+                        {% for alerta in alertas_globales.items %}
+                            <a href="{{ alerta.url }}" class="block rounded-lg px-3 py-3 transition hover:bg-slate-50">
+                                <div class="flex items-start gap-3">
+                                    <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full {% if alerta.nivel == 'danger' %}bg-rose-500{% else %}bg-blue-1000{% endif %}"></span>
+                                    <span class="min-w-0 flex-1">
+                                        <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">{{ alerta.tipo }}</span>
+                                        <span class="block truncate text-sm font-black text-neutral-950">{{ alerta.titulo }}</span>
+                                        <span class="mt-0.5 block truncate text-xs font-semibold text-slate-500">{{ alerta.detalle }}</span>
+                                    </span>
+                                </div>
+                            </a>
+                        {% empty %}
+                            <div class="px-4 py-8 text-center">
+                                <p class="text-sm font-black text-neutral-950">Sin alertas activas</p>
+                                <p class="mt-1 text-xs font-semibold text-slate-500">Todo esta al dia.</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- User Menu (Alpine Dropdown) -->
+            <div x-data="{ open: false }" class="relative">
+                <button
+                    @click="open = !open"
+                    class="flex h-11 items-center gap-3 rounded-lg border border-neutral-700 bg-neutral-900 px-2.5 text-left transition hover:border-neutral-500 hover:bg-neutral-800"
+                >
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-blue-600 text-sm font-semibold text-white">
+                        {{ user.username|slice:":1"|upper }}
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block max-w-44 truncate text-sm font-semibold text-white">
+                            {{ user.get_full_name|default:user.username }}
+                        </span>
+                        <span class="block text-xs font-normal text-neutral-400">{{ user.get_rol_display }}</span>
+                    </span>
+                    <svg class="h-4 w-4 shrink-0 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                    </svg>
+                </button>
+
+                <!-- Dropdown Card -->
+                <div
+                    x-show="open"
+                    @click.away="open = false"
+                    x-cloak
+                    class="absolute right-0 mt-2 w-48 rounded-lg border border-neutral-200 bg-white py-1 shadow-lg"
+                >
+                    <a href="{% url 'usuario_detail' user.id %}" class="block border-b border-neutral-100 px-3 py-2 hover:bg-neutral-50">
+                        <p class="text-xs font-medium text-neutral-400">Usuario</p>
+                        <p class="truncate text-sm font-semibold text-neutral-900">
+                            {{ user.email|default:user.username }}
+                        </p>
+                    </a>
+                    {% if user.puede_administrar_usuarios %}
+                    <a href="{% url 'usuario_create' %}" class="block px-4 py-2 text-sm font-black text-blue-700 hover:bg-blue-50">
+                        + Agregar usuario
+                    </a>
+                    <a href="{% url 'usuarios_list' %}" class="block px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-100">
+                        Ver usuarios y roles
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'push_preferences' %}" class="block px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-100">Notificaciones del dispositivo</a>
+                    <a href="{% url 'profile' %}" class="block px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-100">
+                        Perfil
+                    </a>
+                    <form method="POST" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="w-full text-left block px-4 py-2 text-sm text-neutral-700 hover:bg-neutral-100">
+                            Cerrar sesión
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Mobile Top Navigation Bar -->
+    <div class="sticky top-0 z-30 border-b border-neutral-800 bg-neutral-950 shadow-xl shadow-neutral-950/20 backdrop-blur lg:hidden">
+        <div class="flex h-20 items-center justify-between px-4">
+            <button type="button" @click="sidebarOpen = true" class="rounded-lg border border-neutral-800 bg-neutral-900 p-2 text-neutral-200 transition hover:border-blue-500/60 hover:text-white">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16" />
+                </svg>
+            </button>
+            <a href="{% url 'dashboard' %}" class="flex items-center gap-2 text-sm font-semibold text-white">
+                <span class="flex h-9 w-9 items-center justify-center rounded-lg bg-neutral-800 border border-neutral-700 text-white">
+                    <svg class="h-5 w-5 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                    </svg>
+                </span>
+                Parque Vehicular
+            </a>
+            <span class="h-10 w-10"></span>
+        </div>
+    </div>
+
+    <!-- Mobile Drawer Sidebar -->
+    <div x-show="sidebarOpen" x-cloak class="fixed inset-0 z-50 lg:hidden">
+        <div class="absolute inset-0 bg-neutral-950/60" @click="sidebarOpen = false"></div>
+        <aside class="relative flex h-full w-80 max-w-[85vw] flex-col bg-neutral-950 p-4 text-white shadow-2xl">
+            <div class="mb-6 flex items-center justify-between">
+                <div class="flex items-center gap-3 font-semibold">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-blue-600 to-cyan-500">
+                        <svg class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                        </svg>
+                    </span>
+                    Parque Vehicular
+                </div>
+                <button type="button" @click="sidebarOpen = false" class="rounded-lg border border-neutral-800 px-3 py-2 text-sm hover:bg-neutral-800">Cerrar</button>
+            </div>
+
+            <nav data-module-navigation class="flex-1 space-y-1 overflow-y-auto pr-2 [scrollbar-width:thin] [scrollbar-color:theme(colors.neutral.700)_transparent] [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-neutral-800 hover:[&::-webkit-scrollbar-thumb]:bg-white transition-colors [&::-webkit-scrollbar-track]:bg-transparent">
+                <!-- Dashboard Mobile -->
+                {% if 'DASHBOARD' in user.modulos_asignados %}
+                <a href="{% url 'dashboard' %}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium {% if request.resolver_match.url_name == 'dashboard' %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if request.resolver_match.url_name == 'dashboard' %}bg-blue-1000/20 text-blue-200 border-blue-400/35{% else %}bg-blue-1000/15 text-blue-300 border-blue-500/25{% endif %}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 13h8V3H3v10Zm10 8h8V3h-8v18ZM3 21h8v-6H3v6Z" />
+                        </svg>
+                    </span>
+                    Dashboard
+                </a>
+                {% endif %}
+
+                <!-- Empresas Mobile -->
+                {% if 'EMPRESAS' in user.modulos_asignados %}
+                <a href="{% url 'app_admin:empresas_list' %}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium {% if 'empresa' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'empresa' in request.resolver_match.url_name %}bg-cyan-500/20 text-cyan-200 border-cyan-400/35{% else %}bg-cyan-500/15 text-cyan-300 border-cyan-500/25{% endif %}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 21h16M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M9 7h1m-1 4h1m4-4h1m-1 4h1M9 21v-5h6v5" />
+                        </svg>
+                    </span>
+                    Empresas
+                </a>
+                {% endif %}
+
+                <!-- Vehículos Submenu Mobile -->
+                {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados %}
+                                <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between rounded-lg px-3 py-3 text-sm font-medium {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                        <div class="flex items-center gap-3">
+                            <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %}">
+                                <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                                </svg>
+                            </span>
+                            Vehículos
+                        </div>
+                        <svg class="h-4 w-4 text-neutral-500 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7" />
+                        </svg>
+                    </button>
+                    <div x-show="open" x-transition class="ml-5 space-y-1 border-l border-neutral-700/70 pl-3">
+                        {% if 'VEHICULOS' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:vehiculos_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'vehiculo' in request.resolver_match.url_name %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+                            Gestión de vehículos
+                        </a>
+                        {% endif %}
+                        {% if 'SERVICIOS' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:servicios_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'servicio' in request.resolver_match.url_name %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+                            Servicios vehiculares
+                        </a>
+                        {% endif %}
+                        {% if 'VERIFICACIONES' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:verificaciones_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'verificacion' in request.resolver_match.url_name %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+                            Verificación vehicular
+                        </a>
+                        {% endif %}
+                        {% if 'VERIFICACIONES' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:polizas_seguro_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'poliza' in request.resolver_match.url_name %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+                            Pólizas de seguro
+                        </a>
+                        {% endif %}
+                        {% if 'RUTAS_CASETAS' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:rutas_casetas_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">
+                            Rutas y casetas
+                        </a>
+                        {% endif %}
+                        {% if 'RECURSOS_VIAJE' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:recursos_viaje' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if request.resolver_match.url_name == 'recursos_viaje' %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">TAGs y tarjetas de gasolina</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Conductores Mobile -->
+                {% if 'CONDUCTORES' in user.modulos_asignados %}
+                <a href="{% url 'app_admin:conductores_list' %}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium {% if 'conductor' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'conductor' in request.resolver_match.url_name %}bg-emerald-500/20 text-emerald-200 border-emerald-400/35{% else %}bg-emerald-500/15 text-emerald-300 border-emerald-500/25{% endif %}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 21v-2a4 4 0 0 0-8 0v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm6 1a3 3 0 0 1 3 3v3m-3-9a3 3 0 1 0 0-6M6 12a3 3 0 0 0-3 3v3m3-9a3 3 0 1 1 0-6" />
+                        </svg>
+                    </span>
+                    Conductores
+                </a>
+                {% endif %}
+
+                <!-- Mobile Mobile -->
+                {% if 'MOBILE' in user.modulos_asignados %}
+                <a href="{% url 'mobile:codigo' %}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium {% if 'mobile' in request.path %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'mobile' in request.path %}bg-fuchsia-500/20 text-fuchsia-200 border-fuchsia-400/35{% else %}bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/25{% endif %}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 2h4a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm1 17h2" />
+                        </svg>
+                    </span>
+                    Mobile
+                </a>
+                {% endif %}
+
+                <!-- Tablet Mobile -->
+                {% if 'TABLET' in user.modulos_asignados %}
+                <a href="{% url 'tablet:vehiculos' %}" class="flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium {% if 'tablet' in request.path %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                    <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'tablet' in request.path %}bg-cyan-500/20 text-cyan-200 border-cyan-400/35{% else %}bg-cyan-500/15 text-cyan-300 border-cyan-500/25{% endif %}">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 4h14v10H5V4Zm2 16h10m-8 0 1-6m4 6-1-6M8 8h8" />
+                        </svg>
+                    </span>
+                    Tablet (prototipo)
+                </a>
+                {% endif %}
+            </nav>
+
+            <form method="POST" action="{% url 'logout' %}" class="absolute inset-x-4 bottom-4">
+                {% csrf_token %}
+                <button type="submit" class="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-neutral-300 transition hover:bg-neutral-800 hover:text-white">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12H3m0 0 4-4m-4 4 4 4m5-11h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5" />
+                    </svg>
+                    Cerrar sesión
+                </button>
+            </form>
+        </aside>
+    </div>
+</div>
+
+<style>
+    [data-module-navigation] a[aria-busy="true"] { background: rgba(37,99,235,.16); outline: 2px solid #2563eb; outline-offset: -2px; }
+    #module-navigation-status { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20000; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 12px; background: #1d4ed8; color: white; box-shadow: 0 4px 18px #0003; font-weight: 600; pointer-events: none; }
+</style>
+<div id="module-navigation-status" role="status" aria-live="polite" hidden></div>
+<script>
+(() => {
+    const status = document.getElementById('module-navigation-status');
+    let pending = null;
+    const reset = () => {
+        document.querySelectorAll('[data-module-navigation] a[aria-busy]').forEach(link => link.removeAttribute('aria-busy'));
+        pending = null;
+        status.hidden = true;
+    };
+    window.addEventListener('pageshow', reset);
+    document.addEventListener('click', event => {
+        const link = event.target.closest('[data-module-navigation] a[href]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || link.target || link.hasAttribute('download')) return;
+        const target = new URL(link.href, window.location.href);
+        if (target.origin !== window.location.origin) return;
+        if (pending === target.href) { event.preventDefault(); return; }
+        reset();
+        pending = target.href;
+        link.setAttribute('aria-busy', 'true');
+        status.textContent = 'Cargando ' + link.textContent.trim().replace(/\s+/g, ' ') + '…';
+        status.hidden = false;
+        window.dispatchEvent(new Event('vehicle3d:pause'));
+        // Keep native navigation, browser history and session permissions intact.
+    });
+})();
+</script>
+
+

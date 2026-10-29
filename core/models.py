@@ -1,0 +1,836 @@
+import datetime
+import calendar
+from decimal import Decimal
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+from django.contrib.auth.models import AbstractUser
+from django.core.validators import FileExtensionValidator
+
+# ---------------------------------------------------------
+# Campo de Clave Primaria BigInt Unsigned compatible con Laravel
+# ---------------------------------------------------------
+class UnsignedBigAutoField(models.BigAutoField):
+    def db_type(self, connection):
+        if connection.vendor == 'mysql':
+            return 'bigint UNSIGNED AUTO_INCREMENT'
+        return super().db_type(connection)
+
+    def rel_db_type(self, connection):
+        if connection.vendor == 'mysql':
+            return 'bigint UNSIGNED'
+        return super().rel_db_type(connection)
+
+
+# ---------------------------------------------------------
+# Modelo de Usuario personalizado
+# ---------------------------------------------------------
+class User(AbstractUser):
+    ROL_ADMIN = 'ADMIN'
+    # Valores heredados: los conductores y técnicos operan mediante Mobile/Tablet
+    # y no son cuentas de acceso al panel.
+    ROL_CONDUCTOR = 'CONDUCTOR'
+    ROL_INSTALADOR = 'INSTALADOR'
+    ROL_SERVICIOS = 'ADMIN_SERVICIOS'
+    ROL_CAPTURA_SERVICIOS = 'CAPTURA_SERVICIOS'
+    ROL_NORMATIVO = 'NORMATIVO'
+    ROL_ADMIN_RUTAS = 'ADMIN_RUTAS'
+    ROL_ADMIN_TAGS_TARJETAS = 'ADMIN_TAGS_TARJETAS'
+    ROLES = (
+        (ROL_ADMIN, 'Administrador'),
+        (ROL_SERVICIOS, 'Administrador de servicios'),
+        (ROL_CAPTURA_SERVICIOS, 'Capturista de servicios de taller y casetas'),
+        (ROL_NORMATIVO, 'Normativo'),
+        (ROL_ADMIN_RUTAS, 'Administrador de rutas'),
+        (ROL_ADMIN_TAGS_TARJETAS, 'Administrador de TAGs y tarjetas'),
+    )
+    MODULOS = (
+        ('DASHBOARD', 'Dashboard'),
+        ('EMPRESAS', 'Empresas'),
+        ('VEHICULOS', 'Vehículos'),
+        ('CONDUCTORES', 'Conductores'),
+        ('SERVICIOS', 'Servicios vehiculares'),
+        ('VERIFICACIONES', 'Verificación vehicular'),
+        ('RUTAS_CASETAS', 'Rutas y casetas'),
+        ('RECURSOS_VIAJE', 'TAGs y tarjetas de gasolina'),
+        ('MOBILE', 'Mobile'),
+        ('TABLET', 'Tablet'),
+        ('USUARIOS', 'Administración de usuarios'),
+    )
+    MODULOS_POR_ROL = {
+        ROL_ADMIN: tuple(code for code, _label in MODULOS),
+        ROL_SERVICIOS: ('VEHICULOS', 'SERVICIOS', 'RUTAS_CASETAS'),
+        ROL_CAPTURA_SERVICIOS: ('SERVICIOS', 'RUTAS_CASETAS'),
+        ROL_NORMATIVO: ('VEHICULOS', 'CONDUCTORES'),
+        ROL_ADMIN_RUTAS: ('DASHBOARD', 'TABLET'),
+        ROL_ADMIN_TAGS_TARJETAS: ('DASHBOARD', 'RECURSOS_VIAJE'),
+    }
+
+    @property
+    def tiene_acceso_panel(self):
+        return self.is_superuser or self.rol in dict(self.ROLES)
+
+    # Campo heredado de la tabla de usuarios original de Laravel.
+    name = models.CharField(max_length=255, default='')
+    empresa = models.ForeignKey('Empresa', on_delete=models.SET_NULL, null=True, blank=True, related_name='users')
+    rol = models.CharField(max_length=24, choices=ROLES, default=ROL_ADMIN)
+    privilegios = models.JSONField(null=True, blank=True, default=None)
+    
+    class Meta:
+        db_table = 'users'
+
+    def __str__(self):
+        return self.username
+
+    @property
+    def modulos_asignados(self):
+        validos = dict(self.MODULOS)
+        if self.is_superuser or self.rol == self.ROL_ADMIN:
+            return tuple(validos)
+        seleccion = self.privilegios
+        if seleccion is None:
+            seleccion = self.MODULOS_POR_ROL.get(self.rol, ())
+        elif self.rol == self.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in seleccion:
+            seleccion = ('SERVICIOS', *seleccion)
+        return tuple(codigo for codigo in seleccion if codigo in validos)
+
+    @property
+    def funciones_asignadas(self):
+        etiquetas = dict(self.MODULOS)
+        return tuple(etiquetas[codigo] for codigo in self.modulos_asignados)
+
+    def tiene_modulo(self, codigo):
+        return self.is_superuser or codigo in self.modulos_asignados
+
+    @property
+    def puede_administrar_usuarios(self):
+        return self.tiene_modulo('USUARIOS')
+
+    def pagina_inicial(self):
+        destinos = (
+            ('DASHBOARD', 'dashboard'),
+            ('EMPRESAS', 'app_admin:empresas_list'),
+            ('VEHICULOS', 'app_admin:vehiculos_list'),
+            ('CONDUCTORES', 'app_admin:conductores_list'),
+            ('SERVICIOS', 'app_admin:servicios_list'),
+            ('VERIFICACIONES', 'app_admin:verificaciones_list'),
+            ('RUTAS_CASETAS', 'app_admin:rutas_casetas_list'),
+            ('RECURSOS_VIAJE', 'app_admin:recursos_viaje'),
+            ('MOBILE', 'mobile:codigo'),
+            ('TABLET', 'tablet:vehiculos'),
+            ('USUARIOS', 'usuarios_list'),
+        )
+        return next((url for modulo, url in destinos if self.tiene_modulo(modulo)), 'profile')
+
+
+# ---------------------------------------------------------
+# Modelo: Empresa
+# ---------------------------------------------------------
+class Empresa(models.Model):
+    nombre = models.CharField(max_length=255)
+    activo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'empresas'
+
+    def __str__(self):
+        return self.nombre
+
+
+class PolizaSeguro(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='polizas_seguro')
+    aseguradora = models.CharField(max_length=150)
+    numero_poliza = models.CharField(max_length=100)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    archivo = models.FileField(
+        upload_to='polizas_seguro/%Y/%m/',
+        validators=[FileExtensionValidator(allowed_extensions=['pdf'])],
+    )
+    archivo_endoso = models.FileField(
+        upload_to='polizas_seguro/endosos/%Y/%m/',
+        validators=[FileExtensionValidator(allowed_extensions=['pdf'])],
+        null=True,
+        blank=True,
+    )
+    observaciones = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'polizas_seguro'
+        ordering = ('fecha_fin', 'empresa__nombre')
+
+    def __str__(self):
+        return f'{self.empresa} - {self.numero_poliza}'
+
+    @property
+    def estado_vigencia(self):
+        hoy = timezone.localdate()
+        if self.fecha_fin < hoy:
+            return 'vencida'
+        if self.fecha_fin <= hoy + datetime.timedelta(days=60):
+            return 'proxima'
+        return 'vigente'
+
+
+class PolizaSeguroHistorial(models.Model):
+    poliza = models.ForeignKey(PolizaSeguro, on_delete=models.CASCADE, related_name='historial_documentos')
+    aseguradora = models.CharField(max_length=150)
+    numero_poliza = models.CharField(max_length=100)
+    fecha_inicio = models.DateField()
+    fecha_fin = models.DateField()
+    archivo = models.FileField(upload_to='polizas_seguro/historial/%Y/%m/')
+    archivo_endoso = models.FileField(upload_to='polizas_seguro/historial/endosos/%Y/%m/', null=True, blank=True)
+    observaciones = models.TextField(blank=True, default='')
+    reemplazado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'polizas_seguro_historial'
+        ordering = ('-reemplazado_en', '-id')
+
+
+# ---------------------------------------------------------
+# Modelo: Conductor
+# ---------------------------------------------------------
+class Conductor(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='conductores')
+    nombre = models.CharField(max_length=120)
+    numero_identificacion = models.CharField(max_length=50, null=True, blank=True)
+    tipo_licencia = models.CharField(max_length=50, null=True, blank=True)
+    licencia_numero = models.CharField(max_length=50, null=True, blank=True)
+    licencia_emision = models.DateField(null=True, blank=True)
+    licencia_vencimiento = models.DateField(null=True, blank=True)
+    licencia_imagen = models.CharField(max_length=255, null=True, blank=True)
+    tipo_sangre = models.CharField(max_length=20, null=True, blank=True)
+    restricciones = models.TextField(null=True, blank=True)
+    
+    # Reconocimiento facial
+    foto_rostro = models.CharField(max_length=255, null=True, blank=True)
+    rostro_hash = models.CharField(max_length=255, null=True, blank=True)
+    rostro_embedding = models.JSONField(null=True, blank=True)
+    rostro_modelo = models.CharField(max_length=100, null=True, blank=True)
+    rostro_registrado_en = models.DateTimeField(null=True, blank=True)
+    rostro_activo = models.BooleanField(default=False)
+    
+    # Estado y seguridad
+    activo = models.BooleanField(default=True)
+    pin_hash = models.CharField(max_length=255)
+    pin_plain = models.CharField(max_length=10, null=True, blank=True)
+    intentos_fallidos = models.IntegerField(default=0)
+    bloqueado_hasta = models.DateTimeField(null=True, blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'conductores'
+
+    def __str__(self):
+        return self.nombre
+
+    def is_bloqueado(self):
+        return self.bloqueado_hasta and timezone.now() < self.bloqueado_hasta
+
+    def licencia_vencida(self):
+        return self.licencia_vencimiento and timezone.localdate() > self.licencia_vencimiento
+
+    def licencia_prox_a_vencer(self):
+        if not self.licencia_vencimiento:
+            return False
+        vencida = self.licencia_vencida()
+        un_mes_despues = timezone.localdate() + datetime.timedelta(days=30)
+        return not vencida and self.licencia_vencimiento <= un_mes_despues
+
+
+class ConductorRegistroLink(models.Model):
+    token = models.CharField(max_length=64, unique=True, db_index=True)
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='links_registro_conductor')
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='links_registro_conductor_creados',
+    )
+    conductor = models.OneToOneField(
+        Conductor,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='link_registro',
+    )
+    vence_en = models.DateTimeField()
+    utilizado_en = models.DateTimeField(null=True, blank=True)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'conductor_registro_links'
+        ordering = ('-creado_en',)
+
+    @property
+    def vigente(self):
+        return self.utilizado_en is None and self.vence_en > timezone.now()
+
+
+# ---------------------------------------------------------
+# Modelo: Vehiculo
+# ---------------------------------------------------------
+class Vehiculo(models.Model):
+    anio = models.PositiveSmallIntegerField(null=True, blank=True)
+    numero_cilindros = models.PositiveSmallIntegerField(null=True, blank=True)
+    TIPOS_COMBUSTIBLE = [("MAGNA", "Magna"), ("PREMIUM", "Premium"), ("DIESEL", "Diésel")]
+    tipo_combustible = models.CharField(max_length=10, choices=TIPOS_COMBUSTIBLE, null=True, blank=True)
+    ESTADOS = [
+        ('DISPONIBLE', 'Disponible'),
+        ('EN_USO', 'En Uso'),
+        ('EN_MANTENIMIENTO', 'En Mantenimiento'),
+        ('BAJA', 'Baja'),
+    ]
+
+    empresa_propietaria = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name='vehiculos', db_column='empresa_propietaria_id')
+    placas = models.CharField(max_length=15)
+    marca = models.CharField(max_length=100, null=True, blank=True)
+    nombre_vehiculo = models.CharField(max_length=150, null=True, blank=True)
+    tipo_vehiculo = models.CharField(max_length=100, null=True, blank=True)
+    funcion_vehicular = models.CharField(max_length=100, null=True, blank=True)
+    funciones_vehiculares = models.JSONField(default=list, blank=True)
+    color = models.CharField(max_length=50, null=True, blank=True)
+    numero_serie = models.CharField(max_length=100, null=True, blank=True)
+    derecho_vehicular_anual = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    kilometraje_actual = models.IntegerField(default=0)
+    combustible_actual = models.IntegerField(default=100) # Porcentaje de 0 a 100
+    descripcion = models.TextField(null=True, blank=True)
+    
+    # Caja
+    tiene_caja = models.BooleanField(default=False)
+    caja_largo = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    caja_ancho = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    caja_alto = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='DISPONIBLE')
+    modelo_3d = models.CharField(max_length=255, null=True, blank=True)
+    modelo_3d_tablet = models.CharField(max_length=255, null=True, blank=True)
+    credito_modelo_3d_url = models.URLField(max_length=500, null=True, blank=True)
+    credito_autor_3d_url = models.URLField(max_length=500, null=True, blank=True)
+    credito_plataforma_3d_url = models.URLField(max_length=500, null=True, blank=True)
+    credito_licencia_3d = models.CharField(max_length=150, null=True, blank=True)
+    credito_modificaciones_3d = models.TextField(null=True, blank=True)
+    
+    def funciones_asignadas(self):
+        if isinstance(self.funciones_vehiculares, list) and self.funciones_vehiculares:
+            return [funcion for funcion in self.funciones_vehiculares if funcion]
+        return [self.funcion_vehicular] if self.funcion_vehicular else []
+
+    def tiene_funcion(self, clave):
+        return clave in self.funciones_asignadas()
+
+    def funciones_vehiculares_texto(self):
+        from .constants import etiqueta_funcion_vehicular
+        funciones = self.funciones_asignadas()
+        if not funciones:
+            return 'Sin funcion registrada'
+        return ', '.join(etiqueta_funcion_vehicular(funcion) for funcion in funciones)
+
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'vehiculos'
+        unique_together = ('empresa_propietaria', 'placas')
+
+    def save(self, *args, **kwargs):
+        if self.placas:
+            self.placas = self.placas.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.nombre_vehiculo or 'Vehiculo'} ({self.placas})"
+
+    @property
+    def operacion_abierta(self):
+        # Las listas precargan solo operaciones abiertas para evitar consultas por tarjeta.
+        if hasattr(self, '_operaciones_abiertas'):
+            return self._operaciones_abiertas[0] if self._operaciones_abiertas else None
+        return self.operaciones_vehiculares.filter(estado='ABIERTA').order_by('-id').first()
+
+    @property
+    def servicio_actual(self):
+        return self.servicios_vehiculares.order_by('-fecha_servicio_realizado', '-id').first()
+
+    @property
+    def verificacion_actual(self):
+        return self.verificaciones_vehiculares.order_by('-anio', '-id').first()
+
+
+class VehiculoFoto(models.Model):
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.CASCADE, related_name='fotos')
+    archivo = models.FileField(upload_to='vehiculos/fotos/%Y/%m/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'vehiculo_fotos'
+        ordering = ['id']
+
+
+# ---------------------------------------------------------
+# Modelo: Checklist
+# ---------------------------------------------------------
+class Checklist(models.Model):
+    tipo = models.CharField(max_length=50) # ej. SALIDA, REGRESO
+    nombre = models.CharField(max_length=150)
+    version = models.CharField(max_length=20)
+    activo = models.BooleanField(default=True)
+    items_json = models.JSONField()
+
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'checklists'
+
+    def __str__(self):
+        return f"{self.nombre} (v{self.version})"
+
+
+class ActividadChofer(models.Model):
+    orden = models.PositiveSmallIntegerField(default=1)
+    descripcion = models.TextField()
+    activa = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'actividades_chofer'
+        ordering = ['orden', 'id']
+
+
+# ---------------------------------------------------------
+# Modelo: TAG vehicular
+# ---------------------------------------------------------
+class TagVehicular(models.Model):
+    ESTADOS = [
+        ('DISPONIBLE', 'Disponible'),
+        ('EN_USO', 'En uso'),
+    ]
+
+    nombre = models.CharField(max_length=50, unique=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='DISPONIBLE')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tags_vehiculares'
+        ordering = ['id']
+
+    def __str__(self):
+        return self.nombre
+
+
+# ---------------------------------------------------------
+# Modelo: Tarjeta de gasolina
+# ---------------------------------------------------------
+class TarjetaGasolina(models.Model):
+    ESTADOS = [
+        ('DISPONIBLE', 'Disponible'),
+        ('EN_USO', 'En uso'),
+    ]
+
+    nombre = models.CharField(max_length=80, unique=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS, default='DISPONIBLE')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'tarjetas_gasolina'
+        ordering = ['id']
+
+    def __str__(self):
+        return self.nombre
+
+
+# ---------------------------------------------------------
+# Modelo: OperacionVehicular (Operaciones activas)
+# ---------------------------------------------------------
+class OperacionVehicular(models.Model):
+    MOVIMIENTOS = [
+        ('SERVICIO_EXTERNO', 'Servicio Externo'),
+        ('MANUAL', 'Manual'),
+    ]
+    ESTADOS = [
+        ('BORRADOR', 'Borrador'),
+        ('ABIERTA', 'Abierta'),
+        ('CERRADA', 'Cerrada'),
+        ('CANCELADA', 'Cancelada'),
+    ]
+
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='operaciones_vehiculares')
+    tag = models.ForeignKey(TagVehicular, on_delete=models.PROTECT, null=True, blank=True, related_name='operaciones')
+    tag_llevado = models.BooleanField(null=True, blank=True)
+    tag_devuelto = models.BooleanField(null=True, blank=True)
+    tag_devuelto_en = models.DateTimeField(null=True, blank=True)
+    tarjeta_gasolina = models.ForeignKey(TarjetaGasolina, on_delete=models.PROTECT, null=True, blank=True, related_name='operaciones')
+    tarjeta_gasolina_llevada = models.BooleanField(null=True, blank=True)
+    tarjeta_gasolina_devuelta = models.BooleanField(null=True, blank=True)
+    tarjeta_gasolina_devuelta_en = models.DateTimeField(null=True, blank=True)
+    acompanantes = models.ManyToManyField(Conductor, blank=True, related_name='operaciones_como_acompanante')
+    tipo_movimiento = models.CharField(max_length=50, choices=MOVIMIENTOS)
+    estado = models.CharField(max_length=50, choices=ESTADOS, default='BORRADOR')
+    
+    conductor_externo_id = models.CharField(max_length=120)
+    conductor_numero = models.CharField(max_length=80, null=True, blank=True)
+    conductor_nombre = models.CharField(max_length=180)
+    empresa_externa_id = models.CharField(max_length=120, null=True, blank=True)
+    empresa_nombre = models.CharField(max_length=180, null=True, blank=True)
+    conductor_snapshot = models.JSONField(null=True, blank=True)
+    
+    servicio_externo_id = models.CharField(max_length=120, null=True, blank=True)
+    servicio_folio = models.CharField(max_length=120, null=True, blank=True)
+    servicio_snapshot = models.JSONField(null=True, blank=True)
+    
+    motivo = models.CharField(max_length=255)
+    destino = models.CharField(max_length=255)
+    descripcion = models.TextField(null=True, blank=True)
+    
+    hora_salida = models.DateTimeField(null=True, blank=True)
+    hora_entrada = models.DateTimeField(null=True, blank=True)
+    km_inicial = models.IntegerField(null=True, blank=True)
+    km_final = models.IntegerField(null=True, blank=True)
+    combustible_inicial = models.IntegerField(null=True, blank=True)
+    combustible_final = models.IntegerField(null=True, blank=True)
+    
+    checklist_salida = models.ForeignKey(Checklist, on_delete=models.SET_NULL, null=True, blank=True, related_name='operaciones_salida', db_column='checklist_salida_id')
+    checklist_salida_respuestas = models.JSONField(null=True, blank=True)
+    
+    checklist_regreso = models.ForeignKey(Checklist, on_delete=models.SET_NULL, null=True, blank=True, related_name='operaciones_regreso', db_column='checklist_regreso_id')
+    checklist_regreso_respuestas = models.JSONField(null=True, blank=True)
+    
+    observaciones_salida = models.TextField(null=True, blank=True)
+    observaciones_regreso = models.TextField(null=True, blank=True)
+    observaciones_operacion = models.TextField(null=True, blank=True)
+    
+    # Checklist mobile
+    mobile_checklist_token = models.CharField(max_length=255, null=True, blank=True)
+    mobile_checklist_code = models.CharField(max_length=20, null=True, blank=True)
+    mobile_checklist_expires_at = models.DateTimeField(null=True, blank=True)
+    mobile_checklist_completed_at = models.DateTimeField(null=True, blank=True)
+    mobile_regreso_token = models.CharField(max_length=255, null=True, blank=True)
+    mobile_regreso_code = models.CharField(max_length=20, null=True, blank=True)
+    mobile_regreso_expires_at = models.DateTimeField(null=True, blank=True)
+    mobile_regreso_completed_at = models.DateTimeField(null=True, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'operaciones_vehiculares'
+
+    def __str__(self):
+        return f"Operacion {self.id} - {self.vehiculo.placas}"
+
+
+# ---------------------------------------------------------
+# Modelo: OperacionEvidencia
+# ---------------------------------------------------------
+class OperacionEvidencia(models.Model):
+    ESTADO_PENDIENTE = 'PENDIENTE'
+    ESTADO_ATENDIDA = 'ATENDIDA'
+    ESTADOS_INCIDENCIA = [
+        (ESTADO_PENDIENTE, 'Pendiente'),
+        (ESTADO_ATENDIDA, 'Atendida'),
+    ]
+
+    operacion_vehicular = models.ForeignKey(OperacionVehicular, on_delete=models.CASCADE, related_name='evidencias')
+    etapa = models.CharField(max_length=50) # ej. SALIDA, ENTRADA
+    tipo = models.CharField(max_length=50) # ej. FOTO, FIRMA
+    storage = models.CharField(max_length=50, default='local')
+    path = models.CharField(max_length=255)
+    mime = models.CharField(max_length=100, null=True, blank=True)
+    size_bytes = models.IntegerField(null=True, blank=True)
+    descripcion = models.CharField(max_length=255, null=True, blank=True)
+    capturada_en = models.DateTimeField(null=True, blank=True)
+    estado = models.CharField(max_length=20, choices=ESTADOS_INCIDENCIA, default=ESTADO_PENDIENTE)
+    atendida_en = models.DateTimeField(null=True, blank=True)
+    atendida_por = models.CharField(max_length=150, null=True, blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'operacion_evidencias'
+
+
+# ---------------------------------------------------------
+# Modelo: ServicioVehicular
+# ---------------------------------------------------------
+class ServicioVehicular(models.Model):
+    UMBRAL_KM_ATENCION = 10000
+    MESES_ATENCION = 6
+    CATEGORIA_MOTOR_AFINACION = 'MOTOR_AFINACION'
+    CATEGORIA_CARROCERIA = 'CARROCERIA'
+    CATEGORIA_LLANTAS = 'LLANTAS'
+    CATEGORIA_SUSPENSION = 'SUSPENSION'
+    CATEGORIA_FRENOS = 'FRENOS'
+    CATEGORIA_ELECTRICO = 'ELECTRICO'
+    CATEGORIA_ACCESORIOS = 'ACCESORIOS'
+    CATEGORIAS = (
+        (CATEGORIA_MOTOR_AFINACION, 'Motor/Afinación'),
+        (CATEGORIA_CARROCERIA, 'Carrocería'),
+        (CATEGORIA_LLANTAS, 'Llantas'),
+        (CATEGORIA_SUSPENSION, 'Suspensión'),
+        (CATEGORIA_FRENOS, 'Frenos'),
+        (CATEGORIA_ELECTRICO, 'Eléctrico'),
+        (CATEGORIA_ACCESORIOS, 'Accesorios'),
+    )
+
+    fecha_inspeccion = models.DateField(null=True, blank=True)
+    dia = models.CharField(max_length=20, null=True, blank=True)
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.CASCADE, related_name='servicios_vehiculares')
+    categoria = models.CharField(max_length=30, choices=CATEGORIAS, default=CATEGORIA_ACCESORIOS)
+    personal_reporta_falla = models.CharField(max_length=150, null=True, blank=True)
+    kilometraje = models.IntegerField(null=True, blank=True)
+    proximo_servicio_km = models.IntegerField(null=True, blank=True)
+    atiende_kilometraje = models.BooleanField(default=False)
+    servicio_mecanico = models.TextField(null=True, blank=True)
+    folio = models.CharField(max_length=100, null=True, blank=True)
+    folio_fiscal = models.CharField(max_length=100, null=True, blank=True)
+    servicio_realizado_reportado = models.TextField(null=True, blank=True)
+    observaciones_pendientes = models.TextField(null=True, blank=True)
+    costo_con_iva = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    fecha_servicio_realizado = models.DateField(null=True, blank=True)
+    proximo_servicio_fecha = models.DateField(null=True, blank=True)
+    proximo_servicio_tiempo_notas = models.TextField(null=True, blank=True)
+    atiende_tiempo = models.BooleanField(default=False)
+    proveedor = models.CharField(max_length=150, null=True, blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'servicios_vehiculares'
+
+    def esAfinacion(self):
+        return self.categoria == self.CATEGORIA_MOTOR_AFINACION
+
+    def kilometrajeActualServicio(self):
+        """Usa el kilometraje más reciente conocido entre vehículo y servicio."""
+        kilometraje_vehiculo = int(getattr(self.vehiculo, 'kilometraje_actual', 0) or 0) if self.vehiculo else 0
+        kilometraje_servicio = int(self.kilometraje or 0)
+        return max(kilometraje_vehiculo, kilometraje_servicio)
+
+    def vencidoPorKilometraje(self):
+        return (self.esAfinacion()
+                and self.proximo_servicio_km is not None
+                and self.vehiculo 
+                and self.kilometrajeActualServicio() >= int(self.proximo_servicio_km))
+
+    def proximoPorKilometraje(self):
+        if not self.esAfinacion() or self.proximo_servicio_km is None or not self.vehiculo or self.vencidoPorKilometraje():
+            return False
+        km_restantes = int(self.proximo_servicio_km) - self.kilometrajeActualServicio()
+        return km_restantes <= self.UMBRAL_KM_ATENCION
+
+    def vencidoPorTiempo(self):
+        return (self.esAfinacion()
+                and self.proximo_servicio_fecha
+                and timezone.localdate() >= self.proximo_servicio_fecha)
+
+    def proximoPorTiempo(self):
+        if not self.esAfinacion() or not self.proximo_servicio_fecha or self.vencidoPorTiempo():
+            return False
+        hoy = timezone.localdate()
+        mes_base = self.proximo_servicio_fecha.month - 1 - self.MESES_ATENCION
+        anio_alerta = self.proximo_servicio_fecha.year + mes_base // 12
+        mes_alerta = mes_base % 12 + 1
+        dia_alerta = min(
+            self.proximo_servicio_fecha.day,
+            calendar.monthrange(anio_alerta, mes_alerta)[1],
+        )
+        fecha_inicio_alerta = datetime.date(anio_alerta, mes_alerta, dia_alerta)
+        return fecha_inicio_alerta <= hoy < self.proximo_servicio_fecha
+
+    def requiereAtencion(self):
+        return (self.esAfinacion()
+                and (self.vencidoPorKilometraje()
+                or self.proximoPorKilometraje() 
+                or self.vencidoPorTiempo() 
+                or self.proximoPorTiempo()))
+
+    def kmRestantesServicio(self):
+        if not self.esAfinacion() or self.proximo_servicio_km is None or not self.vehiculo:
+            return None
+        return int(self.proximo_servicio_km) - self.kilometrajeActualServicio()
+
+    def diasRestantesServicio(self):
+        if not self.esAfinacion() or not self.proximo_servicio_fecha:
+            return None
+        return (self.proximo_servicio_fecha - timezone.localdate()).days
+
+    def motivoAlertaServicio(self):
+        motivos = []
+        km_restantes = self.kmRestantesServicio()
+        dias_restantes = self.diasRestantesServicio()
+
+        if self.vencidoPorKilometraje():
+            if km_restantes == 0:
+                motivos.append("Kilometraje de servicio alcanzado")
+            else:
+                motivos.append(f"Vencido por kilometraje ({abs(km_restantes or 0)} km pasados)")
+        elif self.proximoPorKilometraje():
+            motivos.append(f"Se acerca por kilometraje: faltan {km_restantes} km")
+
+        if self.vencidoPorTiempo():
+            motivos.append(f"Vencido por tiempo ({abs(dias_restantes or 0)} dias pasados)")
+        elif self.proximoPorTiempo():
+            motivos.append(f"Se acerca por tiempo: faltan {dias_restantes} dias")
+
+        return " / ".join(motivos)
+
+    def esReferenciaActiva(self):
+        if not self.vehiculo_id or not self.pk:
+            return False
+        ultimo = ServicioVehicular.objects.filter(vehiculo_id=self.vehiculo_id).order_by('-fecha_servicio_realizado', '-id').first()
+        return ultimo and ultimo.id == self.id
+
+
+class RutaCaseta(models.Model):
+    nombre = models.CharField(max_length=150)
+    origen = models.CharField(max_length=150)
+    destino = models.CharField(max_length=150)
+    tipo_vehiculo = models.CharField(max_length=100, default='Automóvil')
+    fecha_actualizacion = models.DateField(default=timezone.localdate)
+    viaticos = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('0.00'))
+    observaciones = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'rutas_casetas'
+        ordering = ['destino', 'nombre']
+
+    @property
+    def total_ida(self):
+        return sum((caseta.costo_ida for caseta in self.casetas.all()), Decimal('0.00'))
+
+    @property
+    def total_regreso(self):
+        return sum((caseta.costo_regreso for caseta in self.casetas.all()), Decimal('0.00'))
+
+    @property
+    def total_redondo(self):
+        return self.total_ida + self.total_regreso
+
+    @property
+    def total_viaje_estimado(self):
+        return self.total_redondo + self.viaticos
+
+
+class CasetaRuta(models.Model):
+    ruta = models.ForeignKey(RutaCaseta, on_delete=models.CASCADE, related_name='casetas')
+    nombre = models.CharField(max_length=150)
+    costo_ida = models.DecimalField(max_digits=10, decimal_places=2)
+    costo_regreso = models.DecimalField(max_digits=10, decimal_places=2)
+    url_facturacion = models.URLField(max_length=500, null=True, blank=True)
+    orden = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        db_table = 'casetas_ruta'
+        ordering = ['orden', 'id']
+
+
+# ---------------------------------------------------------
+# Modelo: VerificacionVehicular
+# ---------------------------------------------------------
+class VerificacionVehicular(models.Model):
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.CASCADE, related_name='verificaciones_vehiculares')
+    anio = models.IntegerField()
+    fechas_1er_periodo = models.CharField(max_length=150, null=True, blank=True)
+    importe_1er_periodo = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    fechas_2do_periodo = models.CharField(max_length=150, null=True, blank=True)
+    importe_2do_periodo = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    fecha_verificacion_2do_periodo = models.DateField(null=True, blank=True)
+    fecha_verificacion = models.DateField(null=True, blank=True)
+    estado = models.CharField(max_length=50, default='PENDIENTE')
+    observaciones = models.TextField(null=True, blank=True)
+    realizado_1er_periodo_at = models.DateTimeField(null=True, blank=True)
+    realizado_2do_periodo_at = models.DateTimeField(null=True, blank=True)
+    eliminada = models.BooleanField(default=False)
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'verificaciones_vehiculares'
+        constraints = [
+            models.UniqueConstraint(fields=['vehiculo', 'anio'], name='unique_vehicle_verification_year'),
+        ]
+
+    def estaVigente(self):
+        return self.estado == 'VERIFICADO' and self.fecha_verificacion and self.fecha_verificacion > timezone.localdate()
+
+    def vencida(self):
+        return self.fecha_verificacion and timezone.localdate() > self.fecha_verificacion
+
+    def proximaARequerirAtencion(self):
+        if not self.fecha_verificacion or self.vencida():
+            return False
+        hoy = timezone.localdate()
+        un_mes_despues = hoy + datetime.timedelta(days=30)
+        return hoy <= self.fecha_verificacion <= un_mes_despues
+
+    def requiereAtencion(self):
+        return (self.estado != 'VERIFICADO' 
+                or self.vencida() 
+                or self.proximaARequerirAtencion())
+
+
+# ---------------------------------------------------------
+# Modelo: VerificacionPeriodo
+# ---------------------------------------------------------
+class VerificacionPeriodo(models.Model):
+    verificacion = models.ForeignKey(VerificacionVehicular, on_delete=models.CASCADE, related_name='periodos', db_column='verificacion_vehicular_id')
+    orden = models.IntegerField(default=1)
+    nombre = models.CharField(max_length=100) # ej. "1er Periodo", "2do Periodo"
+    rango_fechas = models.CharField(max_length=150, null=True, blank=True)
+    importe = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    fecha_realizada = models.DateField(null=True, blank=True)
+    fecha_limite = models.DateField(null=True, blank=True)
+    estado = models.CharField(max_length=50, default='PENDIENTE')
+    observaciones = models.TextField(null=True, blank=True)
+    
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+    class Meta:
+        db_table = 'verificacion_periodos'
+
+class VerificacionPeriodoHistorial(models.Model):
+    verificacion = models.ForeignKey(VerificacionVehicular, on_delete=models.CASCADE, related_name='historial_periodos')
+    periodo_numero = models.IntegerField()
+    periodo_nombre = models.CharField(max_length=100)
+    rango_fechas_anterior = models.CharField(max_length=150, null=True, blank=True)
+    rango_fechas_nuevo = models.CharField(max_length=150, null=True, blank=True)
+    importe_anterior = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    importe_nuevo = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    fecha_verificacion_anterior = models.DateField(null=True, blank=True)
+    fecha_verificacion_nueva = models.DateField(null=True, blank=True)
+    estado_anterior = models.CharField(max_length=50, null=True, blank=True)
+    estado_nuevo = models.CharField(max_length=50, null=True, blank=True)
+    observaciones_anterior = models.TextField(null=True, blank=True)
+    observaciones_nueva = models.TextField(null=True, blank=True)
+    cambiado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='historial_verificaciones')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'verificacion_periodo_historial'
+        ordering = ['-created_at', '-id']
+
+
+# Registrar los modelos de notificaciones con el resto de modelos de core.
+from .push_models import PushSubscription, PushAlert, PushDelivery  # noqa: E402,F401
+
+
+

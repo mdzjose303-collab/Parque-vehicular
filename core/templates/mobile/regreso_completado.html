@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <title>Mobile - Regreso completado</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="mx-auto flex min-h-screen max-w-lg items-center px-4 py-8">
+        <section class="w-full overflow-hidden rounded-[2rem] border border-blue-300 bg-white text-center shadow-xl">
+            <div class="bg-blue-600 px-6 py-10 text-white">
+                <div class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/20 text-5xl">&#10003;</div>
+                <p class="mt-5 text-xs font-black uppercase tracking-[0.22em]">Entrada registrada</p>
+                <h1 class="mt-2 text-3xl font-black">Unidad recibida</h1>
+            </div>
+            <div class="p-6">
+                <p class="font-semibold text-slate-500">
+                    El regreso de <strong class="text-slate-950">{{ operacion.vehiculo.placas }}</strong> quedo guardado.
+                </p>
+                <div class="mt-5 rounded-2xl bg-slate-50 p-4 text-left">
+                    <p class="text-xs font-black uppercase text-slate-400">Evidencias</p>
+                    <p class="mt-1 text-xl font-black">{{ evidencias_regreso_count }} fotografia(s)</p>
+                </div>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

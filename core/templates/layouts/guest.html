@@ -1,0 +1,42 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+
+    <title>Parque Vehicular</title>
+
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script defer src="{% static 'js/app.js' %}"></script>
+<link rel="stylesheet" href="{% static 'css/mobile.css' %}?v=1">
+    <script>
+        (function () {
+            localStorage.removeItem('theme');
+            document.documentElement.classList.remove('dark');
+        })();
+    </script>
+</head>
+<body class="font-sans antialiased text-slate-900 bg-[#f4f6f8] transition-colors duration-300">
+    <div class="min-h-screen flex flex-col sm:justify-center items-center pt-6 sm:pt-0">
+        <div class="mb-8">
+            <a href="/" class="flex flex-col items-center gap-3">
+                <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-cyan-500 shadow-xl shadow-blue-500/20 border border-blue-400/20">
+                    <!-- SVG Car Icon -->
+                    <svg class="h-9 w-9 text-white animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
+                    </svg>
+                </span>
+                <span class="text-2xl font-black tracking-wider bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent">
+                    PARQUE VEHICULAR
+                </span>
+            </a>
+        </div>
+
+        <div class="w-full sm:max-w-md mt-4 px-8 py-8 bg-white shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-slate-200/60 rounded-[2rem]">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+</body>
+</html>

@@ -1,0 +1,724 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'tablet/_head.html' %}
+    <title>Tablet - Seleccionar vehiculo</title>
+    {% if primerModelo3dUrl %}<link rel="preload" href="{{ primerModelo3dUrl }}" as="fetch" crossorigin="anonymous" fetchpriority="high">{% endif %}
+    <style>
+        .tablet-vehicle-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 1.5rem;
+        }
+
+        @media (min-width: 768px) {
+            .tablet-vehicle-grid {
+                grid-template-columns: minmax(340px, 448px) minmax(300px, 372px);
+                justify-content: start;
+                align-items: stretch;
+            }
+        }
+
+        @media (min-width: 1440px) {
+            .tablet-vehicle-grid {
+                grid-template-columns: minmax(340px, 448px) minmax(300px, 372px) minmax(340px, 448px) minmax(300px, 372px);
+            }
+        }
+
+        .tablet-vehicle-card,
+        .tablet-vehicle-media {
+            width: 100%;
+            max-width: 100%;
+        }
+
+        .tablet-vehicle-stage {
+            grid-column: 1 / -1;
+            min-height: calc(100vh - 7.5rem);
+        }
+
+        .vehicle-hud-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.10));
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            box-shadow: 0 18px 45px -28px rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(14px);
+        }
+
+        .vehicle-hud-card.is-available {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.36), rgba(6, 95, 70, 0.18));
+            border-color: rgba(110, 231, 183, 0.62);
+        }
+
+        .vehicle-hud-card.is-used {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.42), rgba(30, 64, 175, 0.22));
+            border-color: rgba(147, 197, 253, 0.72);
+        }
+
+        .vehicle-hud-card.is-maintenance,
+        .vehicle-hud-card.is-unavailable {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.42), rgba(146, 64, 14, 0.22));
+            border-color: rgba(252, 211, 77, 0.72);
+        }
+
+        .vehicle-hud-card.is-retired {
+            background: linear-gradient(135deg, rgba(244, 63, 94, 0.42), rgba(159, 18, 57, 0.22));
+            border-color: rgba(253, 164, 175, 0.72);
+        }
+
+        .vehicle-hud-card .hud-label {
+            color: rgba(255, 255, 255, 0.94);
+        }
+
+        .tablet-incidents-bell {
+            align-items: center;
+            color: white;
+            cursor: pointer;
+            display: inline-flex;
+            gap: 0.75rem;
+            min-height: 3rem;
+            pointer-events: auto;
+            position: relative;
+            z-index: 10001;
+        }
+
+        .tablet-header-controls {
+            pointer-events: auto;
+            position: relative;
+            z-index: 10000;
+        }
+
+        .tablet-change-function {
+            cursor: pointer;
+            pointer-events: auto;
+            position: relative;
+            z-index: 10002;
+        }
+
+        .tablet-incidents-bell svg {
+            animation: tabletBellRing 3.2s ease-in-out infinite;
+            transform-origin: 50% 8%;
+        }
+
+        .tablet-incidents-panel {
+            left: 0;
+            max-height: min(34rem, calc(100vh - 15rem));
+            overflow: auto;
+            position: absolute;
+            top: calc(100% + 0.7rem);
+            width: min(31rem, calc(100vw - 2.5rem));
+            z-index: 80;
+        }
+
+        .tablet-incidents-panel.is-hidden {
+            display: none;
+        }
+
+        .tablet-incident-item summary {
+            cursor: pointer;
+            list-style: none;
+        }
+
+        .tablet-incident-item summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .tablet-incident-item[open] {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        @keyframes tabletBellRing {
+            0%, 78%, 100% { transform: rotate(0deg); }
+            82% { transform: rotate(12deg); }
+            86% { transform: rotate(-10deg); }
+            90% { transform: rotate(7deg); }
+            94% { transform: rotate(-4deg); }
+        }
+
+        .vehicle-3d-shell {
+            min-height: calc(100vh - 9rem);
+        }
+
+        .vehicle-3d-slide {
+            display: none;
+        }
+
+        .vehicle-3d-slide.is-active {
+            display: block;
+        }
+
+        .vehicle-carousel-button {
+            align-items: center;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.12));
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 999px;
+            box-shadow: 0 18px 45px -28px rgba(15, 23, 42, 0.85);
+            color: white;
+            display: none;
+            height: 3.25rem;
+            justify-content: center;
+            position: fixed;
+            top: 52%;
+            transform: translateY(-50%);
+            width: 3.25rem;
+            z-index: 45;
+            backdrop-filter: blur(14px);
+        }
+
+        .vehicle-carousel-button.is-visible {
+            display: flex;
+        }
+
+        .vehicle-carousel-button:hover {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.18));
+        }
+
+        .vehicle-carousel-prev {
+            left: 9rem;
+        }
+
+        .vehicle-carousel-next {
+            right: 9rem;
+        }
+
+        .vehicle-carousel-counter {
+            bottom: 4.7rem;
+            display: none;
+            left: 50%;
+            position: absolute;
+            transform: translateX(-50%);
+            z-index: 35;
+        }
+
+        .vehicle-carousel-counter.is-visible {
+            display: block;
+        }
+
+        .vehicle-3d-shell canvas {
+            opacity: 0;
+            transform: scale(0.92) translateY(18px);
+            transition: opacity .55s ease, transform .7s cubic-bezier(.2, .85, .2, 1);
+        }
+
+        .vehicle-3d-shell.vehicle-3d-ready canvas {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+
+        .vehicle-3d-shell .vehicle-floating-hud {
+            opacity: 1;
+            transition: opacity .2s ease;
+        }
+
+        .vehicle-3d-shell::after {
+            background: linear-gradient(90deg, transparent, rgba(125, 211, 252, .42), transparent);
+            content: "";
+            height: 2px;
+            left: 20%;
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            right: 20%;
+            top: 50%;
+            transform: translateY(-50%) scaleX(.35);
+            transition: opacity .25s ease, transform .45s ease;
+            z-index: 30;
+        }
+
+        .vehicle-3d-shell.vehicle-3d-loading::after {
+            opacity: 1;
+            transform: translateY(-50%) scaleX(1);
+        }
+
+        .vehicle-floating-hud {
+            display: grid;
+            gap: 0.85rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            margin-top: 1rem;
+        }
+
+        @media (min-width: 1024px) {
+            .vehicle-floating-hud {
+                display: block;
+                inset: 0;
+                margin: 0;
+                pointer-events: none;
+                position: absolute;
+                z-index: 20;
+            }
+
+            .vehicle-floating-hud > * {
+                max-width: 210px;
+                min-width: 156px;
+                pointer-events: auto;
+                position: absolute;
+                transition: opacity .18s ease, transform .18s ease;
+            }
+
+            .vehicle-hud-name {
+                left: 4%;
+                top: 34%;
+            }
+
+            .vehicle-hud-km {
+                left: 4%;
+                top: 63%;
+            }
+
+            .vehicle-hud-fuel {
+                right: 4%;
+                top: 40%;
+            }
+
+            .vehicle-hud-status {
+                right: 4%;
+                top: 63%;
+            }
+
+            .vehicle-hud-function {
+                left: 50%;
+                top: 3%;
+                transform: translateX(-50%);
+            }
+
+            .vehicle-hud-action {
+                left: auto;
+                right: 2%;
+                top: 8%;
+                width: 210px;
+            }
+        }
+
+        .tablet-workshop-bg::before {
+            content: "";
+            position: fixed;
+            inset: -14px;
+            z-index: 0;
+            background-image:
+                linear-gradient(120deg, rgba(15, 23, 42, 0.58) 0%, rgba(30, 64, 175, 0.32) 42%, rgba(14, 165, 233, 0.22) 100%),
+                url("{% static 'images/tablet-workshop-bg-v2.web.webp' %}");
+            background-size: cover;
+            background-position: center;
+            filter: blur(2px);
+            pointer-events: none;
+            transform: scale(1.03);
+        }
+
+        .tablet-workshop-bg::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            background: rgba(15, 23, 42, 0.08);
+            pointer-events: none;
+        }
+
+        @media (max-width: 767px) {
+            main > header { position: relative !important; inset: auto !important; flex-direction: column; gap: 12px; }
+            main > header > div { max-width: 100%; flex-wrap: wrap; }
+            main > header h1 { font-size: 1.25rem; }
+            .tablet-vehicle-grid { padding-top: 1rem !important; gap: .75rem; position: relative; }
+            .tablet-vehicle-stage { min-height: 0; }
+            .vehicle-3d-shell { min-height: 0; overflow: visible; padding-top: 44px; }
+            .vehicle-3d-shell [data-vehicle3d] { position: relative !important; inset: auto !important; height: clamp(240px, 65vw, 380px); width: 100%; }
+            .vehicle-3d-shell > p { display: none; }
+            .vehicle-floating-hud { position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+            .vehicle-floating-hud > * { min-width: 0; padding: .75rem; overflow-wrap: anywhere; }
+            .vehicle-floating-hud h2 { font-size: 1rem; }
+            .vehicle-carousel-button { position: absolute; top: 24px; width: 44px; height: 44px; }
+            .vehicle-carousel-prev { left: 0; }
+            .vehicle-carousel-next { right: 0; }
+            .vehicle-carousel-counter { top: 10px; bottom: auto; }
+            .vehicle-hud-card { backdrop-filter: none; }
+        }
+    </style>
+</head>
+<body class="tablet-workshop-bg relative min-h-screen overflow-x-hidden bg-slate-950 text-slate-950">
+    <main class="relative z-10 min-h-screen px-4 py-4 sm:px-6 lg:px-8">
+        <header class="pointer-events-none fixed left-5 right-5 top-4 flex items-start justify-between gap-5" style="z-index: 10000;">
+            <div class="tablet-header-controls flex max-w-lg flex-col items-start gap-3">
+                <div class="vehicle-hud-card rounded-xl px-4 py-3 text-white">
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-cyan-100">Modo tablet - Prototipo</p>
+                    <h1 class="mt-1 text-2xl font-black tracking-tight">¿Que vehiculo vas a utilizar?</h1>
+                    <p class="mt-1 max-w-2xl text-sm font-semibold text-cyan-50/80">{{ funcionLabel|default:"Selecciona una unidad disponible para comenzar." }}</p>
+                    <a data-change-function href="{% url 'tablet:vehiculos' %}"
+                       class="tablet-change-function mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-4 text-sm font-black text-white backdrop-blur transition hover:bg-white/25">
+                        <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="m15 18-6-6 6-6"/>
+                        </svg>
+                        <span data-change-function-label>Cambiar funcion</span>
+                    </a>
+                </div>
+                {% if puedeGestionarIncidencias %}
+                <div class="relative">
+                    <button type="button" class="tablet-incidents-bell vehicle-hud-card rounded-xl px-4 py-3 text-left" data-incidents-toggle aria-expanded="false">
+                        <span class="flex h-10 w-10 items-center justify-center rounded-lg border border-white/35 bg-white/15">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5m6 0a3 3 0 0 1-6 0" />
+                            </svg>
+                        </span>
+                        <span>
+                            <span class="block hud-label text-[10px] font-black uppercase tracking-[0.22em]">Incidencias</span>
+                            <span class="block text-sm font-black text-white">{{ incidenciasMobileTotal|default:0 }} reporte(s) mobile</span>
+                        </span>
+                    </button>
+                    <div class="tablet-incidents-panel vehicle-hud-card is-hidden rounded-2xl p-4 text-white" data-incidents-panel>
+                        <div class="flex items-start justify-between gap-3 border-b border-white/15 pb-3">
+                            <div>
+                                <p class="text-[10px] font-black uppercase tracking-[0.24em] text-cyan-100">Reporte mobile</p>
+                                <h2 class="mt-1 text-xl font-black">Incidencias registradas</h2>
+                            </div>
+                            <button type="button" class="rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs font-black text-white" data-incidents-close>Cerrar</button>
+                        </div>
+                        {% if incidenciasMobile %}
+                            <div class="mt-3 space-y-2">
+                                {% for incidencia in incidenciasMobile %}
+                                    <details class="tablet-incident-item rounded-xl border border-white/20 bg-white/10">
+                                        <summary class="flex items-center justify-between gap-3 px-3 py-3">
+                                            <span class="min-w-0">
+                                                <span class="block text-[10px] font-black uppercase tracking-[0.18em] text-cyan-100">{{ incidencia.tipo }} - {{ incidencia.etapa }}</span>
+                                                <span class="mt-1 block truncate text-base font-black">{{ incidencia.vehiculo }}</span>
+                                                <span class="mt-0.5 block truncate text-xs font-semibold text-cyan-50/75">{{ incidencia.conductor|default:"Conductor sin registro" }}</span>
+                                            </span>
+                                            {% if incidencia.foto_url %}
+                                                <span class="rounded-lg bg-emerald-400/20 px-2.5 py-1 text-[10px] font-black uppercase text-emerald-100">Foto</span>
+                                            {% endif %}
+                                        </summary>
+                                        <div class="border-t border-white/15 px-3 py-3 text-sm font-semibold text-cyan-50/85">
+                                            <p class="font-black text-white">{{ incidencia.descripcion }}</p>
+                                            <div class="mt-3 grid gap-2 text-xs">
+                                                <p><span class="text-cyan-100/70">Vehiculo:</span> {{ incidencia.vehiculo_nombre|default:incidencia.vehiculo }}</p>
+                                                <p><span class="text-cyan-100/70">Destino:</span> {{ incidencia.destino|default:"Sin destino" }}</p>
+                                                <p><span class="text-cyan-100/70">Fecha:</span> {{ incidencia.fecha|date:"d/m/Y H:i" }}</p>
+                                            </div>
+                                            {% if incidencia.foto_url %}
+                                                <a href="{{ incidencia.foto_url }}" target="_blank" class="mt-3 block overflow-hidden rounded-xl border border-white/20 bg-white/10">
+                                                    <img src="{{ incidencia.foto_url }}" alt="Foto de incidencia" class="max-h-56 w-full object-cover">
+                                                </a>
+                                            {% else %}
+                                                <p class="mt-3 rounded-lg border border-white/15 bg-white/10 px-3 py-2 text-xs text-cyan-50/70">Sin fotografia adjunta.</p>
+                                            {% endif %}
+                                            {% if incidencia.evidencia_id %}
+                                                <form method="POST" action="{% url 'tablet:incidencia_atender' evidencia_id=incidencia.evidencia_id %}" class="mt-3">
+                                                    {% csrf_token %}
+                                                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                                                    <button type="submit" class="w-full rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-white shadow-lg shadow-emerald-950/20 transition hover:bg-emerald-400">
+                                                        Marcar como atendida
+                                                    </button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </details>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            <div class="mt-4 rounded-xl border border-white/15 bg-white/10 px-4 py-5 text-center">
+                                <p class="text-base font-black">Sin incidencias mobile</p>
+                                <p class="mt-1 text-sm font-semibold text-cyan-50/75">Aqui apareceran danos, observaciones y fotos registradas desde Mobile.</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="pointer-events-auto hidden grid-cols-3 gap-3 lg:grid">
+                <div class="vehicle-hud-card min-w-24 rounded-xl p-3 text-center text-white">
+                    <p class="text-2xl font-black text-emerald-200">{{ resumen.disponibles }}</p>
+                    <p class="mt-1 text-[9px] font-black uppercase tracking-[0.12em] text-cyan-50/80">Disponibles</p>
+                </div>
+                <div class="vehicle-hud-card min-w-24 rounded-xl p-3 text-center text-white">
+                    <p class="text-2xl font-black text-emerald-200">{{ resumen.en_uso }}</p>
+                    <p class="mt-1 text-[9px] font-black uppercase tracking-[0.12em] text-cyan-50/80">En uso</p>
+                </div>
+                <div class="vehicle-hud-card min-w-24 rounded-xl p-3 text-center text-white">
+                    <p class="text-2xl font-black text-slate-100">{{ resumen.no_disponibles }}</p>
+                    <p class="mt-1 text-[9px] font-black uppercase tracking-[0.12em] text-cyan-50/80">No disponibles</p>
+                </div>
+            </div>
+        </header>
+
+        {% if messages %}
+            {% for message in messages %}
+                <div class="mb-6 rounded-xl border px-5 py-4 font-black shadow-sm {% if message.tags == 'error' %}border-red-200 bg-red-50 text-red-800{% else %}border-emerald-200 bg-emerald-50 text-emerald-800{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        <section class="tablet-vehicle-grid pt-28 lg:pt-24">
+            <button type="button" class="vehicle-carousel-button vehicle-carousel-prev" data-vehicle-carousel-prev aria-label="Vehiculo anterior">
+                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 18-6-6 6-6" />
+                </svg>
+            </button>
+            <button type="button" class="vehicle-carousel-button vehicle-carousel-next" data-vehicle-carousel-next aria-label="Siguiente vehiculo">
+                <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 18 6-6-6-6" />
+                </svg>
+            </button>
+            <div class="vehicle-hud-card vehicle-carousel-counter rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white" data-vehicle-carousel-counter></div>
+            {% for vehiculo in vehiculos %}
+                    <article class="tablet-vehicle-stage vehicle-3d-slide relative overflow-hidden p-0" data-vehicle-carousel-slide>
+                        <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(14,165,233,0.18),transparent_46%)]"></div>
+                        <div class="relative">
+                            <div class="vehicle-3d-shell relative mx-auto max-w-6xl overflow-hidden">
+                                {% if vehiculo.modelo_3d_tablet_activo %}
+                                    <div
+                                        class="absolute inset-0"
+                                        data-vehicle3d
+                                        data-model-url="/media/{{ vehiculo.modelo_3d_tablet_activo }}?v={{ vehiculo.updated_at|date:'U' }}"
+                                        data-model-key="{{ vehiculo.marca|default:'' }} {{ vehiculo.nombre_vehiculo|default:'' }} {{ vehiculo.placas|default:'' }}"
+                                    >
+                                        <div class="flex h-full items-center justify-center text-sm font-black text-white/70">Cargando modelo 3D...</div>
+                                    </div>
+                                {% endif %}
+                                {% if vehiculo.modelo_3d_tablet_activo %}
+                                <p class="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-slate-950/35 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-cyan-50 backdrop-blur">
+                                    <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0-5 5M4 16v4m0 0h4m-4 0 5-5m11 5-5-5m5 5v-4m0 4h-4"/>
+                                    </svg>
+                                    Arrastra para girar
+                                </p>
+                                {% endif %}
+                                {% if vehiculo.credito_modelo_3d_url or vehiculo.credito_autor_3d_url or vehiculo.credito_plataforma_3d_url or vehiculo.credito_licencia_3d or vehiculo.credito_modificaciones_3d %}
+                                    <button type="button" onclick="document.getElementById('creditos-3d-{{ vehiculo.id }}').showModal()" class="absolute bottom-4 right-4 z-30 rounded-full bg-slate-950/45 px-4 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-white backdrop-blur transition hover:bg-slate-950/70">Créditos 3D</button>
+                                    <dialog id="creditos-3d-{{ vehiculo.id }}" class="m-auto w-[92vw] max-w-md rounded-2xl border border-blue-200 bg-white p-0 text-left text-slate-950 shadow-2xl backdrop:bg-slate-950/65">
+                                        <div class="border-t-8 border-blue-600 p-6">
+                                            <div class="flex items-start justify-between gap-4">
+                                                <div>
+                                                    <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-600">Atribución</p>
+                                                    <h3 class="mt-1 text-xl font-black">Créditos del modelo 3D</h3>
+                                                    <p class="mt-1 text-sm font-bold text-slate-500">{{ vehiculo.nombre_completo }} · {{ vehiculo.placas }}</p>
+                                                </div>
+                                                <button type="button" onclick="this.closest('dialog').close()" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xl font-black text-slate-700" aria-label="Cerrar créditos">×</button>
+                                            </div>
+                                            <div class="mt-5 space-y-3 text-sm">
+                                                {% if vehiculo.credito_modelo_3d_url %}<div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-black uppercase text-slate-400">Modelo original</p><p class="mt-1 break-all font-bold">{{ vehiculo.credito_modelo_3d_url }}</p></div>{% endif %}
+                                                {% if vehiculo.credito_autor_3d_url %}<div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-black uppercase text-slate-400">Autor</p><p class="mt-1 break-all font-bold">{{ vehiculo.credito_autor_3d_url }}</p></div>{% endif %}
+                                                {% if vehiculo.credito_plataforma_3d_url %}<div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-black uppercase text-slate-400">Plataforma</p><p class="mt-1 break-all font-bold">{{ vehiculo.credito_plataforma_3d_url }}</p></div>{% endif %}
+                                                {% if vehiculo.credito_licencia_3d %}<div class="rounded-xl bg-blue-50 p-3"><p class="text-[10px] font-black uppercase text-blue-500">Licencia</p><p class="mt-1 font-black">{{ vehiculo.credito_licencia_3d }}</p></div>{% endif %}
+                                                {% if vehiculo.credito_modificaciones_3d %}<div class="rounded-xl bg-slate-50 p-3"><p class="text-[10px] font-black uppercase text-slate-400">Modificaciones realizadas</p><p class="mt-1 font-bold">{{ vehiculo.credito_modificaciones_3d }}</p></div>{% endif %}
+                                            </div>
+                                        </div>
+                                    </dialog>
+                                {% endif %}
+
+                                <div class="vehicle-floating-hud">
+                                    <div class="vehicle-hud-card vehicle-hud-name {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4 text-white">
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.22em]">Vehiculo</p>
+                                    <h2 class="mt-2 text-xl font-black leading-tight">{{ vehiculo.nombre_completo }}</h2>
+                                    <p class="mt-1 text-sm font-semibold text-cyan-50/80">{{ vehiculo.placas|default:"Sin placas" }}</p>
+                                    </div>
+
+                                    <div class="vehicle-hud-card vehicle-hud-km {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4">
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Kilometraje</p>
+                                    <p class="mt-2 text-2xl font-black text-white">{{ vehiculo.kilometraje_actual|default_if_none:"Sin registro" }} km</p>
+                                    </div>
+
+                                    <div class="vehicle-hud-card vehicle-hud-fuel {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4">
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Combustible</p>
+                                    <p class="mt-2 text-2xl font-black text-white">{{ vehiculo.combustible_actual|default_if_none:"Sin registro" }}{% if vehiculo.combustible_actual %}%{% endif %}</p>
+                                    </div>
+
+                                    <div class="vehicle-hud-card vehicle-hud-status {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4">
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Estado</p>
+                                    <p class="mt-2 text-xl font-black text-white">{{ vehiculo.estado_label }}</p>
+                                    </div>
+
+                                    <div class="vehicle-hud-card vehicle-hud-function {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4">
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Funcion</p>
+                                    <p class="mt-2 text-sm font-black leading-snug text-white">{{ funcionLabel|default:"Operacion vehicular" }}</p>
+                                    </div>
+
+                                    {% if vehiculo.disponible_bool %}
+                                        <a href="{% url 'tablet:identificar' vehiculo_id=vehiculo.id %}" onclick="event.preventDefault(); tabletOpenStep(this.href);"
+                                            class="vehicle-hud-action flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-emerald-600 px-5 py-4 text-base font-black text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-700 active:scale-[0.98]"
+                                            >
+                                            Seleccionar vehiculo
+                                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 18 6-6-6-6" />
+                                            </svg>
+                                        </a>
+                                    {% elif vehiculo.estado == 'EN_USO' and vehiculo.operacion_abierta %}
+                                        <div class="vehicle-hud-action vehicle-hud-card is-used rounded-xl px-5 py-4 text-white">
+                                            <p class="hud-label text-[10px] font-black uppercase tracking-[0.16em]">Entrada desde Mobile</p>
+                                            <p class="mt-1 font-bold">El conductor debe cerrar el regreso desde su celular.</p>
+                                        </div>
+                                    {% else %}
+                                        <div class="vehicle-hud-action vehicle-hud-card {% if vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} flex min-h-14 items-center justify-center rounded-xl px-6 py-4 text-base font-black text-white backdrop-blur">
+                                            Unidad no disponible
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+            {% empty %}
+                <div class="flex min-h-[52vh] items-center justify-center" style="grid-column: 1 / -1;">
+                    <div class="vehicle-hud-card w-full max-w-md rounded-2xl px-8 py-7 text-center text-white">
+                        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/45 bg-white/12 text-white/85">
+                            <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 17h8m-9 0a2 2 0 1 1-4 0m18 0a2 2 0 1 1-4 0M5 17H3v-5l2.3-4.1A2 2 0 0 1 7.05 7H15a2 2 0 0 1 1.7.95L19 12h2v5h-2M7 7l-2 5h14l-2.6-5" />
+                            </svg>
+                        </div>
+                        <h2 class="mt-5 text-2xl font-black">No hay vehiculos disponibles para esta funcion</h2>
+                        <p class="mt-2 text-sm font-semibold text-cyan-50/80">Asigna vehiculos desde Gestion de vehiculos.</p>
+                    </div>
+                </div>
+            {% endfor %}
+        </section>
+    </main>
+        <script type="importmap">
+        {
+            "imports": {
+                "three": "{% static 'vendor/three/build/three.module.js' %}"
+            }
+        }
+    </script>
+    <script type="module" src="{% static 'js/vehicle3d-entry.js' %}?v=40"></script>
+    <script>
+        (() => {
+            const changeButton = document.querySelector('[data-change-function]');
+            if (!changeButton) return;
+
+            changeButton.addEventListener('click', (event) => {
+                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                if (changeButton.getAttribute('aria-busy') === 'true') {
+                    event.preventDefault();
+                    return;
+                }
+                changeButton.setAttribute('aria-busy', 'true');
+                changeButton.querySelector('[data-change-function-label]').textContent = 'Cambiando funcion…';
+                window.dispatchEvent(new Event('vehicle3d:pause'));
+                try { window.sessionStorage.removeItem('parque.tablet.home-lock'); } catch (_) {}
+                // The native link performs one navigation, including while the GLB is loading.
+            });
+        })();
+
+        (() => {
+            const toggle = document.querySelector('[data-incidents-toggle]');
+            const panel = document.querySelector('[data-incidents-panel]');
+            const close = document.querySelector('[data-incidents-close]');
+            if (!toggle || !panel) return;
+
+            const setOpen = (isOpen) => {
+                panel.classList.toggle('is-hidden', !isOpen);
+                toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            };
+
+            toggle.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setOpen(panel.classList.contains('is-hidden'));
+            });
+
+            close?.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setOpen(false);
+            });
+
+            panel.addEventListener('click', (event) => {
+                event.stopPropagation();
+            });
+
+            document.addEventListener('click', () => setOpen(false));
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape') setOpen(false);
+            });
+        })();
+
+        (() => {
+            const slides = Array.from(document.querySelectorAll('[data-vehicle-carousel-slide]'));
+            if (!slides.length) return;
+
+            const controls = document.querySelectorAll('[data-vehicle-carousel-prev], [data-vehicle-carousel-next]');
+            const counter = document.querySelector('[data-vehicle-carousel-counter]');
+            let activeIndex = 0;
+            let touchStartX = 0;
+            let touchStartY = 0;
+
+
+            const initSlideModel = (slide) => {
+                const viewer = slide?.querySelector('[data-vehicle3d]');
+                if (viewer && window.initVehicle3dViewer) {
+                    window.initVehicle3dViewer(viewer);
+                }
+            };
+
+            window.addEventListener('vehicle3d:ready', () => {
+                initSlideModel(slides[activeIndex]);
+
+            });
+
+            const showSlide = (nextIndex, direction = 1) => {
+                activeIndex = (nextIndex + slides.length) % slides.length;
+                slides.forEach((slide, index) => {
+                    const isActive = index === activeIndex;
+                    slide.classList.toggle('is-active', isActive);
+
+                    if (isActive && slide.animate) {
+                        slide.animate(
+                            [
+                                { opacity: 0.45, transform: `translateX(${direction * 28}px) scale(0.985)` },
+                                { opacity: 1, transform: 'translateX(0) scale(1)' },
+                            ],
+                            { duration: 260, easing: 'cubic-bezier(.2,.85,.2,1)' }
+                        );
+                    }
+                });
+
+                controls.forEach((control) => control.classList.toggle('is-visible', slides.length > 1));
+                if (counter) {
+                    counter.textContent = slides.length > 1 ? `${activeIndex + 1} / ${slides.length}` : '';
+                    counter.classList.toggle('is-visible', slides.length > 1);
+                }
+
+                initSlideModel(slides[activeIndex]);
+
+            };
+
+            document.addEventListener('click', (event) => {
+                if (event.target.closest('[data-vehicle-carousel-prev]')) {
+                    showSlide(activeIndex - 1, -1);
+                }
+                if (event.target.closest('[data-vehicle-carousel-next]')) {
+                    showSlide(activeIndex + 1, 1);
+                }
+            });
+
+            slides.forEach((slide) => {
+                slide.addEventListener('touchstart', (event) => {
+                    const touch = event.changedTouches[0];
+                    touchStartX = touch.clientX;
+                    touchStartY = touch.clientY;
+                }, { passive: true });
+
+                slide.addEventListener('touchend', (event) => {
+                    if (slides.length <= 1) return;
+                    const touch = event.changedTouches[0];
+                    const deltaX = touch.clientX - touchStartX;
+                    const deltaY = touch.clientY - touchStartY;
+                    if (Math.abs(deltaX) < 150 || Math.abs(deltaY) > 90) return;
+                    showSlide(activeIndex + (deltaX < 0 ? 1 : -1), deltaX < 0 ? 1 : -1);
+                }, { passive: true });
+            });
+
+            showSlide(0);
+        })();
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
