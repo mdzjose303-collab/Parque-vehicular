@@ -12,6 +12,7 @@ import json, secrets
 from django.conf import settings
 from ..models import Vehiculo, Conductor, OperacionVehicular, Checklist, ServicioVehicular, OperacionEvidencia, TagVehicular, TarjetaGasolina
 from ..constants import FUNCIONES_VEHICULARES, etiqueta_funcion_vehicular
+from .destination_views import destinos_para_mapa, puede_guardar_destinos
 from ..services.facial_recognition import FacialRecognitionError, recognize_from_base64
 
 MOTIVOS_MANUALES = {
@@ -73,11 +74,8 @@ def _generar_token_checklist():
 
 
 def _generar_codigo_checklist():
-    """Genera un código numérico de 6 dígitos único."""
-    while True:
-        codigo = str(secrets.randbelow(900000) + 100000)
-        if not OperacionVehicular.objects.filter(mobile_checklist_code=codigo).exists():
-            return codigo
+    from ..services.mobile_codes import generate_mobile_code
+    return generate_mobile_code()
 
 
 def _reporte_servicios_endpoint():
@@ -786,6 +784,8 @@ def movimiento(request, vehiculo_id):
         'conductor': flujo['conductor'],
         'serviciosExternos': servicios_externos,
         'motivos_manuales': MOTIVOS_MANUALES,
+        'destinos_guardados': destinos_para_mapa(),
+        'puede_guardar_destinos': puede_guardar_destinos(request.user),
     })
 
 

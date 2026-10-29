@@ -10,7 +10,7 @@
             <p class="text-xs font-black uppercase tracking-[0.2em] text-blue-600">Checklist móvil</p>
             <h1 class="mt-2 text-3xl font-black">Ingresa tu código</h1>
             <p class="mt-2 font-medium text-slate-500">
-                Escanea el QR de la pantalla o escribe el código de respaldo para abrir el checklist.
+                Escribe tu código de 4 dígitos.
             </p>
 
             {% if messages %}
@@ -25,7 +25,7 @@
 
             <form method="POST" action="{% url 'mobile:codigo_abrir' %}" class="mt-6 space-y-4">
                 {% csrf_token %}
-                <input name="codigo" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" required
+                <input name="codigo" inputmode="numeric" pattern="[0-9]{4}|[0-9]{6}" maxlength="6" placeholder="0000" required
                     class="min-h-20 w-full rounded-3xl border-2 border-blue-200 bg-blue-50 px-5 text-center text-4xl font-black tracking-[0.25em] outline-none focus:border-blue-600">
 
                 <button type="submit" class="flex min-h-16 w-full items-center justify-center rounded-2xl bg-blue-600 px-6 text-lg font-black text-white shadow-lg shadow-blue-600/25">

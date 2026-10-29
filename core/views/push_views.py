@@ -52,6 +52,34 @@ def subscription(request):
         PushSubscription.objects.filter(endpoint_hash=fingerprint, user=request.user).update(active=False)
         request.session.pop('push_subscription_id', None)
         return JsonResponse({'active': False})
+    if payload.get('action') == 'test':
+        sub = PushSubscription.objects.filter(endpoint_hash=fingerprint, user=request.user, active=True).first()
+        if not sub:
+            return JsonResponse({'error': 'Activa primero las notificaciones en este dispositivo.'}, status=409)
+        now = timezone.now().timestamp()
+        if now - request.session.get('push_test_at', 0) < 30:
+            return JsonResponse({'error': 'Espera 30 segundos antes de enviar otra prueba.'}, status=429)
+        request.session['push_test_at'] = now
+        try:
+            from pywebpush import webpush
+            webpush(subscription_info=sub.subscription,
+                    data=json.dumps({'title': 'Prueba de Parque Vehicular',
+                                     'body': 'Este dispositivo puede recibir las notificaciones del sistema.',
+                                     'url': '/notificaciones/', 'tag': 'parque-prueba'}),
+                    vapid_private_key=str(settings.WEBPUSH_PRIVATE_KEY_PATH),
+                    vapid_claims={'sub': settings.WEBPUSH_SUBJECT}, ttl=300, timeout=15)
+        except Exception as exc:
+            code = getattr(getattr(exc, 'response', None), 'status_code', None)
+            if code in (404, 410):
+                sub.active = False
+                sub.save(update_fields=['active'])
+                message = 'La suscripción caducó. Desactiva y vuelve a activar este dispositivo.'
+            elif code in (401, 403):
+                message = 'El proveedor rechazó la clave de envío. Desactiva y vuelve a activar este dispositivo.'
+            else:
+                message = f'Falló el envío al proveedor ({code or type(exc).__name__}).'
+            return JsonResponse({'error': message}, status=502)
+        return JsonResponse({'message': 'El proveedor aceptó la prueba. Si no aparece, revisa los permisos y notificaciones del sistema operativo.'})
     if payload.get('action') not in ('enable', 'status'):
         return JsonResponse({'error': 'Acción inválida.'}, status=400)
     if payload['action'] == 'status':

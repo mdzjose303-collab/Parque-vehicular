@@ -243,6 +243,7 @@ def empresa_list(request):
 @login_required
 def empresa_create(request):
     if request.method == 'POST':
+        activo = request.POST.get('activo') in ('on', '1', 'true')
         nombre = request.POST.get('nombre', '').strip()        
         if not nombre:
             messages.error(request, 'El nombre de la empresa es obligatorio.')
@@ -259,6 +260,7 @@ def empresa_edit(request, id):
     empresa = get_object_or_404(Empresa, pk=id)
     
     if request.method == 'POST':
+        activo = request.POST.get('activo') in ('on', '1', 'true')
         nombre = request.POST.get('nombre', '').strip()        
         if not nombre:
             messages.error(request, 'El nombre de la empresa es obligatorio.')
@@ -807,6 +809,18 @@ def _funciones_vehiculo_seleccionadas(request, vehiculo=None):
     return []
 
 
+def _datos_caja_desde_post(request, tipo_vehiculo):
+    tipo = tipo_vehiculo.strip().upper().replace('Á', 'A')
+    if tipo in ('SEDAN', 'HATCHBACK'):
+        return False, None, None, None
+    return (
+        request.POST.get('tiene_caja') in ('1', 'on', 'true'),
+        request.POST.get('caja_largo') or None,
+        request.POST.get('caja_ancho') or None,
+        request.POST.get('caja_alto') or None,
+    )
+
+
 def _creditos_modelo_3d_desde_post(request):
     """Normaliza los datos opcionales de atribución del modelo tridimensional."""
     campos = (
@@ -861,10 +875,7 @@ def vehiculo_create(request):
         derecho_vehicular_anual = request.POST.get('derecho_vehicular_anual') or None
         descripcion = request.POST.get('descripcion', '').strip()
         
-        tiene_caja = request.POST.get('tiene_caja') in ('1', 'on', 'true')
-        caja_largo = request.POST.get('caja_largo') or None
-        caja_ancho = request.POST.get('caja_ancho') or None
-        caja_alto = request.POST.get('caja_alto') or None
+        tiene_caja, caja_largo, caja_ancho, caja_alto = _datos_caja_desde_post(request, tipo_vehiculo)
         estado = request.POST.get('estado', 'DISPONIBLE')
 
         
@@ -999,10 +1010,7 @@ def vehiculo_edit(request, id):
         derecho_vehicular_anual = request.POST.get('derecho_vehicular_anual') or None
         descripcion = request.POST.get('descripcion', '').strip()
         
-        tiene_caja = request.POST.get('tiene_caja') in ('1', 'on', 'true')
-        caja_largo = request.POST.get('caja_largo') or None
-        caja_ancho = request.POST.get('caja_ancho') or None
-        caja_alto = request.POST.get('caja_alto') or None
+        tiene_caja, caja_largo, caja_ancho, caja_alto = _datos_caja_desde_post(request, tipo_vehiculo)
         estado = request.POST.get('estado', 'DISPONIBLE')
 
         
@@ -1695,6 +1703,27 @@ def tags_vehiculares(request):
     return render(request, 'admin/rutas_casetas/tags.html', {
         'tags': TagVehicular.objects.order_by('id'),
     })
+
+
+@login_required
+@require_POST
+def tag_delete(request, id):
+    if not request.user.tiene_modulo('RECURSOS_VIAJE'):
+        return HttpResponseForbidden('No tienes permiso para eliminar TAGs.')
+    try:
+        with transaction.atomic():
+            tag = get_object_or_404(TagVehicular.objects.select_for_update(), pk=id)
+            if tag.estado != 'DISPONIBLE':
+                messages.error(request, 'No se puede eliminar un TAG en uso.')
+            elif tag.operaciones.exists():
+                messages.error(request, 'No se puede eliminar un TAG con operaciones registradas.')
+            else:
+                nombre = tag.nombre
+                tag.delete()
+                messages.success(request, f'{nombre} fue eliminado correctamente.')
+    except ProtectedError:
+        messages.error(request, 'El TAG tiene operaciones registradas y no puede eliminarse.')
+    return redirect('app_admin:recursos_viaje')
 
 
 @login_required

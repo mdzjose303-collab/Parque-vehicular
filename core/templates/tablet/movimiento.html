@@ -131,19 +131,20 @@
 
             <div class="mt-6">
                 <span class="text-sm font-black text-slate-700">Destino </span>
-                <p class="mt-0.5 text-xs font-medium text-slate-400">Busca el lugar, usa una ubicacion sugerida o haz clic en el mapa.</p>
+                <p class="mt-0.5 text-xs font-medium text-slate-400">Busca un lugar en Xalapa y alrededores, usa una ubicación sugerida o haz clic en el mapa.</p>
 
                 <div class="relative mt-2">
                     <div class="flex items-center gap-3 rounded-2xl border-2 border-slate-300 bg-slate-50 px-4 transition-colors focus-within:border-emerald-500">
                         <svg class="h-5 w-5 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m21 21-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0Z"/>
                         </svg>
-                        <input id="input-destino-texto" type="text" autocomplete="off" placeholder="Busca una direccion, colonia o lugar..."
+                        <input id="input-destino-texto" type="text" autocomplete="off" placeholder="Ej. Ferche Gas, Xalapa o una dirección..."
                                class="min-h-14 w-full bg-transparent font-bold outline-none placeholder:font-medium placeholder:text-slate-400">
                         <svg id="icono-confirmado" class="hidden h-5 w-5 shrink-0 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m5 13 4 4L19 7"/>
                         </svg>
                     </div>
+                    <button id="buscar-destino" type="button" class="mt-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">Buscar en el mapa</button>
                     <ul id="sugerencias-destino" class="hidden"></ul>
                 </div>
 
@@ -158,6 +159,24 @@
                 </div>
             </div>
 
+            <section class="mt-5 rounded-2xl border-2 border-blue-200 bg-blue-50 p-4">
+                <h3 class="text-lg font-black">Destinos guardados</h3>
+                <p class="mt-1 text-sm text-slate-600">Busca arriba el nombre de una sucursal guardada. Aparecerá sin consultar el buscador externo.</p>
+                {% if puede_guardar_destinos %}
+                    <p class="mt-3 text-sm text-slate-600">Para agregar una sucursal, marca su ubicación en el mapa y escribe un nombre único.</p>
+                    <label class="mt-3 block text-sm font-bold">Nombre de la sucursal
+                        <input id="destino-guardado-nombre" maxlength="150" placeholder="Ej. Ferche Gas Américas" class="mt-1 w-full rounded-xl border border-blue-300 bg-white p-3">
+                    </label>
+                    <label class="mt-3 block text-sm font-bold">Dirección o referencia (opcional)
+                        <input id="destino-guardado-direccion" maxlength="500" placeholder="Ej. Avenida Américas 392, Xalapa" class="mt-1 w-full rounded-xl border border-blue-300 bg-white p-3">
+                    </label>
+                    <p id="destino-punto" class="mt-2 text-sm text-slate-600">Primero selecciona el punto exacto en el mapa.</p>
+                    <button id="guardar-destino" data-url="{% url 'guardar_destino' %}" type="button" class="mt-3 rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white">Guardar destino</button>
+                    <p id="guardar-destino-status" role="status" aria-live="polite" class="mt-2 text-sm font-bold"></p>
+                {% else %}
+                    <p class="mt-2 text-sm text-slate-600">Para registrar destinos nuevos, inicia sesión con un perfil autorizado de Tablet o Vehículos.</p>
+                {% endif %}
+            </section>
             <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                 <a href="{% url 'tablet:identidad_confirmada' vehiculo_id=vehiculo.id %}"
                    class="flex min-h-16 items-center justify-center rounded-2xl bg-slate-100 px-6 font-black text-slate-700 transition hover:bg-slate-200">
@@ -174,14 +193,15 @@
         </form>
     </main>
 
+    {{ destinos_guardados|json_script:'destinos-guardados-data' }}
     <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
     <script>
-        const DEFAULT_LAT = 22.15;
-        const DEFAULT_LNG = -100.97;
-        const DEFAULT_ZOOM = 5;
+        const DEFAULT_LAT = 19.5438;
+        const DEFAULT_LNG = -96.9102;
+        const DEFAULT_ZOOM = 12;
         const ZOOM_SELECTED = 15;
-        const SEARCH_LIMIT = 12;
-        const MEXICO_VIEWBOX = '-118.45,32.72,-86.70,14.53';
+        const SEARCH_LIMIT = 30;
+        const XALAPA_VIEWBOX = '-97.08,19.68,-96.72,19.39';
         const inputTexto = document.getElementById('input-destino-texto');
         const inputHidden = document.getElementById('destino-hidden');
         const servicioHidden = document.getElementById('servicio-id-hidden');
@@ -191,12 +211,12 @@
         const iconoOk = document.getElementById('icono-confirmado');
 
         const map = L.map('mapa-destino', { zoomControl: true }).setView([DEFAULT_LAT, DEFAULT_LNG], DEFAULT_ZOOM);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            subdomains: 'abc',
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            referrerPolicy: 'strict-origin-when-cross-origin',
             maxZoom: 19,
             updateWhenIdle: true,
             keepBuffer: 2,
-            attribution: '&copy; OpenStreetMap contributors'
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map);
 
         const icono = L.divIcon({
@@ -206,7 +226,55 @@
             iconAnchor: [18, 36],
         });
         let marker = null;
-        let debounceTimer = null;
+        let selectedDestinationPoint = null;
+        let selectedPointVersion = 0;
+        const savedDestinations = JSON.parse(document.getElementById('destinos-guardados-data').textContent || '[]') || [];
+
+        function normalizeDestinationText(text) {
+            return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        }
+
+        function savedDestinationMatches(query) {
+            const tokens = normalizeDestinationText(query).split(/\s+/).filter(Boolean);
+            if (!tokens.length) return [];
+            return savedDestinations.filter(result => {
+                const text = normalizeDestinationText(result.display_name).replace(/\s/g, '');
+                return tokens.every(token => text.includes(token));
+            });
+        }
+
+        function destinationPopup(text) {
+            const label = document.createElement('strong');
+            label.textContent = text;
+            return label;
+        }
+
+        function trackDestinationPoint(lat, lng) {
+            selectedPointVersion++;
+            selectedDestinationPoint = {lat: Number(lat), lng: Number(lng)};
+            const hint = document.getElementById('destino-punto');
+            if (hint) hint.textContent = `Ubicación seleccionada: ${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`;
+        }
+        const buscarDestino = document.getElementById('buscar-destino');
+        let geocodingQueue = Promise.resolve();
+        let lastGeocodingRequest = 0;
+        const geocodingCache = new Map();
+
+        function requestGeocoding(url) {
+            if (geocodingCache.has(url)) return geocodingCache.get(url);
+            const result = geocodingQueue.then(async () => {
+                const wait = Math.max(0, 1100 - (Date.now() - lastGeocodingRequest));
+                if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+                lastGeocodingRequest = Date.now();
+                const response = await fetch(url, {headers: {'Accept-Language': 'es'}});
+                if (!response.ok) throw new Error('No se pudo consultar el buscador. Intenta nuevamente.');
+                return response.json();
+            });
+            geocodingQueue = result.catch(() => {});
+            geocodingCache.set(url, result);
+            result.catch(() => geocodingCache.delete(url));
+            return result;
+        }
 
         function setDestination(text) {
             const value = (text || '').trim();
@@ -248,7 +316,7 @@
                 namedetails: '1',
                 extratags: '1',
                 countrycodes: 'mx',
-                viewbox: MEXICO_VIEWBOX,
+                viewbox: XALAPA_VIEWBOX,
                 bounded: '0',
                 q: query,
             });
@@ -256,33 +324,32 @@
         }
 
         function searchDestinations(query) {
-            const queries = [query];
-            if (!/mexico|méxico/i.test(query)) {
-                queries.push(`${query}, México`);
-            }
-
-            return Promise.allSettled(queries.map((term) => (
-                fetch(buildSearchUrl(term), { headers: { 'Accept-Language': 'es' } })
-                    .then((response) => response.ok ? response.json() : [])
-            ))).then((responses) => {
+            const saved = savedDestinationMatches(query);
+            if (saved.length) return Promise.resolve(saved);
+            // Preferir Xalapa, sin impedir búsquedas explícitas en otras ciudades.
+            return requestGeocoding(buildSearchUrl(query)).then((results) => {
                 const unique = new Map();
-                responses.forEach((response) => {
-                    if (response.status !== 'fulfilled' || !Array.isArray(response.value)) return;
-                    response.value.forEach((result) => {
-                        if (!result.lat || !result.lon || !result.display_name) return;
+                (Array.isArray(results) ? results : []).forEach((result) => {
+                    if (result.lat && result.lon && result.display_name) {
                         unique.set(normalizeSuggestionKey(result), result);
-                    });
+                    }
                 });
-                return Array.from(unique.values()).slice(0, SEARCH_LIMIT);
+                const distance = result => Math.hypot(
+                    Number(result.lat) - DEFAULT_LAT,
+                    (Number(result.lon) - DEFAULT_LNG) * Math.cos(DEFAULT_LAT * Math.PI / 180)
+                );
+                return Array.from(unique.values()).sort((a, b) => distance(a) - distance(b)).slice(0, SEARCH_LIMIT);
             });
         }
 
         function placeMarker(lat, lng, label) {
+            trackDestinationPoint(lat, lng);
             if (marker) marker.remove();
             marker = L.marker([lat, lng], { icon: icono, draggable: true }).addTo(map);
-            if (label) marker.bindPopup(`<strong>${label}</strong>`).openPopup();
+            if (label) marker.bindPopup(destinationPopup(label)).openPopup();
             marker.on('dragend', (event) => {
                 const pos = event.target.getLatLng();
+                trackDestinationPoint(pos.lat, pos.lng);
                 reverseGeocode(pos.lat, pos.lng);
             });
         }
@@ -298,17 +365,18 @@
         }
 
         function reverseGeocode(lat, lng) {
+            const version = selectedPointVersion;
             const fallback = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-            fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`, {
-                headers: { 'Accept-Language': 'es' }
-            })
-                .then((response) => response.json())
+            requestGeocoding(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=es`)
                 .then((data) => {
+                    if (version !== selectedPointVersion || !selectedDestinationPoint || selectedDestinationPoint.lat !== Number(lat) || selectedDestinationPoint.lng !== Number(lng)) return;
                     const address = data.display_name || fallback;
                     setDestination(address);
-                    if (marker) marker.setPopupContent(`<strong>${address}</strong>`).openPopup();
+                    if (marker) marker.bindPopup(destinationPopup(address)).openPopup();
                 })
-                .catch(() => setDestination(fallback));
+                .catch(() => {
+                    if (version === selectedPointVersion && selectedDestinationPoint?.lat === Number(lat) && selectedDestinationPoint?.lng === Number(lng)) setDestination(fallback);
+                });
         }
 
         document.querySelectorAll('.servicio-sugerido').forEach((button) => {
@@ -339,48 +407,100 @@
             setDestination(event.target.value);
         });
 
-        inputTexto.addEventListener('input', function () {
+        inputTexto.addEventListener('input', () => {
             clearConfirmed();
-            const query = this.value.trim();
-            clearTimeout(debounceTimer);
-            if (query.length < 4) {
-                closeSuggestions();
+            closeSuggestions();
+            const matches = savedDestinationMatches(inputTexto.value);
+            if (matches.length) renderDestinationResults(matches);
+        });
+
+        function renderDestinationResults(results) {
+            listaSug.innerHTML = '';
+                results.forEach((result) => {
+                    const li = document.createElement('li');
+                    const parts = result.display_name.split(',');
+                    const principal = result.main_text || parts.shift() || result.display_name;
+                    const title = document.createElement('div');
+                    title.textContent = principal;
+                    const subtitle = document.createElement('div');
+                    subtitle.className = 'sug-secundario';
+                    subtitle.textContent = (result.saved ? 'Guardado · ' : '') + (result.secondary_text || parts.join(',').trim());
+                    li.append(title, subtitle);
+                    li.addEventListener('click', () => {
+                        setDestination(result.display_name);
+                        closeSuggestions();
+                        const lat = parseFloat(result.lat);
+                        const lng = parseFloat(result.lon);
+                        map.setView([lat, lng], ZOOM_SELECTED);
+                        placeMarker(lat, lng, principal);
+                    });
+                    listaSug.appendChild(li);
+                });
+                listaSug.classList.remove('hidden');
+        }
+
+        async function runDestinationSearch() {
+            const query = inputTexto.value.trim();
+            if (query.length < 3) {
+                showSuggestionMessage('Escribe al menos tres caracteres para buscar.');
                 return;
             }
-
-            debounceTimer = setTimeout(() => {
-                showSuggestionMessage('Buscando opciones...');
-                searchDestinations(query)
-                    .then((results) => {
-                        listaSug.innerHTML = '';
-                        if (!Array.isArray(results) || !results.length) {
-                            showSuggestionMessage('No se encontraron coincidencias. Intenta con nombre, colonia, ciudad y estado.');
-                            return;
-                        }
-                        results.forEach((result) => {
-                            const li = document.createElement('li');
-                            const parts = (result.display_name || '').split(',');
-                            const principal = result.main_text || parts.shift() || result.display_name;
-                            const secundario = result.secondary_text || parts.join(',').trim();
-                            li.innerHTML = `<div>${principal}</div><div class="sug-secundario">${secundario}</div>`;
-                            li.addEventListener('click', () => {
-                                setDestination(result.display_name);
-                                closeSuggestions();
-                                const lat = parseFloat(result.lat);
-                                const lng = parseFloat(result.lon);
-                                map.setView([lat, lng], ZOOM_SELECTED);
-                                placeMarker(lat, lng, principal);
-                            });
-                            listaSug.appendChild(li);
-                        });
-                        listaSug.classList.remove('hidden');
-                    })
-                    .catch(closeSuggestions);
-            }, 450);
+            if (buscarDestino.disabled) return;
+            buscarDestino.disabled = true;
+            showSuggestionMessage('Buscando lugares, priorizando Xalapa y alrededores…');
+            try {
+                const results = await searchDestinations(query);
+                if (inputTexto.value.trim() !== query) return;
+                listaSug.innerHTML = '';
+                if (!results.length) {
+                    showSuggestionMessage('No se encontraron coincidencias. Prueba con la dirección o selecciona el lugar en el mapa.');
+                    return;
+                }
+                renderDestinationResults(results);
+            } catch (error) {
+                showSuggestionMessage('El buscador no está disponible. Puedes escribir el destino o seleccionarlo en el mapa.');
+            } finally {
+                buscarDestino.disabled = false;
+            }
+        }
+        const guardarDestino = document.getElementById('guardar-destino');
+        if (guardarDestino) guardarDestino.addEventListener('click', async () => {
+            const status = document.getElementById('guardar-destino-status');
+            const name = document.getElementById('destino-guardado-nombre').value.trim();
+            const address = document.getElementById('destino-guardado-direccion').value.trim();
+            if (!name || !selectedDestinationPoint) {
+                status.textContent = 'Escribe el nombre y marca la ubicación exacta en el mapa.';
+                return;
+            }
+            guardarDestino.disabled = true;
+            status.textContent = 'Guardando destino…';
+            try {
+                const response = await fetch(guardarDestino.dataset.url, {
+                    method: 'POST', credentials: 'same-origin',
+                    headers: {'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content},
+                    body: JSON.stringify({nombre: name, direccion: address, latitud: selectedDestinationPoint.lat, longitud: selectedDestinationPoint.lng}),
+                });
+                const data = await response.json().catch(() => ({error: 'No se pudo guardar. Recarga la página y comprueba tu sesión.'}));
+                if (!response.ok || !data.destination) throw new Error(data.error || 'No se pudo guardar el destino.');
+                savedDestinations.push(data.destination);
+                setDestination(data.destination.display_name);
+                closeSuggestions();
+                placeMarker(Number(data.destination.lat), Number(data.destination.lon), data.destination.main_text);
+                status.textContent = 'Destino guardado. Ya puedes buscarlo por su nombre en los próximos viajes.';
+            } catch (error) {
+                status.textContent = error.message || 'No se pudo guardar. Recarga e inicia sesión nuevamente si es necesario.';
+            } finally { guardarDestino.disabled = false; }
+        });
+        buscarDestino.addEventListener('click', runDestinationSearch);
+        inputTexto.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                runDestinationSearch();
+            }
         });
 
         document.addEventListener('click', (event) => {
-            if (!event.target.closest('#sugerencias-destino') && event.target !== inputTexto) {
+            if (!event.target.closest('#sugerencias-destino') && event.target !== inputTexto && event.target !== buscarDestino) {
                 closeSuggestions();
             }
         });

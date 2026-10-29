@@ -23,6 +23,9 @@ DEBUG = os.getenv('APP_DEBUG', 'true').lower() == 'true'
 
 ALLOWED_HOSTS = ['*']
 
+# Los mapas externos necesitan identificar el sitio; no compartir la ruta interna.
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+
 # Origen HTTPS del tunel de pruebas; admite una lista separada por comas.
 CSRF_TRUSTED_ORIGINS = [
     origin.strip() for origin in os.getenv(

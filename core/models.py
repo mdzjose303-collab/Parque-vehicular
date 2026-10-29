@@ -411,6 +411,18 @@ class ActividadChofer(models.Model):
 # ---------------------------------------------------------
 # Modelo: TAG vehicular
 # ---------------------------------------------------------
+class DestinoGuardado(models.Model):
+    nombre = models.CharField(max_length=150, unique=True)
+    direccion = models.CharField(max_length=500, blank=True)
+    latitud = models.DecimalField(max_digits=9, decimal_places=6)
+    longitud = models.DecimalField(max_digits=9, decimal_places=6)
+    creado_por = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['nombre']
+
+
 class TagVehicular(models.Model):
     ESTADOS = [
         ('DISPONIBLE', 'Disponible'),

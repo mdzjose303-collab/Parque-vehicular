@@ -1,0 +1,39 @@
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
+
+# Repositorio Git
+.git/
+.gitignore
+
+# Entornos virtuales de Python
+venv/
+.venv/
+env/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Dependencias de Node.js
+node_modules/
+
+# Registros de ejecución
+*.log
+
+# Carpetas temporales
+tmp/
+output/
+private/
+
+# Base de datos SQLite local
+db.sqlite3
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Configuración del editor
+.vscode/

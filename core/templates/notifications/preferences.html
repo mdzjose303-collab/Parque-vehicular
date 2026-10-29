@@ -17,11 +17,11 @@
     {% else %}
         <p class="mt-3" role="status">La revisión automática del servidor no está activa en este momento. Contacta al administrador.</p>
     {% endif %}
-    {% if not push_public_key %}<p role="status" class="mt-4">El servidor todavía no tiene configurado el envío de notificaciones.</p>{% endif %}
     <p id="push-status" role="status" aria-live="polite" class="mt-4">Comprobando este dispositivo…</p>
     <div class="mt-4 flex flex-wrap gap-3">
         <button id="push-enable" type="button" disabled style="padding:.75rem 1rem;border-radius:.6rem;background:#1d4ed8;color:white;">Activar en este dispositivo</button>
         <button id="push-disable" type="button" disabled style="padding:.75rem 1rem;border:1px solid #94a3b8;border-radius:.6rem;">Desactivar</button>
+        <button id="push-test" type="button" disabled style="padding:.75rem 1rem;border:1px solid #2563eb;border-radius:.6rem;color:#1d4ed8;">Enviar prueba</button>
     </div>
     <div id="push-config" data-key="{{ push_public_key }}" data-worker="{% url 'push_worker' %}" data-subscribe="{% url 'push_subscription' %}"></div>
 </section>
@@ -31,9 +31,11 @@
     const status = document.getElementById('push-status');
     const enable = document.getElementById('push-enable');
     const disable = document.getElementById('push-disable');
+    const test = document.getElementById('push-test');
     let registration;
     const show = (active) => {
         enable.disabled = active; disable.disabled = !active;
+        test.disabled = !active;
         status.textContent = active ? 'Notificaciones activadas en este dispositivo.' : 'Notificaciones desactivadas en este dispositivo.';
     };
     async function save(action, subscription) {
@@ -43,8 +45,9 @@
             headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
             body: JSON.stringify({action, subscription: subscription.toJSON()}),
         });
-        if (!response.ok || response.redirected) throw new Error('No se pudo guardar. Recarga la página y vuelve a iniciar sesión si es necesario.');
-        return response.json();
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || response.redirected) throw new Error(result.error || 'No se pudo guardar. Recarga la página y vuelve a iniciar sesión si es necesario.');
+        return result;
     }
     async function initialize() {
         if (!window.isSecureContext) throw new Error('Abre el sistema desde su dirección HTTPS para activar las notificaciones.');
@@ -78,6 +81,16 @@
             if (subscription) { await save('disable', subscription); await subscription.unsubscribe(); }
             show(false);
         } catch (error) { status.textContent = error.message; disable.disabled = false; }
+    });
+    test.addEventListener('click', async () => {
+        test.disabled = true;
+        status.textContent = 'Enviando prueba…';
+        try {
+            const subscription = await registration.pushManager.getSubscription();
+            if (!subscription) throw new Error('Vuelve a activar las notificaciones en este dispositivo.');
+            status.textContent = (await save('test', subscription)).message;
+        } catch (error) { status.textContent = error.message; }
+        finally { test.disabled = false; }
     });
     initialize().catch(error => { status.textContent = error.message; });
 })();

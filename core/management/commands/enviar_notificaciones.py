@@ -17,7 +17,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('--watch', action='store_true', help='Mantener el proceso activo.')
-        parser.add_argument('--interval', type=int, default=60)
+        parser.add_argument('--interval', type=int, default=15)
 
     def handle(self, **options):
         if options['interval'] < 15:

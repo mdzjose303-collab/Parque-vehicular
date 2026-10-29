@@ -1,0 +1,71 @@
+services:
+
+  # Base de datos MySQL de pruebas
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+
+    environment:
+      MYSQL_DATABASE: parque_vehicular_pruebas
+      MYSQL_USER: pv_user
+      MYSQL_PASSWORD: ${DOCKER_DB_PASSWORD:?Configura DOCKER_DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DOCKER_DB_ROOT_PASSWORD:?Configura DOCKER_DB_ROOT_PASSWORD}
+
+    volumes:
+      - mysql_datos:/var/lib/mysql
+
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Sistema Django
+  web:
+    build: .
+    restart: unless-stopped
+
+    command: python manage.py runserver 0.0.0.0:8000
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+    # Conservar modelos 3D, fotos y documentos al recrear el contenedor.
+    volumes:
+      - ./media:/app/media
+      - ./private:/app/private
+
+    env_file:
+      - .env
+
+    environment: &django_database
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: parque_vehicular_pruebas
+      DB_USERNAME: pv_user
+      DB_PASSWORD: ${DOCKER_DB_PASSWORD:?Configura DOCKER_DB_PASSWORD}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Misma base y clave que web; sigue revisando con las páginas cerradas.
+  notificaciones:
+    build: .
+    restart: unless-stopped
+    command:
+      - sh
+      - -c
+      - python manage.py configurar_push && exec python manage.py enviar_notificaciones --watch --interval 15
+    env_file:
+      - .env
+    environment: *django_database
+    volumes:
+      - ./private:/app/private
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  mysql_datos:

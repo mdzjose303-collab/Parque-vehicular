@@ -78,12 +78,8 @@ def _generar_token_regreso():
 
 
 def _generar_codigo_regreso():
-    while True:
-        codigo = str(secrets.randbelow(900000) + 100000)
-        existe_regreso = OperacionVehicular.objects.filter(mobile_regreso_code=codigo).exists()
-        existe_salida = OperacionVehicular.objects.filter(mobile_checklist_code=codigo).exists()
-        if not existe_regreso and not existe_salida:
-            return codigo
+    from ..services.mobile_codes import generate_mobile_code
+    return generate_mobile_code()
 
 
 def _asegurar_regreso_mobile(operacion):
@@ -125,7 +121,7 @@ def _items_checklist_mobile(checklist):
 def codigo(request):
     """
     Equivalente a MobileChecklistController::codigo().
-    Muestra la pantalla donde el conductor ingresa el codigo de 6 digitos.
+    Muestra la pantalla donde el conductor ingresa el codigo de 4 digitos.
     """
     return render(request, 'mobile/codigo.html')
 

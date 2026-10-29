@@ -187,3 +187,22 @@ class PushDeliveryTests(TestCase):
         self.assertEqual(worker['Service-Worker-Allowed'], '/')
         self.assertIn('no-store', worker['Cache-Control'])
         self.assertEqual(self.client.get(reverse('push_manifest')).json()['display'], 'standalone')
+
+    def test_configuration_preserves_existing_private_key(self):
+        before = settings.WEBPUSH_PRIVATE_KEY_PATH.read_bytes()
+        call_command('configurar_push', verbosity=0)
+        self.assertEqual(settings.WEBPUSH_PRIVATE_KEY_PATH.read_bytes(), before)
+
+    def test_device_test_sends_only_to_its_owner_and_is_throttled(self):
+        self.client.force_login(self.user)
+        payload = json.dumps({'action': 'test', 'subscription': sample_subscription()})
+        with patch('pywebpush.webpush', create=True) as sender:
+            response = self.client.post(reverse('push_subscription'), payload, content_type='application/json')
+            self.assertEqual(response.status_code, 200)
+            sender.assert_called_once()
+            self.assertEqual(self.client.post(reverse('push_subscription'), payload, content_type='application/json').status_code, 429)
+        other = User.objects.create_user(username='not-owner', rol='ADMIN')
+        self.client.force_login(other)
+        with patch('pywebpush.webpush', create=True) as sender:
+            self.assertEqual(self.client.post(reverse('push_subscription'), payload, content_type='application/json').status_code, 409)
+            sender.assert_not_called()

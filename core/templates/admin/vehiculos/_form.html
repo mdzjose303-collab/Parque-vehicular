@@ -97,7 +97,7 @@
 {% firstof request.POST.derecho_vehicular_anual vehiculo.derecho_vehicular_anual as selected_derecho %}
 {% firstof request.POST.estado vehiculo.estado 'DISPONIBLE' as selected_estado %}
 {% firstof request.POST.descripcion vehiculo.descripcion as selected_descripcion %}
-<div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_320px]" x-data="{ tieneCaja: {% if request.POST.tiene_caja or vehiculo.tiene_caja %}true{% else %}false{% endif %} }">
+<div class="grid grid-cols-1 gap-6 md:grid-cols-[1fr_300px] lg:grid-cols-[1fr_320px]" x-data="{ tipoVehiculo: '{{ selected_tipo|escapejs }}', get sinCaja() { return ['SEDAN', 'SEDÁN', 'HATCHBACK'].includes(this.tipoVehiculo.trim().toUpperCase()); }, tieneCaja: {% if request.POST.tiene_caja or vehiculo.tiene_caja %}true{% else %}false{% endif %} }">
     <div class="space-y-6">
         <section class="vehicle-form-card">
             <h4 class="vehicle-form-title text-slate-950">
@@ -134,7 +134,7 @@
 
                 <div>
                     <label class="vehicle-form-label">Tipo de vehiculo </label>
-                    <select name="tipo_vehiculo" required class="vehicle-form-control">
+                    <select name="tipo_vehiculo" x-model="tipoVehiculo" @change="if (sinCaja) tieneCaja = false" required class="vehicle-form-control">
                         <option value="">Seleccione...</option>
                         <option value="SEDAN" {% if selected_tipo == 'SEDAN' %}selected{% endif %}>Sedan</option>
                         <option value="HATCHBACK" {% if selected_tipo == 'HATCHBACK' %}selected{% endif %}>Hatchback</option>
@@ -187,7 +187,7 @@
                     </select>
                 </div>
 
-                <div class="border-t border-slate-100 pt-4 sm:col-span-2">
+                <fieldset x-show="!sinCaja" :disabled="sinCaja" x-cloak class="border-t border-slate-100 pt-4 sm:col-span-2">
                     <div class="mb-4 flex items-center justify-between gap-4">
                         <div>
                             <span class="text-sm font-black text-slate-700">Cuenta con Caja de Carga?</span>
@@ -213,7 +213,7 @@
                             <input type="number" step="0.01" name="caja_alto" value="{{ selected_caja_alto|default:'' }}" placeholder="0.00" class="vehicle-form-control text-center">
                         </div>
                     </div>
-                </div>
+                </fieldset>
             </div>
         </section>
 

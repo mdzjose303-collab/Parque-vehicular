@@ -2,6 +2,7 @@ from django.urls import path, include
 from django.contrib.auth import views as django_auth_views
 from .views import main_views, admin_views, tablet_views, mobile_views, auth_views
 from .views import push_views
+from .views import destination_views
 
 urlpatterns = [
     # ---------------------------------------------------------
@@ -15,6 +16,7 @@ urlpatterns = [
     path('login/csrf/', auth_views.login_csrf_token, name='login_csrf_token'),
     path('logout/', auth_views.logout_view, name='logout'),
     path('profile/', main_views.profile_view, name='profile'),
+    path('destinos/guardar/', destination_views.guardar_destino, name='guardar_destino'),
     path('notificaciones/', push_views.preferences, name='push_preferences'),
     path('notificaciones/suscripcion/', push_views.subscription, name='push_subscription'),
     path('push-worker.js', push_views.service_worker, name='push_worker'),
@@ -97,6 +99,7 @@ urlpatterns = [
         # CRUD Vehiculos
         path('vehiculos/', admin_views.vehiculo_list, name='vehiculos_list'),
         path('recursos-viaje/', admin_views.recursos_viaje, name='recursos_viaje'),
+        path('recursos-viaje/tags/<int:id>/eliminar/', admin_views.tag_delete, name='tag_delete'),
         path('vehiculos/tarjetas-gasolina/', admin_views.tarjetas_gasolina, name='tarjetas_gasolina'),
         path('vehiculos/create/', admin_views.vehiculo_create, name='vehiculo_create'),
         path('vehiculos/<int:id>/', admin_views.vehiculo_detail, name='vehiculo_detail'),
