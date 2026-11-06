@@ -65,15 +65,15 @@
             {% endif %}
 
             <!-- Vehiculos Parent Item -->
-            {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados %}
-                        <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
+            {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados or 'JAULA_COCHERA' in user.modulos_asignados %}
+                        <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'cochera' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
                 <button
                     @click="open = !open"
                     title="Vehículos"
-                    class="w-full group relative flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
+                    class="w-full group relative flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'cochera' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-blue-500/30{% else %}text-neutral-400 hover:bg-neutral-900/80 hover:text-white{% endif %}"
                 >
                     <div class="flex items-center gap-3">
-                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %} group-hover:brightness-125">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'cochera' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %} group-hover:brightness-125">
                             <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 17h10M5 17h.01M19 17h.01M6 13l1.4-4.2A2 2 0 0 1 9.3 7h5.4a2 2 0 0 1 1.9 1.8L18 13M5 13h14v5a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H11a2 2 0 0 1-4 0H6a1 1 0 0 1-1-1v-5Z" />
                             </svg>
@@ -158,6 +158,10 @@
                         <span>TAGs y tarjetas de gasolina</span>
                     </a>
                     {% endif %}
+                    {% if 'JAULA_COCHERA' in user.modulos_asignados %}
+                    <a href="{% url 'app_admin:cochera' %}" class="group flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition {% if request.resolver_match.url_name == 'cochera' %}bg-blue-600 text-white{% else %}text-neutral-500 hover:text-blue-600{% endif %}"><span aria-hidden="true">▣</span><span>Jaula cochera</span></a>
+                    {% endif %}
+
                 </div>
             </div>
             {% endif %}
@@ -426,9 +430,9 @@
                 {% endif %}
 
                 <!-- Vehículos Submenu Mobile -->
-                {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados %}
-                                <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
-                    <button @click="open = !open" class="w-full flex items-center justify-between rounded-lg px-3 py-3 text-sm font-medium {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
+                {% if 'VEHICULOS' in user.modulos_asignados or 'SERVICIOS' in user.modulos_asignados or 'VERIFICACIONES' in user.modulos_asignados or 'RUTAS_CASETAS' in user.modulos_asignados or 'RECURSOS_VIAJE' in user.modulos_asignados or 'JAULA_COCHERA' in user.modulos_asignados %}
+                                <div x-data="{ open: {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'cochera' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}true{% else %}false{% endif %} }">
+                    <button @click="open = !open" class="w-full flex items-center justify-between rounded-lg px-3 py-3 text-sm font-medium {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name or 'cochera' in request.resolver_match.url_name or 'recursos_viaje' in request.resolver_match.url_name %}bg-neutral-900 text-white ring-1 ring-neutral-700{% else %}text-neutral-300 hover:bg-neutral-800 hover:text-white{% endif %}">
                         <div class="flex items-center gap-3">
                             <span class="flex h-9 w-9 items-center justify-center rounded-lg border {% if 'vehiculo' in request.resolver_match.url_name or 'servicio' in request.resolver_match.url_name or 'verificacion' in request.resolver_match.url_name or 'ruta_caseta' in request.resolver_match.url_name or 'rutas_casetas' in request.resolver_match.url_name or 'poliza' in request.resolver_match.url_name %}bg-sky-500/20 text-sky-200 border-sky-400/35{% else %}bg-sky-500/15 text-sky-300 border-sky-500/25{% endif %}">
                                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -470,6 +474,10 @@
                         {% if 'RECURSOS_VIAJE' in user.modulos_asignados %}
                         <a href="{% url 'app_admin:recursos_viaje' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if request.resolver_match.url_name == 'recursos_viaje' %}bg-neutral-800 text-white{% else %}text-neutral-400 hover:bg-neutral-800 hover:text-white{% endif %}">TAGs y tarjetas de gasolina</a>
                         {% endif %}
+                        {% if 'JAULA_COCHERA' in user.modulos_asignados %}
+                        <a href="{% url 'app_admin:cochera' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if request.resolver_match.url_name == 'cochera' %}bg-blue-600 text-white{% else %}text-neutral-400 hover:text-white{% endif %}">Jaula cochera</a>
+                        {% endif %}
+
                     </div>
                 </div>
                 {% endif %}

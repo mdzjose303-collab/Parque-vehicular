@@ -3,8 +3,46 @@
 <div class="mx-auto max-w-6xl space-y-5 p-4">
     <section class="rounded-xl border border-blue-200 p-5 shadow-sm backdrop-blur-xl" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.30) 0%, rgba(147, 197, 253, 0.55) 42%, rgba(255, 255, 255, 0.72) 100%);">
         <h1 class="text-2xl font-black">Historial de servicios · {{ vehiculo.placas }}</h1>
-        <p class="mt-2 text-sm text-slate-600">{{ vehiculo.nombre_vehiculo }} · {{ historial.paginator.count }} servicios anteriores</p>
+        <p class="mt-2 text-sm text-slate-600">{{ vehiculo.nombre_vehiculo }} · {{ resumen_periodo.total_servicios }} servicios en el periodo</p>
         <a href="{% url 'app_admin:servicios_list' %}" onclick="if(window.smartBack){event.preventDefault();window.smartBack(this.href)}" class="mt-3 inline-flex items-center justify-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100">Volver a servicios</a>
+    </section>
+
+    <section class="rounded-xl border border-blue-200 bg-white/75 p-5 shadow-sm backdrop-blur-xl">
+        <form method="get" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
+            {% if request.GET.modal == '1' %}<input type="hidden" name="modal" value="1">{% endif %}
+            <label class="block">
+                <span class="mb-1.5 block text-[11px] font-black uppercase tracking-[.16em] text-slate-600">Año</span>
+                <select name="anio" class="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-900 outline-none focus:border-blue-500">
+                    <option value="">Todos los años</option>
+                    {% for anio in anios %}<option value="{{ anio }}" {% if anio == anio_seleccionado %}selected{% endif %}>{{ anio }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="block">
+                <span class="mb-1.5 block text-[11px] font-black uppercase tracking-[.16em] text-slate-600">Mes</span>
+                <select name="mes" class="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-900 outline-none focus:border-blue-500">
+                    <option value="">Todos los meses</option>
+                    {% for numero, nombre in meses %}<option value="{{ numero }}" {% if numero == mes_seleccionado %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="block">
+                <span class="mb-1.5 block text-[11px] font-black uppercase tracking-[.16em] text-slate-600">Vehículo</span>
+                <select name="vehiculo" class="h-12 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-black text-slate-900 outline-none focus:border-blue-500">
+                    {% for unidad in vehiculos %}<option value="{{ unidad.id }}" {% if unidad.id == vehiculo_seleccionado %}selected{% endif %}>{{ unidad.nombre_vehiculo|default:unidad.marca|default:'Vehículo' }} · {{ unidad.placas }}</option>{% endfor %}
+                </select>
+            </label>
+            <button type="submit" class="h-12 rounded-lg bg-blue-600 px-5 text-sm font-black text-white transition hover:bg-blue-700">Aplicar filtros</button>
+        </form>
+        {% if anio_seleccionado or mes_seleccionado %}<div class="mt-3 text-right"><a href="?vehiculo={{ vehiculo_seleccionado }}{% if request.GET.modal == '1' %}&amp;modal=1{% endif %}" class="text-xs font-black text-blue-700 hover:underline">Limpiar mes y año</a></div>{% endif %}
+        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+            <div class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3">
+                <p class="text-[10px] font-black uppercase tracking-[.16em] text-blue-700">Servicios del periodo</p>
+                <p class="mt-1 text-2xl font-black text-slate-950">{{ resumen_periodo.total_servicios|default:0 }}</p>
+            </div>
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+                <p class="text-[10px] font-black uppercase tracking-[.16em] text-emerald-700">Total con IVA</p>
+                <p class="mt-1 text-2xl font-black text-slate-950">${{ resumen_periodo.total_gasto|default:0|floatformat:2 }}</p>
+            </div>
+        </div>
     </section>
     <div class="overflow-x-auto rounded-xl border border-slate-200 bg-white">
         <table class="w-full text-left text-sm">
@@ -21,7 +59,7 @@
                         <a class="inline-flex items-center justify-center rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100" href="{% url 'app_admin:servicio_pdf' servicio.id %}">Exportar PDF</a>
                     </div></td>
                 </tr>
-            {% empty %}<tr><td colspan="5" class="p-6 text-slate-500">Este vehículo todavía no tiene servicios anteriores.</td></tr>{% endfor %}
+            {% empty %}<tr><td colspan="5" class="p-6 text-slate-500">No hay servicios anteriores para los filtros seleccionados.</td></tr>{% endfor %}
             </tbody>
         </table>
     </div>

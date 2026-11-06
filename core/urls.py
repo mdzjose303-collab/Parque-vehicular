@@ -2,7 +2,7 @@ from django.urls import path, include
 from django.contrib.auth import views as django_auth_views
 from .views import main_views, admin_views, tablet_views, mobile_views, auth_views
 from .views import push_views
-from .views import destination_views
+from .views import destination_views, cochera_views
 
 urlpatterns = [
     # ---------------------------------------------------------
@@ -52,6 +52,7 @@ urlpatterns = [
         path('operaciones/<int:operacion_id>/confirmacion/', tablet_views.confirmacion, name='confirmacion'),
         path('operaciones/<int:operacion_id>/entrada-confirmacion/', tablet_views.entrada_confirmacion, name='entrada_confirmacion'),
         path('incidencias/<int:evidencia_id>/atender/', tablet_views.atender_incidencia_mobile, name='incidencia_atender'),
+        path('operaciones/<int:operacion_id>/cancelar-salida/', tablet_views.cancelar_salida, name='salida_cancelar'),
         path('cancelar/', tablet_views.cancelar, name='cancelar'),
     ], 'tablet'))),
 
@@ -98,8 +99,11 @@ urlpatterns = [
         
         # CRUD Vehiculos
         path('vehiculos/', admin_views.vehiculo_list, name='vehiculos_list'),
+        path('jaula-cochera/', cochera_views.inventario, name='cochera'),
         path('recursos-viaje/', admin_views.recursos_viaje, name='recursos_viaje'),
         path('recursos-viaje/tags/<int:id>/eliminar/', admin_views.tag_delete, name='tag_delete'),
+        path('recursos-viaje/tarjetas/<int:id>/eliminar/', admin_views.tarjeta_gasolina_delete, name='tarjeta_gasolina_delete'),
+        path('recursos-viaje/tarjetas/<int:id>/devolver/', admin_views.tarjeta_gasolina_devolver, name='tarjeta_gasolina_devolver'),
         path('vehiculos/tarjetas-gasolina/', admin_views.tarjetas_gasolina, name='tarjetas_gasolina'),
         path('vehiculos/create/', admin_views.vehiculo_create, name='vehiculo_create'),
         path('vehiculos/<int:id>/', admin_views.vehiculo_detail, name='vehiculo_detail'),

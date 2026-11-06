@@ -1,0 +1,44 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<style>
+.cochera-fields{min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.cochera-field label{display:block;margin-bottom:8px;font-size:12px;font-weight:900;letter-spacing:.09em;text-transform:uppercase;color:#475569}
+.cochera-field input,.cochera-field select,.cochera-field textarea{display:block;width:100%;min-width:0;min-height:50px;border:1px solid #aebed4;border-radius:12px;padding:12px 15px;background:#fff;color:#0f172a;font:inherit;box-shadow:0 2px 3px #0f172a0a}
+.cochera-field input:focus,.cochera-field select:focus,.cochera-field textarea:focus{outline:2px solid #93c5fd;outline-offset:1px;border-color:#2563eb}
+.cochera-field textarea{resize:vertical;min-height:90px}
+.cochera-field .errorlist{margin-top:6px;font-size:13px;color:#be123c}
+.cochera-actions a,.cochera-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px 22px;font-size:14px;font-weight:800;min-height:50px}
+.cochera-actions a{border:1px solid #d1d5db;background:#fff;color:#334155}
+.cochera-actions button{border:1px solid #2563eb;background:#2563eb;color:#fff}
+.cochera-actions button:hover{background:#1d4ed8}
+.modal-mode form > div.cochera-actions{background:#fff!important}
+.cochera-field{min-width:0}
+@media(max-width:600px){.cochera-field input,.cochera-field select,.cochera-field textarea{font-size:16px}.modal-mode form>div.cochera-actions{padding-bottom:calc(.8rem + env(safe-area-inset-bottom))!important}.modal-mode main>div{padding-bottom:calc(6rem + env(safe-area-inset-bottom))!important}.cochera-fields{grid-template-columns:1fr}.cochera-actions a,.cochera-actions button{min-width:0!important;flex:1;padding:12px}}
+</style>
+<div class="mx-auto max-w-6xl px-3 py-5 sm:px-4">
+{% for message in messages %}<p role="alert" class="mb-4 rounded-xl border bg-white p-4">{{ message }}</p>{% endfor %}
+<form method="post" class="space-y-6">
+{% csrf_token %}
+<input type="hidden" name="accion" value="guardar">{% if editando %}<input type="hidden" name="articulo_id" value="{{ editando.id }}">{% endif %}
+<section class="rounded-xl border border-slate-300 bg-white p-5 sm:p-6">
+<h1 class="mb-5 text-xl font-black">{% if editando %}Editar {{ editando.nombre }}{% else %}Datos del artículo{% endif %}</h1>
+{{ form.non_field_errors }}
+<div class="cochera-fields">
+{% for field in form %}
+<div class="cochera-field">
+<label for="{{ field.id_for_label }}">{{ field.label }}</label>
+{{ field }}{{ field.errors }}
+{% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+</div>
+{% endfor %}
+</div>
+<datalist id="unidades-cochera"><option value="litros"><option value="ml"><option value="botellas"><option value="piezas"><option value="kilogramos"><option value="gramos"></datalist>
+<p class="mt-4 text-xs font-medium text-slate-500">Para consumibles líquidos selecciona <strong>litros</strong> o <strong>ml</strong>. También puedes escribir otra unidad cuando sea necesario.</p>
+</section>
+<div class="cochera-actions flex justify-end gap-3 border-t border-slate-100 pt-5">
+<a href="{% url 'app_admin:cochera' %}" {% if is_modal %}onclick="event.preventDefault();window.parent.postMessage({type:'admin-modal-close'},window.location.origin);"{% endif %}>Cancelar</a>
+<button type="submit"><svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5h11l3 3v11H5V5zm3 0v6h8V5M8 19v-5h8v5"/></svg>Guardar artículo</button>
+</div>
+</form>
+</div>
+{% endblock %}

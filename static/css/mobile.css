@@ -35,7 +35,7 @@
     .dashboard-premium .h-56.w-56 { width: 164px; height: 164px; }
     .dashboard-premium .h-40.w-40 { width: 116px; height: 116px; }
     /* Inline chart images and decoration in module headings must not set the width. */
-    .phone-module-header [style*="width: 12rem"] { display: none; }
+    .phone-module-header a[style*="width: 12rem"] { display: inline-flex; width: 100% !important; min-height: 48px !important; }
     .phone-module-header > div > .flex { flex-wrap: wrap; }
     .phone-module-header [class*="text-4xl"] { font-size: 1.5rem !important; }
     .admin-depth-carousel { min-height: 0 !important; padding: 58px 0 12px; overflow: visible !important; }
@@ -56,10 +56,10 @@
     .admin-modal-shell h3 { font-size: 17px !important; }
     .admin-modal-shell iframe { width: 100%; border: 0; }
     .modal-mode main { height: 100vh !important; height: 100dvh !important; }
-    .modal-mode main > div { padding-bottom: 20px !important; }
+    .modal-mode main > div { padding-bottom: calc(100px + env(safe-area-inset-bottom)) !important; }
     .modal-mode form > div.flex.justify-end.gap-3.border-t {
-        position: static !important; display: flex !important; flex-wrap: wrap;
-        padding: 12px 0 !important; box-shadow: none; gap: 8px !important;
+        position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 40; display: flex !important; flex-wrap: wrap;
+        padding: 10px 12px calc(10px + env(safe-area-inset-bottom)) !important; background: #fff !important; gap: 8px !important;
     }
     .modal-mode form > div.flex.justify-end.gap-3.border-t > a,
     .modal-mode form > div.flex.justify-end.gap-3.border-t > button { flex: 1 1 120px; min-width: 0 !important; padding: 10px !important; }
@@ -68,3 +68,40 @@
     [data-driver-photo] .driver-file-zone { min-height: 44px; }
     [data-driver-photo] video { max-width: 100% !important; }
 }
+
+/* Shared phone rules: admin, public registration, mobile checklist and tablet workflows. */
+@media (max-width:767px) {
+    *, *::before, *::after { box-sizing:border-box; }
+    body { min-width:0; }
+    main { max-width:100%; }
+    main img, main video, main canvas { max-width:100%; }
+    main input[type=file] { max-width:100%; min-width:0; font-size:14px; }
+    main fieldset { min-width:0; }
+    main .grid-cols-3, main .grid-cols-4, main .grid-cols-5, main .grid-cols-6 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    main form .grid-cols-2, main form .grid-cols-3, main form .grid-cols-4 { grid-template-columns:minmax(0,1fr); }
+    main .col-span-2, main .col-span-3 { grid-column:auto; }
+    main form .flex:not(.items-center):not(.justify-end) { flex-wrap:wrap; }
+    main form label.flex { flex-wrap:nowrap!important; }
+    main .overflow-x-auto { max-width:100%; min-width:0; overscroll-behavior-x:contain; }
+    main .phone-module-header, main .module-title-header, main .policy-header { padding:16px!important; }
+    main .phone-module-header>.flex, main .module-title-header>.flex, main .policy-header>.flex { flex-wrap:wrap; gap:14px!important; }
+    main .phone-module-header [style*="margin-left"], main .module-title-header [style*="margin-left"], main .policy-header [style*="margin-left"] { width:100%; margin-left:0!important; }
+    main .phone-module-header a[style*="width:"], main .module-title-header a[style*="width:"], main .policy-header a[style*="width:"] { width:100%!important; min-height:48px!important; flex:1 1 140px; }
+    .admin-modal-shell { height:calc(100dvh - 16px)!important; }
+    .admin-modal-shell>div:first-child>div { min-width:0; }
+    .admin-modal-shell>div:first-child button { flex-shrink:0; min-width:44px; min-height:44px; }
+    .modal-mode main>div { scroll-padding-bottom:100px; }
+    .modal-mode input,.modal-mode select,.modal-mode textarea { scroll-margin-bottom:110px; }
+    [data-module-navigation] a, [data-module-navigation] button { min-height:44px; }
+    .fleet-shell { padding:16px!important; min-width:0; }
+    .fleet-auth-card { width:100%; min-width:0; padding:22px!important; }
+    .fleet-auth-card input { font-size:16px; }
+    .fleet-auth-card h1 { font-size:28px; }
+    #push-enable,#push-disable,#push-test { width:100%; min-height:48px; }
+}
+@media(max-width:380px) {
+    main .phone-metrics { gap:8px!important; }
+    main .phone-metrics>* { padding:10px!important; }
+    main .grid-cols-2:not(.phone-metrics):not(.cochera-product-fields) { grid-template-columns:minmax(0,1fr); }
+}
+@media(prefers-reduced-motion:reduce) { .admin-depth-card { transition:none!important; } }

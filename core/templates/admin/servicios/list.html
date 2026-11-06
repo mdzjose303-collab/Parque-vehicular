@@ -3,6 +3,24 @@
 {% block content %}
 {% include 'admin/partials/depth_carousel.html' %}
 <style>
+    .service-summary-card {
+        background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 48%, #ffffff 100%) !important;
+        border-color: #93c5fd !important;
+    }
+    .service-summary-card[data-service-status="al_dia"] {
+        background: linear-gradient(135deg, #a7f3d0 0%, #d1fae5 52%, #ecfdf5 100%) !important;
+        border-color: #34d399 !important;
+    }
+    .service-summary-card[data-service-status="atencion"] {
+        background: linear-gradient(135deg, #fed7aa 0%, #ffedd5 52%, #fff7ed 100%) !important;
+        border-color: #fb923c !important;
+    }
+    .service-summary-card[data-service-status="vencido"] {
+        background: linear-gradient(135deg, #fecaca 0%, #fee2e2 52%, #fff1f2 100%) !important;
+        border-color: #f87171 !important;
+    }
+</style>
+<style>
     .service-status-card {
         border-color: #34d399;
         background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
@@ -105,9 +123,9 @@
         <article class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
             <div class="flex items-start justify-between gap-4">
                 <div>
-                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Vigentes</p>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Vehículos</p>
                     <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.vigentes|default:0 }}</p>
-                    <p class="mt-1 text-sm font-semibold text-emerald-600">Ultimo por vehiculo</p>
+                    <p class="mt-1 text-sm font-semibold text-emerald-600">Con servicios registrados</p>
                 </div>
                 <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="m5 13 4 4L19 7"/></svg>
@@ -133,7 +151,7 @@
                 <div>
                     <p class="text-[10px] font-black uppercase tracking-[0.28em] text-slate-500">Historial</p>
                     <p class="mt-4 text-3xl font-black text-neutral-950">{{ metricas.historial|default:0 }}</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-500">Servicios anteriores</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-500">Todos los registros</p>
                 </div>
                 <span class="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-50 text-slate-600 ring-1 ring-slate-200">
                     <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v5l3 2m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg>
@@ -193,13 +211,13 @@
     <section class="space-y-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Servicios vigentes</p>
-                <h2 class="text-2xl font-black text-neutral-950">Ultimo servicio por vehiculo</h2>
+                <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Historial por unidad</p>
+                <h2 class="text-2xl font-black text-neutral-950">Servicios registrados por vehículo</h2>
             </div>
             <span class="w-fit rounded-lg bg-blue-100 px-3 py-2 text-xs font-black text-blue-800 ring-1 ring-blue-300">{{ serviciosVigentes|length }} vigente(s)</span>
         </div>
 
-        <div class="admin-depth-carousel" data-admin-depth-carousel style="--depth-carousel-height: 35rem; --depth-card-top: 48%;">
+        <div class="admin-depth-carousel" data-admin-depth-carousel style="--depth-carousel-height: 25rem; --depth-card-top: 48%;">
             <button type="button" class="admin-depth-control admin-depth-prev" data-admin-depth-prev aria-label="Servicio anterior">
                 <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 19-7-7 7-7"/></svg>
             </button>
@@ -210,7 +228,7 @@
             {% for servicio in serviciosVigentes %}
                 {% include 'admin/servicios/_card.html' %}
             {% empty %}
-                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay servicios vigentes en esta pagina.</div>
+                <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay vehículos con servicios registrados en esta página.</div>
             {% endfor %}
         </div>
     </section>

@@ -1,6 +1,7 @@
+
 services:
 
-  # Base de datos MySQL de pruebas
+  # Contenedor 1: Base de datos MySQL
   db:
     image: mysql:8.0
     restart: unless-stopped
@@ -21,17 +22,20 @@ services:
       retries: 10
       start_period: 30s
 
-  # Sistema Django
+  # Contenedor 2: Django + Gunicorn + notificaciones
   web:
     build: .
     restart: unless-stopped
 
-    command: python manage.py runserver 0.0.0.0:8000
+    command:
+      - supervisord
+      - -n
+      - -c
+      - /etc/supervisor/conf.d/parque-vehicular.conf
 
-    ports:
-      - "127.0.0.1:8000:8000"
+    expose:
+      - "8000"
 
-    # Conservar modelos 3D, fotos y documentos al recrear el contenedor.
     volumes:
       - ./media:/app/media
       - ./private:/app/private
@@ -39,7 +43,7 @@ services:
     env_file:
       - .env
 
-    environment: &django_database
+    environment:
       DB_HOST: db
       DB_PORT: "3306"
       DB_DATABASE: parque_vehicular_pruebas
@@ -50,22 +54,20 @@ services:
       db:
         condition: service_healthy
 
-  # Misma base y clave que web; sigue revisando con las páginas cerradas.
-  notificaciones:
-    build: .
+  # Contenedor 3: Nginx
+  nginx:
+    image: nginx:stable-alpine
     restart: unless-stopped
-    command:
-      - sh
-      - -c
-      - python manage.py configurar_push && exec python manage.py enviar_notificaciones --watch --interval 15
-    env_file:
-      - .env
-    environment: *django_database
+
+    ports:
+      - "127.0.0.1:8000:80"
+
     volumes:
-      - ./private:/app/private
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./media/vehiculos/modelos_3d:/srv/modelos_3d:ro
+
     depends_on:
-      db:
-        condition: service_healthy
+      - web
 
 volumes:
   mysql_datos:

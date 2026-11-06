@@ -9,7 +9,7 @@ from django.db.models import Q, Count, Prefetch, Sum
 from django.db.models.deletion import ProtectedError
 from django.db import transaction
 from django.utils.dateparse import parse_date
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.urls import reverse
@@ -1135,6 +1135,35 @@ def servicio_list(request):
 
     ultimos_por_vehiculo = latest_services_by_vehicle()
     alertas_servicio = service_alerts()
+
+    # El color de la tarjeta por unidad depende exclusivamente de su registro
+    # mas reciente de Motor/Afinacion. Las demas categorias solo forman parte
+    # del historial y de los totales.
+    afinacion_por_vehiculo = {}
+    afinaciones = servicios_qs.filter(categoria=ServicioVehicular.CATEGORIA_MOTOR_AFINACION)
+    for afinacion in afinaciones:
+        if afinacion.vehiculo_id in afinacion_por_vehiculo:
+            continue
+        if afinacion.vencidoPorKilometraje() or afinacion.vencidoPorTiempo():
+            estado = 'vencido'
+        elif afinacion.requiereAtencion():
+            estado = 'atencion'
+        else:
+            estado = 'al_dia'
+        afinacion_por_vehiculo[afinacion.vehiculo_id] = estado
+
+    resumen_por_vehiculo = {
+        item['vehiculo_id']: item
+        for item in servicios_qs.values('vehiculo_id').annotate(
+            total_servicios=Count('id'),
+            total_gasto=Sum('costo_con_iva'),
+        )
+    }
+    for servicio in ultimos_por_vehiculo.values():
+        resumen = resumen_por_vehiculo.get(servicio.vehiculo_id, {})
+        servicio.resumen_total_servicios = resumen.get('total_servicios', 0)
+        servicio.resumen_total_gasto = resumen.get('total_gasto') or Decimal('0')
+        servicio.estado_motor_afinacion = afinacion_por_vehiculo.get(servicio.vehiculo_id, 'sin_afinacion')
     
     vigentes = list(ultimos_por_vehiculo.values())
     paginator = Paginator(vigentes, 15)
@@ -1143,7 +1172,7 @@ def servicio_list(request):
         servicio.es_referencia_vigente = True
     servicios_vigentes = list(servicios)
     servicios_vigentes_total = len(ultimos_por_vehiculo)
-    servicios_historial_total = max(servicios_qs.count() - servicios_vigentes_total, 0)
+    servicios_historial_total = servicios_qs.count()
     
     return render(request, 'admin/servicios/list.html', {
         'servicios': servicios,
@@ -1160,13 +1189,66 @@ def servicio_list(request):
 
 @login_required
 def servicio_historial(request, vehiculo_id):
-    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    vehiculo_base = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    vehiculos = Vehiculo.objects.order_by('nombre_vehiculo', 'placas')
+    try:
+        vehiculo_seleccionado = int(request.GET.get('vehiculo', vehiculo_id))
+    except (TypeError, ValueError):
+        vehiculo_seleccionado = vehiculo_id
+    vehiculo = vehiculos.filter(pk=vehiculo_seleccionado).first() or vehiculo_base
+    vehiculo_seleccionado = vehiculo.pk
     registros = ServicioVehicular.objects.filter(vehiculo=vehiculo).order_by('-fecha_servicio_realizado', '-id')
     ultimo = registros.first()
-    anteriores = registros.exclude(pk=ultimo.pk) if ultimo else registros.none()
+    anteriores = registros
+
+    anios = list(
+        anteriores.exclude(fecha_servicio_realizado__isnull=True)
+        .dates('fecha_servicio_realizado', 'year', order='DESC')
+    )
+    anios = [fecha.year for fecha in anios]
+    anio = request.GET.get('anio', '').strip()
+    mes = request.GET.get('mes', '').strip()
+    try:
+        anio_seleccionado = int(anio) if anio else None
+    except (TypeError, ValueError):
+        anio_seleccionado = None
+    try:
+        mes_seleccionado = int(mes) if mes else None
+    except (TypeError, ValueError):
+        mes_seleccionado = None
+
+    if anio_seleccionado not in anios:
+        anio_seleccionado = None
+    if mes_seleccionado not in range(1, 13):
+        mes_seleccionado = None
+
+    filtrados = anteriores
+    if anio_seleccionado:
+        filtrados = filtrados.filter(fecha_servicio_realizado__year=anio_seleccionado)
+    if mes_seleccionado:
+        filtrados = filtrados.filter(fecha_servicio_realizado__month=mes_seleccionado)
+
+    resumen = filtrados.aggregate(total_servicios=Count('id'), total_gasto=Sum('costo_con_iva'))
+    filtros_query = urlencode({
+        key: value for key, value in (
+            ('anio', anio_seleccionado), ('mes', mes_seleccionado),
+            ('vehiculo', vehiculo_seleccionado),
+        ) if value
+    })
     return render(request, 'admin/servicios/historial.html', {
         'vehiculo': vehiculo, 'ultimo': ultimo,
-        'historial': Paginator(anteriores, 15).get_page(request.GET.get('page')),
+        'historial': Paginator(filtrados, 15).get_page(request.GET.get('page')),
+        'anios': anios,
+        'meses': list(enumerate((
+            'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+            'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
+        ), 1)),
+        'anio_seleccionado': anio_seleccionado,
+        'mes_seleccionado': mes_seleccionado,
+        'vehiculos': vehiculos,
+        'vehiculo_seleccionado': vehiculo_seleccionado,
+        'resumen_periodo': resumen,
+        'filtros_query': filtros_query,
     })
 
 
@@ -1723,6 +1805,57 @@ def tag_delete(request, id):
                 messages.success(request, f'{nombre} fue eliminado correctamente.')
     except ProtectedError:
         messages.error(request, 'El TAG tiene operaciones registradas y no puede eliminarse.')
+    return redirect('app_admin:recursos_viaje')
+
+
+@login_required
+@require_POST
+def tarjeta_gasolina_delete(request, id):
+    if not request.user.tiene_modulo('RECURSOS_VIAJE'):
+        return HttpResponseForbidden('No tienes permiso para eliminar tarjetas de gasolina.')
+    try:
+        with transaction.atomic():
+            tarjeta = get_object_or_404(TarjetaGasolina.objects.select_for_update(), pk=id)
+            if tarjeta.estado != 'DISPONIBLE':
+                messages.error(request, 'No se puede eliminar una tarjeta de gasolina en uso.')
+            elif tarjeta.operaciones.exists():
+                messages.error(request, 'No se puede eliminar una tarjeta con operaciones registradas.')
+            else:
+                nombre = tarjeta.nombre
+                tarjeta.delete()
+                messages.success(request, f'{nombre} fue eliminada correctamente.')
+    except ProtectedError:
+        messages.error(request, 'La tarjeta tiene operaciones registradas y no puede eliminarse.')
+    return redirect('app_admin:recursos_viaje')
+
+
+@login_required
+@require_POST
+def tarjeta_gasolina_devolver(request, id):
+    if not request.user.tiene_modulo('RECURSOS_VIAJE'):
+        return HttpResponseForbidden('No tienes permiso para liberar tarjetas de gasolina.')
+    with transaction.atomic():
+        tarjeta = get_object_or_404(TarjetaGasolina.objects.select_for_update(), pk=id)
+        if tarjeta.estado == 'DISPONIBLE':
+            messages.info(request, f'{tarjeta.nombre} ya se encuentra disponible.')
+            return redirect('app_admin:recursos_viaje')
+
+        operacion = (
+            tarjeta.operaciones.select_for_update()
+            .filter(tarjeta_gasolina_devuelta=False)
+            .order_by('-id')
+            .first()
+        )
+        if operacion:
+            operacion.tarjeta_gasolina_devuelta = True
+            operacion.tarjeta_gasolina_devuelta_en = timezone.now()
+            operacion.save(update_fields=[
+                'tarjeta_gasolina_devuelta', 'tarjeta_gasolina_devuelta_en',
+            ])
+
+        tarjeta.estado = 'DISPONIBLE'
+        tarjeta.save(update_fields=['estado', 'updated_at'])
+        messages.success(request, f'{tarjeta.nombre} fue marcada como devuelta y ya está disponible.')
     return redirect('app_admin:recursos_viaje')
 
 

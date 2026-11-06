@@ -61,6 +61,86 @@ class ServiceCategoryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'data-admin-full-page')
 
+    def test_vehicle_history_filters_by_month_and_year_and_sums_period(self):
+        ServicioVehicular.objects.create(
+            vehiculo=self.first, categoria='FRENOS',
+            fecha_servicio_realizado=date(2026, 2, 10), costo_con_iva=Decimal('300.00'),
+        )
+        ServicioVehicular.objects.create(
+            vehiculo=self.first, categoria='ELECTRICO',
+            fecha_servicio_realizado=date(2026, 3, 10), costo_con_iva=Decimal('900.00'),
+        )
+
+        response = self.client.get(
+            reverse('app_admin:servicio_historial', args=[self.first.id]),
+            {'anio': '2026', 'mes': '1', 'modal': '1'},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['anio_seleccionado'], 2026)
+        self.assertEqual(response.context['mes_seleccionado'], 1)
+        self.assertEqual(response.context['resumen_periodo']['total_servicios'], 1)
+        self.assertEqual(response.context['resumen_periodo']['total_gasto'], Decimal('1200.00'))
+        self.assertContains(response, 'Aplicar filtros')
+        self.assertContains(response, '$1200.00')
+        self.assertContains(response, '10/01/2026')
+        self.assertNotContains(response, '10/02/2026')
+
+    def test_vehicle_history_can_switch_vehicle_from_filter(self):
+        response = self.client.get(
+            reverse('app_admin:servicio_historial', args=[self.first.id]),
+            {'vehiculo': self.second.id},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['vehiculo'].id, self.second.id)
+        self.assertEqual(response.context['vehiculo_seleccionado'], self.second.id)
+        self.assertContains(response, 'CAT-002')
+        self.assertContains(response, 'Vehículo')
+
+    def test_vehicle_card_is_summary_and_history_contains_every_service(self):
+        list_response = self.client.get(reverse('app_admin:servicios_list'))
+        self.assertEqual(list_response.status_code, 200)
+        self.assertContains(list_response, 'Servicios registrados por vehículo')
+        self.assertContains(list_response, 'Ver historial')
+        self.assertContains(list_response, 'Editar')
+        servicio_tarjeta = ServicioVehicular.objects.filter(vehiculo=self.first).latest(
+            'fecha_servicio_realizado', 'id'
+        )
+        self.assertContains(
+            list_response,
+            reverse('app_admin:servicio_edit', args=[servicio_tarjeta.id]),
+        )
+        self.assertNotContains(list_response, 'Último servicio por vehículo')
+
+        history_response = self.client.get(
+            reverse('app_admin:servicio_historial', args=[self.first.id]),
+        )
+        self.assertEqual(history_response.context['resumen_periodo']['total_servicios'], 1)
+        self.assertContains(history_response, '10/01/2026')
+
+    def test_vehicle_card_color_only_uses_latest_motor_service_status(self):
+        motor = ServicioVehicular.objects.create(
+            vehiculo=self.first,
+            categoria='MOTOR_AFINACION',
+            fecha_servicio_realizado=date(2026, 3, 1),
+            proximo_servicio_km=50000,
+            proximo_servicio_fecha=date(2027, 12, 1),
+        )
+        ServicioVehicular.objects.create(
+            vehiculo=self.first,
+            categoria='LLANTAS',
+            fecha_servicio_realizado=date(2026, 4, 1),
+        )
+        with patch.object(ServicioVehicular, 'requiereAtencion', autospec=True) as requiere:
+            requiere.side_effect = lambda servicio: servicio.pk == motor.pk
+            response = self.client.get(reverse('app_admin:servicios_list'))
+
+        tarjetas = {item.vehiculo_id: item for item in response.context['serviciosVigentes']}
+        self.assertEqual(tarjetas[self.first.id].estado_motor_afinacion, 'atencion')
+        self.assertEqual(tarjetas[self.second.id].estado_motor_afinacion, 'sin_afinacion')
+        self.assertContains(response, 'data-service-status="atencion"')
+        self.assertContains(response, 'data-service-status="sin_afinacion"')
+
     def test_category_is_required_and_saved(self):
         url = reverse('app_admin:servicio_create')
         response = self.client.post(url, {'vehiculo_id': self.first.id, 'fecha_servicio_realizado': '2026-03-01'})

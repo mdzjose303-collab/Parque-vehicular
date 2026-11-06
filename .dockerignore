@@ -28,6 +28,11 @@ tmp/
 output/
 private/
 
+# Archivos persistentes montados como volúmenes y copias de entrega
+media/
+staticfiles/
+Parque_Vehicular_Entrega/
+
 # Base de datos SQLite local
 db.sqlite3
 

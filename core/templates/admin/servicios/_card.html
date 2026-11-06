@@ -1,68 +1,43 @@
-<article id="servicio-{{ servicio.id }}"
-         class="service-status-card admin-depth-card scroll-mt-24 overflow-hidden rounded-xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
-         data-current="{{ servicio.es_referencia_vigente|yesno:'true,false' }}"
-         data-overdue-km="{{ servicio.vencidoPorKilometraje|yesno:'true,false' }}"
-         data-overdue-time="{{ servicio.vencidoPorTiempo|yesno:'true,false' }}"
-         data-attention="{{ servicio.requiereAtencion|yesno:'true,false' }}">
+<article id="vehiculo-servicios-{{ servicio.vehiculo_id }}"
+         data-service-status="{{ servicio.estado_motor_afinacion }}"
+         class="service-summary-card admin-depth-card scroll-mt-24 overflow-hidden rounded-xl border shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
     <div class="p-5">
         <div class="flex items-start justify-between gap-4">
             <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.24em] text-neutral-500">Vehiculo</p>
-                <h2 class="mt-1 text-xl font-black text-neutral-950">{{ servicio.vehiculo.nombre_vehiculo|default:servicio.vehiculo.placas }}</h2>
+                <p class="text-[10px] font-black uppercase tracking-[0.24em] text-neutral-500">Vehículo</p>
+                <h2 class="mt-1 text-2xl font-black text-neutral-950">{{ servicio.vehiculo.nombre_vehiculo|default:servicio.vehiculo.placas }}</h2>
                 <p class="mt-1 text-sm font-semibold text-slate-500">{{ servicio.vehiculo.placas }}</p>
-                <span class="mt-2 inline-flex rounded-lg bg-blue-100 px-2.5 py-1 text-xs font-black text-blue-800 ring-1 ring-blue-200">{{ servicio.get_categoria_display }}</span>
             </div>
-            {% if not servicio.es_referencia_vigente %}
-                <span class="rounded-lg bg-slate-100 px-3 py-1 text-xs font-black text-slate-600 ring-1 ring-slate-300">Historial</span>
-            {% elif servicio.vencidoPorKilometraje or servicio.vencidoPorTiempo %}
-                <span class="rounded-lg bg-red-100 px-3 py-1 text-xs font-black text-red-700 ring-1 ring-red-300">Vencido</span>
-            {% elif servicio.requiereAtencion %}
-                <span class="rounded-lg bg-amber-100 px-3 py-1 text-xs font-black text-amber-700 ring-1 ring-amber-300">Atencion</span>
-            {% else %}
-                <span class="rounded-lg bg-emerald-100 px-3 py-1 text-xs font-black text-emerald-700 ring-1 ring-emerald-300">Al dia</span>
-            {% endif %}
+            <span class="rounded-lg bg-blue-100 px-3 py-1.5 text-xs font-black text-blue-800 ring-1 ring-blue-300">
+                {{ servicio.resumen_total_servicios }} servicio{{ servicio.resumen_total_servicios|pluralize }}
+            </span>
         </div>
 
         <div class="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2">
-            <div class="service-status-detail rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
-                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Realizado</p>
-                <p class="mt-2 text-lg font-black text-neutral-950">{{ servicio.fecha_servicio_realizado|date:'d/m/Y'|default:'-' }}</p>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-4 shadow-sm">
+                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Servicios registrados</p>
+                <p class="mt-2 text-2xl font-black text-neutral-950">{{ servicio.resumen_total_servicios }}</p>
             </div>
-            <div class="service-status-detail rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
-                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Kilometraje</p>
-                <p class="mt-2 text-lg font-black text-neutral-950">{{ servicio.kilometraje|default:'-' }}</p>
-            </div>
-            {% if servicio.esAfinacion %}<div class="service-status-detail rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
-                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Proximo km</p>
-                <p class="mt-2 text-lg font-black text-neutral-950">{{ servicio.proximo_servicio_km|default:'Sin registro' }}</p>
-            </div>
-            <div class="service-status-detail rounded-lg border p-4 shadow-sm ring-1 ring-white/70">
-                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Proxima fecha</p>
-                <p class="mt-2 text-lg font-black text-neutral-950">{{ servicio.proximo_servicio_fecha|date:'d/m/Y'|default:'Sin registro' }}</p>
-            </div>{% endif %}
-            <div class="rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-sm ring-1 ring-white/70 sm:col-span-2">
-                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Servicio realizado</p>
-                <p class="mt-2 font-black text-neutral-950">{{ servicio.servicio_realizado_reportado|default:servicio.servicio_mecanico|default:'Sin descripcion' }}</p>
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+                <p class="text-[10px] font-black uppercase tracking-[0.18em] text-emerald-700">Gasto acumulado con IVA</p>
+                <p class="mt-2 text-2xl font-black text-neutral-950">${{ servicio.resumen_total_gasto|floatformat:2 }}</p>
             </div>
         </div>
 
-        {% if not capturaServiciosRestringida %}<div class="admin-depth-actions mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4 transition">
-            
-
-            <a href="{% url 'app_admin:servicio_detail' servicio.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Mostrar detalles</a>
-            {% if servicio.es_referencia_vigente %}
-                <a href="{% url 'app_admin:servicio_edit' servicio.id %}" class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a>
-                <form method="post" action="{% url 'app_admin:servicio_delete' servicio.id %}" onsubmit="return confirm('Eliminar servicio?')">
-                    {% csrf_token %}
-                    <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar</button>
-                </form>
-            {% else %}
-                <span class="rounded-lg bg-slate-100 px-4 py-2 text-sm font-black text-slate-600 ring-1 ring-slate-200">Registro historico</span>
-                {% if servicio.siguiente_servicio %}
-                    <a href="{% url 'app_admin:servicio_siguiente_historial' servicio.id %}{% if request.GET.modal == '1' %}?modal=1{% endif %}" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200 transition hover:bg-blue-100">Siguiente servicio</a>
-                {% endif %}
-            {% endif %}
-        </div>{% endif %}
+        {% if not capturaServiciosRestringida %}
+        <div class="admin-depth-actions mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-200 pt-4 transition">
+            <a href="{% url 'app_admin:servicio_edit' servicio.id %}"
+               class="rounded-lg px-5 py-2.5 text-sm font-black transition"
+               style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">
+                Editar
+            </a>
+            <a href="{% url 'app_admin:servicio_historial' servicio.vehiculo_id %}"
+               data-admin-modal data-admin-modal-title="Historial de servicios"
+               class="rounded-lg px-5 py-2.5 text-sm font-black transition"
+               style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">
+                Ver historial
+            </a>
+        </div>
+        {% endif %}
     </div>
 </article>
-

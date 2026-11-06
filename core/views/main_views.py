@@ -51,7 +51,7 @@ def dashboard(request):
     ).count()
     
     # Últimas operaciones realizadas
-    ultimas_operaciones = OperacionVehicular.objects.select_related('vehiculo').order_by('-id')[:5]
+    ultimas_operaciones = OperacionVehicular.objects.select_related('vehiculo').order_by('-id')[:15]
     vehiculos_en_operacion = (
         OperacionVehicular.objects
         .filter(estado='ABIERTA')

@@ -13,6 +13,7 @@ class RoleAccessMiddleware:
         ('/admin/verificaciones-vehiculares/', 'VERIFICACIONES'),
         ('/admin/rutas-casetas/', 'RUTAS_CASETAS'),
         ('/admin/recursos-viaje/', 'RECURSOS_VIAJE'),
+        ('/admin/jaula-cochera/', 'JAULA_COCHERA'),
         ('/admin/vehiculos/', 'VEHICULOS'),
         ('/tablet/', 'TABLET'),
         ('/mobile/', 'MOBILE'),

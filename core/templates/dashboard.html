@@ -195,7 +195,7 @@
                                     {% endif %}
                                 </td>
                                 <td class="px-5 py-4">
-                                    <span class="rounded-md px-2 py-1 text-xs font-black {% if op.estado == 'ABIERTA' %}bg-blue-100 text-blue-800{% elif op.estado == 'CERRADA' %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ op.estado }}</span>
+                                    <span class="rounded-md px-2 py-1 text-xs font-black {% if op.estado == 'ABIERTA' %}bg-blue-100 text-blue-800{% elif op.estado == 'CANCELADA' %}bg-rose-100 text-rose-800{% elif op.estado == 'CERRADA' %}bg-emerald-50 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ op.estado }}</span>
                                 </td>
                             </tr>
                         {% empty %}

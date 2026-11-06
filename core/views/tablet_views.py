@@ -1108,6 +1108,7 @@ def finalizar_uso(request, vehiculo_id):
         messages.error(request, f'Error al registrar la salida: {e}')
         return redirect('tablet:vehiculos')
 
+    request.session['tablet_salida_cancelable'] = operacion.pk
     del request.session['tablet_operacion']
 
     return redirect('tablet:confirmacion', operacion_id=operacion.pk)
@@ -1322,6 +1323,7 @@ def registrar_salida(request, vehiculo_id):
         messages.error(request, f'Error al registrar la salida: {e}')
         return redirect('tablet:checklist', vehiculo_id=vehiculo_id)
 
+    request.session['tablet_salida_cancelable'] = operacion.pk
     del request.session['tablet_operacion']
 
     return redirect('tablet:confirmacion', operacion_id=operacion.pk)
@@ -1340,12 +1342,17 @@ def confirmacion(request, operacion_id):
         OperacionVehicular.objects.select_related('vehiculo').prefetch_related('evidencias'),
         pk=operacion_id,
     )
+    if operacion.estado != 'ABIERTA':
+        return redirect('tablet:vehiculos')
     mobile_checklist_url = request.build_absolute_uri(
         reverse('mobile:checklist', kwargs={'token': operacion.mobile_checklist_token})
     )
     return render(request, 'tablet/confirmacion.html', {
         'operacion': operacion,
         'mobile_checklist_url': mobile_checklist_url,
+        'puede_cancelar_salida': (request.session.get('tablet_salida_cancelable') == operacion.pk
+                                  and not operacion.mobile_checklist_completed_at
+                                  and not operacion.checklist_salida_id),
     })
 
 
@@ -1567,3 +1574,40 @@ def cancelar(request):
         del request.session['tablet_operacion']
     return redirect('tablet:vehiculos')
 
+
+
+@require_POST
+def cancelar_salida(request, operacion_id):
+    """Cancela la reserva pendiente desde la misma tablet que la creó."""
+    from django.db import transaction
+    if request.session.get('tablet_salida_cancelable') != operacion_id:
+        from django.http import HttpResponseForbidden
+        return HttpResponseForbidden('Esta salida no pertenece a esta sesión de tablet.')
+    with transaction.atomic():
+        referencia = get_object_or_404(OperacionVehicular, pk=operacion_id)
+        unidad = Vehiculo.objects.select_for_update().get(pk=referencia.vehiculo_id)
+        operacion = OperacionVehicular.objects.select_for_update().get(pk=operacion_id)
+        if (operacion.estado != 'ABIERTA' or operacion.mobile_checklist_completed_at
+                or operacion.checklist_salida_id):
+            messages.error(request, 'La salida ya no está pendiente y no se puede cancelar desde esta pantalla.')
+            return redirect('tablet:vehiculos')
+        operacion.estado = 'CANCELADA'
+        operacion.mobile_checklist_token = None
+        operacion.mobile_checklist_code = None
+        operacion.mobile_regreso_token = None
+        operacion.mobile_regreso_code = None
+        operacion.save(update_fields=['estado', 'mobile_checklist_token', 'mobile_checklist_code',
+                                     'mobile_regreso_token', 'mobile_regreso_code', 'updated_at'])
+        if unidad.estado == 'EN_USO' and not unidad.operaciones_vehiculares.filter(estado='ABIERTA').exists():
+            unidad.estado = 'DISPONIBLE'
+            unidad.save(update_fields=['estado'])
+        for model, resource_id in ((TagVehicular, operacion.tag_id),
+                                   (TarjetaGasolina, operacion.tarjeta_gasolina_id)):
+            if resource_id:
+                resource = model.objects.select_for_update().get(pk=resource_id)
+                if resource.estado == 'EN_USO' and not resource.operaciones.filter(estado='ABIERTA').exists():
+                    resource.estado = 'DISPONIBLE'
+                    resource.save(update_fields=['estado'])
+    request.session.pop('tablet_salida_cancelable', None)
+    messages.success(request, 'Salida cancelada. El vehículo y sus recursos quedaron disponibles.')
+    return redirect('tablet:vehiculos')

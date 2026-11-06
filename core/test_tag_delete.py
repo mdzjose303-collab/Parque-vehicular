@@ -1,6 +1,6 @@
 from django.test import TestCase, Client
 from django.urls import reverse
-from core.models import User, TagVehicular, Empresa, Vehiculo, OperacionVehicular
+from core.models import User, TagVehicular, TarjetaGasolina, Empresa, Vehiculo, OperacionVehicular
 
 
 class TagDeleteTests(TestCase):
@@ -42,3 +42,57 @@ class TagDeleteTests(TestCase):
         client.force_login(self.user)
         self.assertEqual(client.post(self.url).status_code, 403)
         self.assertTrue(TagVehicular.objects.filter(pk=self.tag.pk).exists())
+
+
+class FuelCardDeleteTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username='fuel-card-manager', rol='ADMIN_TAGS_TARJETAS')
+        self.client.force_login(self.user)
+        self.card = TarjetaGasolina.objects.create(nombre='GASOLINA PRUEBA')
+        self.url = reverse('app_admin:tarjeta_gasolina_delete', args=[self.card.pk])
+
+    def test_unused_card_is_deleted(self):
+        self.assertEqual(self.client.post(self.url).status_code, 302)
+        self.assertFalse(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+
+    def test_card_in_use_is_preserved(self):
+        self.card.estado = 'EN_USO'
+        self.card.save(update_fields=['estado'])
+        self.client.post(self.url)
+        self.assertTrue(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+
+    def test_historical_operation_prevents_card_deletion(self):
+        company = Empresa.objects.create(nombre='Empresa tarjeta')
+        vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='CARD-1')
+        OperacionVehicular.objects.create(
+            vehiculo=vehicle, tarjeta_gasolina=self.card,
+            tipo_movimiento='MANUAL', estado='CERRADA',
+        )
+        self.client.post(self.url)
+        self.assertTrue(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+
+    def test_get_cannot_delete_card(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.assertTrue(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+
+    def test_admin_can_mark_unreturned_card_as_returned(self):
+        company = Empresa.objects.create(nombre='Empresa devolución')
+        vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='RETURN-1')
+        operation = OperacionVehicular.objects.create(
+            vehiculo=vehicle, tarjeta_gasolina=self.card,
+            tarjeta_gasolina_llevada=True, tarjeta_gasolina_devuelta=False,
+            tipo_movimiento='MANUAL', estado='CERRADA',
+        )
+        self.card.estado = 'EN_USO'
+        self.card.save(update_fields=['estado'])
+
+        response = self.client.post(
+            reverse('app_admin:tarjeta_gasolina_devolver', args=[self.card.pk])
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.card.refresh_from_db()
+        operation.refresh_from_db()
+        self.assertEqual(self.card.estado, 'DISPONIBLE')
+        self.assertTrue(operation.tarjeta_gasolina_devuelta)
+        self.assertIsNotNone(operation.tarjeta_gasolina_devuelta_en)

@@ -1,0 +1,70 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+{% include 'admin/cochera/_styles.html' %}
+<div class="cochera-page mx-auto max-w-7xl space-y-6">
+<section class="cochera-header module-title-header rounded-xl p-6 sm:p-8">
+    <div class="flex flex-wrap items-center justify-between gap-6">
+        <div>
+            <p class="text-[10px] font-black uppercase tracking-[.18em] text-blue-700" style="color:#1d4ed8;">Inventario jaula cochera</p>
+            <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Jaula cochera</h1>
+            <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">Herramientas y consumibles para los vehículos.</p>
+        </div>
+        <div class="flex flex-wrap items-stretch justify-end gap-3" style="margin-left:auto;">
+            <a href="{% url 'app_admin:cochera' %}?crear=1" data-admin-modal data-admin-modal-title="Alta de artículo"
+               class="cochera-add inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 text-sm font-black text-white shadow-lg shadow-blue-300 transition hover:bg-blue-700"
+               style="flex-shrink:0;width:12rem;min-height:6.5rem;">
+                <span class="text-lg leading-none">+</span> Nuevo artículo
+            </a>
+        </div>
+    </div>
+</section>
+{% for message in messages %}<p role="status" class="rounded-xl border bg-white p-4">{{ message }}</p>{% endfor %}
+<div class="cochera-grid">
+{% for articulo in articulos %}<article class="cochera-card cochera-product {% if not articulo.activo %}baja{% elif articulo.ocupadas %}ocupado{% endif %}">
+<header class="cochera-product-head">
+<div><h2>{{ articulo.nombre }}</h2><p>{{ articulo.get_tipo_display }}</p></div>
+<span class="cochera-status">{% if not articulo.activo %}De baja{% elif articulo.ocupadas %}Ocupado{% elif not articulo.disponibles %}Sin existencias{% else %}Disponible{% endif %}</span>
+</header>
+<div class="cochera-product-fields">
+<div><span>Disponibles</span><strong>{{ articulo.disponibles|floatformat:'-2' }} {{ articulo.unidad_mostrada }}</strong></div>
+<div><span>Existencias</span><strong>{{ articulo.existencias|floatformat:'-2' }} {{ articulo.unidad_mostrada }}</strong></div>
+</div>
+{% if articulo.descripcion %}<p class="cochera-description">{{ articulo.descripcion }}</p>{% endif %}
+<div class="cochera-product-actions">
+{% if articulo.tipo != 'CONSUMIBLE' or articulo.existencias > 0 %}<a class="cochera-btn" href="?editar={{ articulo.id }}" data-admin-modal data-admin-modal-title="Editar artículo">Editar</a>{% endif %}
+<form method="post">{% csrf_token %}
+<input type="hidden" name="articulo_id" value="{{ articulo.id }}"><input type="hidden" name="accion" value="eliminar">
+<button type="button" class="cochera-btn cochera-danger" onclick="document.getElementById('eliminar-articulo-{{ articulo.id }}').showModal()">Eliminar</button>
+<dialog id="eliminar-articulo-{{ articulo.id }}" class="cochera-delete-dialog" aria-labelledby="eliminar-titulo-{{ articulo.id }}">
+<h3 id="eliminar-titulo-{{ articulo.id }}">¿Eliminar este artículo?</h3>
+<p><strong>{{ articulo.nombre }}</strong> se retirará del inventario. Su historial de uso se conservará.</p>
+<div class="cochera-delete-actions">
+<button type="button" class="cochera-btn" autofocus onclick="this.closest('dialog').close()">Cancelar</button>
+<button type="button" class="cochera-btn cochera-danger" onclick="this.disabled=true;this.form.requestSubmit()">Sí, eliminar</button>
+</div>
+</dialog>
+</form>
+</div>
+{% if articulo.activo and articulo.disponibles %}<details class="mt-3 cochera-form"><summary class="cochera-btn">Dar uso</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accion" value="usar"><input type="hidden" name="articulo_id" value="{{ articulo.id }}"><label>¿Para qué vehículo?<select name="vehiculo" required><option value="">Selecciona un vehículo</option>{% for vehiculo in vehiculos %}<option value="{{ vehiculo.id }}">{{ vehiculo.placas }} · {{ vehiculo.nombre_vehiculo|default:vehiculo.marca }}</option>{% endfor %}</select></label><label>Cantidad ({{ articulo.unidad_mostrada }})<input type="text" name="cantidad" inputmode="decimal" value="1" placeholder="Ej. 0.5, 1/2 o 1 1/2" required></label><small>Disponible: {{ articulo.disponibles|floatformat:'-2' }} {{ articulo.unidad_mostrada }}.</small><label>Imagen de salida<input type="file" name="imagen_salida" accept="image/*" capture="environment" required><small>Una sola imagen del artículo al salir.</small></label><button class="cochera-btn">Confirmar uso</button></form></details>{% endif %}
+{% for uso in articulo.prestamos %}<div class="mt-3 rounded-xl border border-blue-300 bg-white p-3"><p class="font-black">{{ uso.vehiculo.placas }} · {{ uso.vehiculo.nombre_vehiculo }}</p><p>{{ uso.cantidad|floatformat:'-2' }} {{ articulo.unidad_mostrada }} · {{ uso.iniciado_en|date:'d/m/Y H:i' }}</p>{% if uso.imagen_salida %}<a href="{{ uso.imagen_salida.url }}" target="_blank" rel="noopener" class="cochera-photo-link">Ver imagen de salida</a>{% endif %}<form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accion" value="devolver"><input type="hidden" name="articulo_id" value="{{ articulo.id }}"><input type="hidden" name="uso_id" value="{{ uso.id }}"><label class="cochera-form">Imagen de entrada<input type="file" name="imagen_entrada" accept="image/*" capture="environment" required><small>Una sola imagen de la herramienta devuelta.</small></label><button class="cochera-btn">Registrar devolución</button></form></div>{% endfor %}
+</article>{% empty %}<p class="cochera-card">Todavía no hay artículos. Registra el primero en Alta de artículo.</p>{% endfor %}</div>
+<section class="cochera-card" style="overflow-x:auto">
+<h2 class="text-2xl font-black">Últimos usos</h2>
+<table class="cochera-table"><thead><tr><th>Artículo</th><th>Vehículo</th><th>Cantidad</th><th>Registró</th><th>Salida</th><th>Entrada</th><th>Estado</th></tr></thead><tbody>
+{% for uso in historial %}<tr>
+<td data-label="Artículo">{{ uso.articulo.nombre }}</td>
+<td data-label="Vehículo">{{ uso.vehiculo.placas }}</td>
+<td data-label="Cantidad">{{ uso.cantidad|floatformat:'-2' }} {{ uso.articulo.unidad_mostrada }}{% if uso.articulo.tipo == 'CONSUMIBLE' and uso.devuelto_en %}<small class="cochera-quantity-detail">Consumido: {{ uso.cantidad_consumida|floatformat:'-2' }} · Regresó: {{ uso.cantidad_devuelta|floatformat:'-2' }}</small>{% endif %}</td>
+<td data-label="Registró">{{ uso.usuario.username }}</td>
+<td data-label="Salida"><span class="cochera-movement-date">{{ uso.iniciado_en|date:'d/m/Y H:i' }}</span>{% if uso.imagen_salida %}<a href="{{ uso.imagen_salida.url }}" target="_blank" rel="noopener" class="cochera-photo-link"><img src="{{ uso.imagen_salida.url }}" alt="Salida de {{ uso.articulo.nombre }}" loading="lazy">Ver salida</a>{% else %}<span class="cochera-photo-missing">Sin imagen</span>{% endif %}</td>
+<td data-label="Entrada">
+{% if uso.articulo.tipo == 'CONSUMIBLE' %}
+    {% if uso.devuelto_en %}<span class="cochera-movement-date">{{ uso.devuelto_en|date:'d/m/Y H:i' }}</span>{% if uso.imagen_entrada %}<a href="{{ uso.imagen_entrada.url }}" target="_blank" rel="noopener" class="cochera-photo-link"><img src="{{ uso.imagen_entrada.url }}" alt="Entrada de {{ uso.articulo.nombre }}" loading="lazy">Ver entrada</a>{% else %}<span class="cochera-photo-missing">Sin imagen</span>{% endif %}
+    {% else %}<details class="cochera-return-form"><summary class="cochera-btn">Registrar sobrante</summary><form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="accion" value="devolver_consumible"><input type="hidden" name="articulo_id" value="{{ uso.articulo_id }}"><input type="hidden" name="uso_id" value="{{ uso.id }}"><label>Cantidad devuelta<input type="text" name="cantidad_devuelta" inputmode="decimal" value="0" placeholder="Ej. 0, 0.5 o 1/2" required></label><small>Escribe 0 si no regresó nada.</small><label>Imagen de entrada<input type="file" name="imagen_entrada" accept="image/*" capture="environment" required></label><small>La imagen es obligatoria aunque no haya quedado sobrante.</small><button class="cochera-btn">Guardar sobrante</button></form></details>{% endif %}
+{% elif uso.devuelto_en %}<span class="cochera-movement-date">{{ uso.devuelto_en|date:'d/m/Y H:i' }}</span>{% if uso.imagen_entrada %}<a href="{{ uso.imagen_entrada.url }}" target="_blank" rel="noopener" class="cochera-photo-link"><img src="{{ uso.imagen_entrada.url }}" alt="Entrada de {{ uso.articulo.nombre }}" loading="lazy">Ver entrada</a>{% else %}<span class="cochera-photo-missing">Sin imagen</span>{% endif %}{% else %}Pendiente{% endif %}
+</td>
+<td data-label="Estado">{% if uso.articulo.tipo == 'CONSUMIBLE' and uso.devuelto_en %}{% if uso.cantidad_devuelta == uso.cantidad %}<span class="cochera-status-pill is-returned">Devuelto completo</span>{% elif uso.cantidad_devuelta %}<span class="cochera-status-pill is-partial">Devuelto parcialmente</span>{% else %}<span class="cochera-status-pill is-consumed">Consumido</span>{% endif %}{% elif uso.articulo.tipo == 'CONSUMIBLE' %}<span class="cochera-status-pill is-consumed">Consumido</span>{% elif uso.devuelto_en %}<span class="cochera-status-pill is-returned">Devuelto</span>{% else %}<span class="cochera-status-pill is-used">Ocupado</span>{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="7">Sin usos registrados.</td></tr>{% endfor %}
+</tbody></table></section>
+</div>
+{% endblock %}

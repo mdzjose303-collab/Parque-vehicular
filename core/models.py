@@ -53,6 +53,7 @@ class User(AbstractUser):
         ('VERIFICACIONES', 'Verificación vehicular'),
         ('RUTAS_CASETAS', 'Rutas y casetas'),
         ('RECURSOS_VIAJE', 'TAGs y tarjetas de gasolina'),
+        ('JAULA_COCHERA', 'Jaula cochera'),
         ('MOBILE', 'Mobile'),
         ('TABLET', 'Tablet'),
         ('USUARIOS', 'Administración de usuarios'),
@@ -116,6 +117,7 @@ class User(AbstractUser):
             ('VERIFICACIONES', 'app_admin:verificaciones_list'),
             ('RUTAS_CASETAS', 'app_admin:rutas_casetas_list'),
             ('RECURSOS_VIAJE', 'app_admin:recursos_viaje'),
+            ('JAULA_COCHERA', 'app_admin:cochera'),
             ('MOBILE', 'mobile:codigo'),
             ('TABLET', 'tablet:vehiculos'),
             ('USUARIOS', 'usuarios_list'),
@@ -846,3 +848,47 @@ from .push_models import PushSubscription, PushAlert, PushDelivery  # noqa: E402
 
 
 
+
+
+class ArticuloCochera(models.Model):
+    nombre = models.CharField(max_length=150)
+    tipo = models.CharField(max_length=15, choices=[('HERRAMIENTA', 'Herramienta'), ('CONSUMIBLE', 'Consumible')])
+    unidad = models.CharField(max_length=30, default='pieza')
+    existencias = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    activo = models.BooleanField(default=True)
+    descripcion = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['nombre', 'id']
+
+    @property
+    def unidad_mostrada(self):
+        normalizada = (self.unidad or '').strip().lower()
+        if normalizada in ('botella', 'botellas', 'galon', 'galones', 'galón'):
+            return f'L {self.unidad}'
+        return self.unidad
+
+
+class UsoCochera(models.Model):
+    articulo = models.ForeignKey(ArticuloCochera, on_delete=models.PROTECT, related_name='usos')
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='usos_cochera')
+    cantidad = models.DecimalField(max_digits=10, decimal_places=2, default=1)
+    cantidad_devuelta = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    usuario = models.ForeignKey(User, on_delete=models.PROTECT)
+    iniciado_en = models.DateTimeField(auto_now_add=True)
+    devuelto_en = models.DateTimeField(null=True, blank=True)
+    imagen_salida = models.FileField(
+        upload_to='cochera/salidas/%Y/%m/', null=True, blank=True,
+        validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'webp', 'heic'])],
+    )
+    imagen_entrada = models.FileField(
+        upload_to='cochera/entradas/%Y/%m/', null=True, blank=True,
+        validators=[FileExtensionValidator(allowed_extensions=['jpg', 'jpeg', 'png', 'webp', 'heic'])],
+    )
+
+    class Meta:
+        ordering = ['-id']
+
+    @property
+    def cantidad_consumida(self):
+        return self.cantidad - (self.cantidad_devuelta or Decimal('0'))
