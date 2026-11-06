@@ -40,3 +40,25 @@ output/
 
 # Archivos privados
 private/
+
+# Excluir contenedores Docker exportados
+*.tar
+
+# Excluir archivos comprimidos
+*.zip
+
+# Excluir variables de entorno privadas
+.env
+.env.*
+!.env.example
+
+# Excluir bases de datos locales
+db.sqlite3
+
+# Excluir entornos virtuales
+venv/
+.venv/
+
+# Excluir archivos temporales de Python
+__pycache__/
+*.pyc

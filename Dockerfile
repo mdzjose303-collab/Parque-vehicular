@@ -1,30 +1,33 @@
+
 # Imagen base de Python 3.12
 FROM python:3.12-slim
 
-# Evitar archivos .pyc y habilitar registros en tiempo real
+# Configuración de Python para Docker
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# Directorio de trabajo dentro del contenedor
+# Directorio de trabajo
 WORKDIR /app
 
-# Instalar dependencias del sistema para OpenCV
-RUN apt-get update && apt-get install -y \
+# Dependencias del sistema y Supervisor
+RUN apt-get update && apt-get install -y --no-install-recommends \
     libglib2.0-0 \
     libgl1 \
+    supervisor \
     && rm -rf /var/lib/apt/lists/*
 
-# Copiar las dependencias de Python
+# Copiar dependencias de Python
 COPY requirements.txt .
 
-# Instalar las bibliotecas del proyecto
+# Instalar dependencias
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copiar el código fuente
+# Copiar código fuente y configuración de Supervisor
 COPY . .
+COPY docker/supervisord.conf /etc/supervisor/conf.d/parque-vehicular.conf
 
-# Puerto de la aplicación Django
+# Puerto interno del servidor Django
 EXPOSE 8000
 
-# Comando provisional para ejecutar Django en pruebas locales
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Ejecutar Gunicorn y notificaciones mediante Supervisor
+CMD ["supervisord", "-n", "-c", "/etc/supervisor/conf.d/parque-vehicular.conf"]
