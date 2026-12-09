@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Checklist, Empresa, OperacionVehicular, TarjetaGasolina, User, Vehiculo
+from .models import Checklist, Empresa, OperacionVehicular, TarjetaGasolina, User, Vehiculo, Conductor
 
 
 class TarjetaGasolinaFlowTests(TestCase):
@@ -13,7 +13,7 @@ class TarjetaGasolinaFlowTests(TestCase):
             kilometraje_actual=100, combustible_actual=75,
         )
         self.tarjeta = TarjetaGasolina.objects.create(nombre='GASOLINA 01')
-        Checklist.objects.create(tipo='SALIDA', nombre='Salida', version='1', activo=True, items_json=[])
+        Checklist.objects.create(tipo='SALIDA', nombre='Salida', version='99', activo=True, items_json=[])
         Checklist.objects.create(tipo='REGRESO', nombre='Regreso', version='1', activo=True, items_json=[])
 
     def preparar_flujo_tablet(self):
@@ -26,10 +26,12 @@ class TarjetaGasolinaFlowTests(TestCase):
         session.save()
 
     def crear_operacion(self, con_tarjeta=True):
+        conductor = Conductor.objects.create(empresa=self.empresa, nombre='Conductor')
+        self.client.force_login(User.objects.create_user(username='conductor_tarjeta', conductor=conductor))
         operacion = OperacionVehicular.objects.create(
             vehiculo=self.vehiculo,
             tarjeta_gasolina=self.tarjeta if con_tarjeta else None,
-            tipo_movimiento='MANUAL', estado='ABIERTA', conductor_externo_id='1',
+            tipo_movimiento='MANUAL', estado='ABIERTA', conductor_externo_id=str(conductor.pk),
             conductor_nombre='Conductor', motivo='Viaje', destino='Destino',
             hora_salida=timezone.now(), km_inicial=100,
             mobile_checklist_token='salida-gasolina', mobile_regreso_token='regreso-gasolina',

@@ -1,6 +1,5 @@
 """Exports the filtered service-spend analysis without changing system data."""
 from io import BytesIO
-from pathlib import Path
 from xml.sax.saxutils import escape
 
 from django.http import HttpResponse
@@ -13,6 +12,7 @@ from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from .pdf_layout import dibujar_membrete
 
 
 BLUE = colors.HexColor('#163A63')
@@ -54,7 +54,48 @@ def _table(headers, rows, widths=None, font_size=7):
     return table
 
 
-def service_analysis_pdf_response(context):
+def bajas_autopartes_pdf_response(bajas, fecha=None, *, membrete='gds'):
+    output = BytesIO()
+    periodo = fecha.strftime('%d/%m/%Y') if fecha else 'Todas las fechas'
+    rows = [
+        (
+            _date(baja.fecha),
+            f'{baja.vehiculo.nombre_vehiculo or baja.vehiculo.marca} · {baja.vehiculo.placas}',
+            baja.autoparte,
+            baja.motivo,
+            (baja.registrada_por.get_full_name() or baja.registrada_por.username) if baja.registrada_por else '-',
+        )
+        for baja in bajas
+    ]
+    story = [
+        _table(('Fecha', 'Vehículo', 'Autoparte', 'Motivo', 'Registró'), rows, [62, 145, 108, 248, 133], 8)
+        if rows else Paragraph('No hay bajas registradas para este periodo.', PDF_SECTION)
+    ]
+
+    def page(canvas, doc):
+        canvas.saveState()
+        dibujar_membrete(canvas, membrete, (42, 527, 112, 62), (634, 559, 102, 24))
+        canvas.setFillColor(BLUE)
+        canvas.setFont('Helvetica-Bold', 16)
+        canvas.drawString(42, 523, 'Baja de autopartes')
+        canvas.setFont('Helvetica', 9)
+        canvas.drawString(42, 507, f'{periodo} · {len(rows)} registro(s)')
+        canvas.drawRightString(750, 24, f'Página {doc.page}')
+        canvas.restoreState()
+
+    document = SimpleDocTemplate(
+        output, pagesize=landscape(letter), leftMargin=42, rightMargin=42,
+        topMargin=120, bottomMargin=45, title='Baja de autopartes',
+    )
+    document.build(story, onFirstPage=page, onLaterPages=page)
+    response = HttpResponse(output.getvalue(), content_type='application/pdf')
+    sufijo = fecha.isoformat() if fecha else 'todas'
+    response['Content-Disposition'] = f'attachment; filename="bajas-autopartes-{sufijo}.pdf"'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+def service_analysis_pdf_response(context, *, membrete='gds'):
     services = list(context['servicios_exportacion'])
     output = BytesIO()
     story = [
@@ -101,9 +142,7 @@ def service_analysis_pdf_response(context):
 
     def page(canvas, doc):
         canvas.saveState()
-        logos = Path(__file__).parent / 'logos'
-        canvas.drawImage(str(logos / 'gds.jpg'), 42, 527, width=112, height=62, preserveAspectRatio=True, mask='auto')
-        canvas.drawImage(str(logos / 'institucional.jpg'), 634, 559, width=102, height=24, preserveAspectRatio=True, mask='auto')
+        dibujar_membrete(canvas, membrete, (42, 527, 112, 62), (634, 559, 102, 24))
         canvas.setFillColor(BLUE)
         canvas.setFont('Helvetica-Bold', 16)
         canvas.drawString(42, 523, 'Análisis de gastos vehiculares')

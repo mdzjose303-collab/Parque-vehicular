@@ -1,36 +1,34 @@
-﻿from django.shortcuts import render, redirect, get_object_or_404
+from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Max
+from django.core.exceptions import PermissionDenied
+from django.db.models import Max, Sum
 from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+from uuid import uuid4
 import secrets, datetime
 import unicodedata
 from ..models import ActividadChofer, OperacionVehicular, Vehiculo, TagVehicular, TarjetaGasolina
+from ..services.webpush import queue_resource_checkout_alert
+from ..services.fuel_capture import CargaCombustibleForm, MENSAJE_DUPLICADA
 
-NIVELES_COMBUSTIBLE = [
-    {'valor': 100, 'etiqueta': '1'},
-    {'valor': 88, 'etiqueta': '7/8'},
-    {'valor': 75, 'etiqueta': '3/4'},
-    {'valor': 63, 'etiqueta': '5/8'},
-    {'valor': 50, 'etiqueta': '1/2'},
-    {'valor': 38, 'etiqueta': '3/8'},
-    {'valor': 25, 'etiqueta': '1/4'},
-    {'valor': 13, 'etiqueta': '1/8'},
-]
+from ..constants import NIVELES_COMBUSTIBLE
 VALORES_COMBUSTIBLE = tuple(str(nivel['valor']) for nivel in NIVELES_COMBUSTIBLE)
+
 
 # ---------------------------------------------------------------------------
 # Helpers privados
 # ---------------------------------------------------------------------------
 
-def _operacion_por_token(token):
+def _operacion_por_token(usuario, token):
     """
     Equivalente a MobileChecklistController::operacionPorToken().
     Devuelve una OperacionVehicular valida por token mientras la operacion esta abierta.
     """
     return (
-        OperacionVehicular.objects
+        usuario.viajes_como_conductor()
         .select_related('vehiculo', 'tag', 'tarjeta_gasolina')
         .prefetch_related('evidencias')
         .filter(
@@ -41,12 +39,12 @@ def _operacion_por_token(token):
     )
 
 
-def _operacion_por_token_simple(token):
+def _operacion_por_token_simple(usuario, token):
     """
     Version simplificada de _operacion_por_token que usa Q objects (mas limpia).
     """
     return (
-        OperacionVehicular.objects
+        usuario.viajes_como_conductor()
         .select_related('vehiculo', 'tag', 'tarjeta_gasolina')
         .prefetch_related('evidencias')
         .filter(
@@ -57,9 +55,9 @@ def _operacion_por_token_simple(token):
     )
 
 
-def _operacion_regreso_por_token(token):
+def _operacion_regreso_por_token(usuario, token):
     return (
-        OperacionVehicular.objects
+        usuario.viajes_como_conductor()
         .select_related('vehiculo', 'tag', 'tarjeta_gasolina')
         .prefetch_related('evidencias')
         .filter(
@@ -123,20 +121,47 @@ def codigo(request):
     Equivalente a MobileChecklistController::codigo().
     Muestra la pantalla donde el conductor ingresa el codigo de 4 digitos.
     """
-    return render(request, 'mobile/codigo.html')
+    if not request.user.is_authenticated:
+        return render(request, 'mobile/codigo.html')
+    pendientes = request.user.viajes_como_conductor().filter(estado='ABIERTA')
+    viajes_abiertos = pendientes.filter(mobile_checklist_completed_at__isnull=False).exclude(
+        mobile_checklist_token__isnull=True,
+    ).exclude(mobile_checklist_token='').select_related('vehiculo').order_by('-hora_salida', '-pk')
+    return render(request, 'mobile/codigo.html', {
+        'viajes_abiertos': viajes_abiertos,
+    })
 
 
 @login_required
 def actividades_chofer(request):
+    actividades = list(ActividadChofer.objects.filter(activa=True))
     return render(request, 'mobile/actividades.html', {
-        'actividades': ActividadChofer.objects.filter(activa=True),
+        'actividades': actividades,
+        'opciones_eliminar': [(actividad.pk, actividad.descripcion) for actividad in actividades],
     })
+
+
+@login_required
+@require_http_methods(['POST'])
+def actividad_chofer_eliminar(request):
+    if not request.user.puede_agregar_puntos_mobile:
+        raise PermissionDenied
+    pk = request.POST.get('elemento', '')
+    if pk.isascii() and pk.isdecimal() and len(pk) <= 19:
+        actualizadas = ActividadChofer.objects.filter(pk=pk, activa=True).update(activa=False)
+        if actualizadas:
+            messages.success(request, 'Actividad eliminada de la lista.')
+            return redirect('mobile:actividades')
+    messages.error(request, 'Selecciona una actividad disponible.')
+    return redirect('mobile:actividades')
 
 
 @login_required
 def actividad_chofer_create(request):
     if request.method != 'POST':
         return redirect('mobile:actividades')
+    if not request.user.puede_agregar_puntos_mobile:
+        raise PermissionDenied
     description = request.POST.get('descripcion', '').strip()
     if not description:
         messages.error(request, 'Escribe la actividad que debe realizar el chofer.')
@@ -147,44 +172,7 @@ def actividad_chofer_create(request):
     return redirect('mobile:actividades')
 
 
-def abrir_regreso_por_placas(request):
-    """
-    Permite recuperar una salida abierta desde Mobile usando las placas del vehiculo.
-    Si existe una operacion abierta, asegura el token/codigo de regreso y abre el formulario de entrada.
-    """
-    if request.method != 'POST':
-        return redirect('mobile:codigo')
-
-    placas_raw = request.POST.get('placas', '').strip().upper()
-    placas_limpias = ''.join(c for c in placas_raw if c.isalnum())
-
-    if not placas_limpias:
-        messages.error(request, 'Escribe las placas del vehiculo para buscar una salida abierta.')
-        return redirect('mobile:codigo')
-
-    operacion = None
-    operaciones_abiertas = (
-        OperacionVehicular.objects
-        .select_related('vehiculo')
-        .filter(estado='ABIERTA')
-        .order_by('-hora_salida', '-created_at')
-    )
-
-    for item in operaciones_abiertas:
-        placas_operacion = ''.join(c for c in (item.vehiculo.placas or '').upper() if c.isalnum())
-        if placas_operacion == placas_limpias:
-            operacion = item
-            break
-
-    if not operacion:
-        messages.error(request, 'No hay una salida abierta para esas placas.')
-        return redirect('mobile:codigo')
-
-    operacion = _asegurar_regreso_mobile(operacion)
-    messages.success(request, 'Salida abierta encontrada. Registra la entrada del vehiculo.')
-    return redirect('mobile:regreso', token=operacion.mobile_regreso_token)
-
-
+@login_required
 def abrir_por_codigo(request):
     """
     Equivalente a MobileChecklistController::abrirPorCodigo().
@@ -202,19 +190,18 @@ def abrir_por_codigo(request):
         return redirect('mobile:codigo')
 
     operacion = (
-        OperacionVehicular.objects
+        request.user.viajes_como_conductor()
         .filter(mobile_checklist_code=codigo_limpio, estado='ABIERTA')
         .first()
     )
 
     if operacion:
         if operacion.mobile_checklist_completed_at:
-            _asegurar_regreso_mobile(operacion)
-            return redirect('mobile:regreso', token=operacion.mobile_regreso_token)
+            return redirect('mobile:completado', token=operacion.mobile_checklist_token)
         return redirect('mobile:checklist', token=operacion.mobile_checklist_token)
 
     operacion = (
-        OperacionVehicular.objects
+        request.user.viajes_como_conductor()
         .filter(mobile_regreso_code=codigo_limpio, estado='ABIERTA')
         .first()
     )
@@ -231,6 +218,7 @@ def abrir_por_codigo(request):
 # Mobile Checklist: Formulario del checklist
 # ---------------------------------------------------------------------------
 
+@login_required
 def checklist_token(request, token):
     """
     Equivalente a MobileChecklistController::checklist().
@@ -238,7 +226,7 @@ def checklist_token(request, token):
     """
     from ..models import Checklist
 
-    operacion = _operacion_por_token_simple(token)
+    operacion = _operacion_por_token_simple(request.user, token)
 
     if not operacion:
         messages.error(request, 'El enlace de checklist no existe o la operacion ya fue cerrada.')
@@ -274,6 +262,7 @@ def checklist_token(request, token):
     })
 
 
+@login_required
 def guardar_checklist(request, token):
     """
     Equivalente a MobileChecklistController::guardar().
@@ -285,7 +274,7 @@ def guardar_checklist(request, token):
     if request.method != 'POST':
         return redirect('mobile:checklist', token=token)
 
-    operacion = _operacion_por_token_simple(token)
+    operacion = _operacion_por_token_simple(request.user, token)
 
     if not operacion:
         messages.error(request, 'El enlace de checklist no existe o la operacion ya fue cerrada.')
@@ -404,14 +393,24 @@ def guardar_checklist(request, token):
             op_bloqueada.save()
 
             # Si el conductor confirma que no tomó el TAG, se libera de inmediato.
-            if op_bloqueada.tag_id and op_bloqueada.tag_llevado is False:
+            if op_bloqueada.tag_id and tag_llevado_raw == '0':
                 tag = TagVehicular.objects.select_for_update().get(pk=op_bloqueada.tag_id)
                 tag.estado = 'DISPONIBLE'
                 tag.save(update_fields=['estado'])
-            if op_bloqueada.tarjeta_gasolina_id and op_bloqueada.tarjeta_gasolina_llevada is False:
+            if op_bloqueada.tarjeta_gasolina_id and tarjeta_gasolina_llevada_raw == '0':
                 tarjeta = TarjetaGasolina.objects.select_for_update().get(pk=op_bloqueada.tarjeta_gasolina_id)
                 tarjeta.estado = 'DISPONIBLE'
                 tarjeta.save(update_fields=['estado'])
+
+            transaction.on_commit(
+                lambda operation_id=op_bloqueada.pk,
+                       took_tag=op_bloqueada.tag_llevado is True,
+                       took_card=op_bloqueada.tarjeta_gasolina_llevada is True:
+                    queue_resource_checkout_alert(
+                        operation_id, tag_taken=took_tag, card_taken=took_card,
+                    ),
+                robust=True,
+            )
 
             # Guardar fotos
             import os
@@ -459,13 +458,14 @@ def guardar_checklist(request, token):
     return redirect('mobile:completado', token=operacion.mobile_checklist_token)
 
 
+@login_required
 def completado(request, token):
     """
     Equivalente a MobileChecklistController::completado().
     Pantalla de confirmacion: el checklist fue completado exitosamente.
     """
     operacion = (
-        OperacionVehicular.objects
+        request.user.viajes_como_conductor()
         .select_related('vehiculo')
         .prefetch_related('evidencias')
         .filter(mobile_checklist_token=token)
@@ -486,13 +486,46 @@ def completado(request, token):
     })
 
 
+@login_required
+@require_http_methods(['GET', 'POST'])
+def cargas_combustible(request, token):
+    operaciones = request.user.viajes_como_conductor().filter(
+        mobile_checklist_token=token, estado='ABIERTA', mobile_checklist_completed_at__isnull=False,
+    )
+    operacion = get_object_or_404(operaciones.select_related('vehiculo'))
+    form = CargaCombustibleForm(request.POST if request.method == 'POST' else None,
+                              initial={'referencia': uuid4()})
+    resultado = form.registrar(operaciones) if request.method == 'POST' and form.is_valid() else None
+    if resultado in ('registrada', 'repetida'):
+        if resultado == 'registrada':
+            messages.success(request, 'Carga de combustible registrada.')
+        else:
+            messages.warning(request, MENSAJE_DUPLICADA)
+        destino = reverse('mobile:completado', kwargs={'token': token})
+        if request.headers.get('Accept') == 'application/json':
+            return JsonResponse({'destino': destino})
+        return redirect(destino)
+    if request.method == 'POST' and request.headers.get('Accept') == 'application/json':
+        return JsonResponse({
+            'errores': [str(error) for errores in form.errors.values() for error in errores],
+            'confirmar_coincidencia': resultado == 'coincidencia',
+        }, status=422)
+    cargas = operacion.cargas_combustible.order_by('-registrada_en', '-id')
+    return render(request, 'mobile/combustible.html', {
+        'operacion': operacion, 'form': form, 'cargas': cargas,
+        'confirmar_coincidencia': resultado == 'coincidencia',
+        'total': cargas.aggregate(total=Sum('monto', default=0))['total'],
+    })
+
+
+@login_required
 def regreso(request, token):
     """
     Muestra el formulario mobile para registrar el regreso de una operacion abierta.
     """
     from ..models import Checklist
 
-    operacion = _operacion_regreso_por_token(token)
+    operacion = _operacion_regreso_por_token(request.user, token)
 
     if not operacion:
         messages.error(request, 'El enlace de regreso no existe o la operacion ya fue cerrada.')
@@ -518,9 +551,11 @@ def regreso(request, token):
         'operacion': operacion,
         'checklist': checklist,
         'niveles': NIVELES_COMBUSTIBLE,
+        'resumen_combustible': operacion.cargas_combustible.aggregate(total=Sum('monto', default=0)),
     })
 
 
+@login_required
 def guardar_regreso(request, token):
     """
     Cierra la operacion desde mobile registrando checklist, km final, combustible y fotos.
@@ -531,7 +566,7 @@ def guardar_regreso(request, token):
     if request.method != 'POST':
         return redirect('mobile:regreso', token=token)
 
-    operacion = _operacion_regreso_por_token(token)
+    operacion = _operacion_regreso_por_token(request.user, token)
 
     if not operacion:
         messages.error(request, 'El enlace de regreso no existe o la operacion ya fue cerrada.')
@@ -617,6 +652,10 @@ def guardar_regreso(request, token):
             if op_bloqueada.mobile_regreso_completed_at or op_bloqueada.estado != 'ABIERTA':
                 return redirect('mobile:codigo')
 
+            if op_bloqueada.vehiculo.estado == 'BAJA':
+                messages.error(request, 'No se puede registrar la entrada de un vehículo dado de baja.')
+                return redirect('mobile:codigo')
+
             if km_final < (op_bloqueada.km_inicial or 0):
                 messages.error(request, 'El kilometraje final no puede ser menor al kilometraje de salida.')
                 return redirect('mobile:regreso', token=token)
@@ -673,7 +712,8 @@ def guardar_regreso(request, token):
 
             if op_bloqueada.vehiculo:
                 vehiculo = Vehiculo.objects.select_for_update().get(pk=op_bloqueada.vehiculo_id)
-                vehiculo.estado = 'DISPONIBLE'
+                if vehiculo.estado != 'EN_MANTENIMIENTO':
+                    vehiculo.estado = 'DISPONIBLE'
                 vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual or 0, km_final)
                 vehiculo.combustible_actual = combustible_final
                 vehiculo.save(update_fields=['estado', 'kilometraje_actual', 'combustible_actual'])
@@ -691,9 +731,10 @@ def guardar_regreso(request, token):
     return redirect('mobile:regreso_completado', token=token)
 
 
+@login_required
 def regreso_completado(request, token):
     operacion = (
-        OperacionVehicular.objects
+        request.user.viajes_como_conductor()
         .select_related('vehiculo')
         .prefetch_related('evidencias')
         .filter(mobile_regreso_token=token)

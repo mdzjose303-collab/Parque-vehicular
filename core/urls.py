@@ -1,14 +1,18 @@
-from django.urls import path, include
+from django.urls import include, path, re_path
+from django.views.generic import RedirectView
 from django.contrib.auth import views as django_auth_views
 from .views import main_views, admin_views, tablet_views, mobile_views, auth_views
+from .views import checklist_detallado
 from .views import push_views
-from .views import destination_views, cochera_views
+from .views import destination_views, cochera_views, comision_views
 
 urlpatterns = [
     # ---------------------------------------------------------
     # Rutas Generales y Autenticación (Django Auth)
     # ---------------------------------------------------------
     path('', main_views.welcome, name='welcome'),
+    re_path(r'^admin/rutas-casetas(?:/.*)?$', RedirectView.as_view(pattern_name='welcome')),
+    path('api/v1/comprobaciones-viaje/', comision_views.comprobaciones_api, name='comprobaciones_api'),
     path('dashboard/', main_views.dashboard, name='dashboard'),
     path('dashboard/operaciones/<int:id>/observaciones/', main_views.operacion_observaciones_update, name='operacion_observaciones_update'),
 
@@ -62,13 +66,15 @@ urlpatterns = [
     path('mobile/', include(([
         path('', mobile_views.codigo, name='codigo'),
         path('codigo/', mobile_views.abrir_por_codigo, name='codigo_abrir'),
-        path('regreso/placas/', mobile_views.abrir_regreso_por_placas, name='regreso_placas'),
         path('actividades/', mobile_views.actividades_chofer, name='actividades'),
+        path('checklist-detallado/', checklist_detallado.inspeccion, name='checklist_detallado'),
         path('actividades/agregar/', mobile_views.actividad_chofer_create, name='actividad_create'),
+        path('actividades/eliminar/', mobile_views.actividad_chofer_eliminar, name='actividad_eliminar'),
         path('checklist/<str:token>/', mobile_views.checklist_token, name='checklist'),
         path('checklist/<str:token>/guardar/', mobile_views.guardar_checklist, name='checklist_guardar'),
         path('checklist/<str:token>/completado/', mobile_views.completado, name='completado'),
         path('regreso/<str:token>/', mobile_views.regreso, name='regreso'),
+        path('viaje/<str:token>/combustible/', mobile_views.cargas_combustible, name='cargas_combustible'),
         path('regreso/<str:token>/guardar/', mobile_views.guardar_regreso, name='regreso_guardar'),
         path('regreso/<str:token>/completado/', mobile_views.regreso_completado, name='regreso_completado'),
     ], 'mobile'))),
@@ -100,10 +106,23 @@ urlpatterns = [
         # CRUD Vehiculos
         path('vehiculos/', admin_views.vehiculo_list, name='vehiculos_list'),
         path('jaula-cochera/', cochera_views.inventario, name='cochera'),
+        path('comprobacion-viajes/', comision_views.comisiones, name='comision_list'),
+        path('comprobacion-viajes/<int:id>/', comision_views.comision_detail, name='comision_detail'),
+        path('comprobacion-viajes/<int:id>/pdf/', comision_views.comision_detail, {'pdf': True}, name='comision_pdf'),
+        path('comprobacion-viajes/comprobantes/<int:id>/', comision_views.descargar_comprobante, name='comision_comprobante'),
         path('recursos-viaje/', admin_views.recursos_viaje, name='recursos_viaje'),
+        path('recursos-viaje/tags/', admin_views.tags_vehiculares, name='tags_vehiculares'),
+        path('analisis-combustible/', main_views.analisis_combustible, name='vehiculo_analisis_combustible'),
+        path('analisis-combustible/pdf/', main_views.analisis_combustible, {'formato': 'pdf'}, name='vehiculo_analisis_combustible_pdf'),
+        path('analisis-combustible/excel/', main_views.analisis_combustible, {'formato': 'xlsx'}, name='vehiculo_analisis_combustible_excel'),
         path('recursos-viaje/tags/<int:id>/eliminar/', admin_views.tag_delete, name='tag_delete'),
         path('recursos-viaje/tarjetas/<int:id>/eliminar/', admin_views.tarjeta_gasolina_delete, name='tarjeta_gasolina_delete'),
         path('recursos-viaje/tarjetas/<int:id>/devolver/', admin_views.tarjeta_gasolina_devolver, name='tarjeta_gasolina_devolver'),
+        path('incidencias/', admin_views.incidencia_list, name='incidencias_list'),
+        path('incidencias/<int:vehiculo_id>/registrar/', admin_views.incidencia_create, name='incidencia_create'),
+        path('incidencias/<int:vehiculo_id>/editar/', admin_views.incidencia_edit, name='incidencia_edit'),
+        path('incidencias/<int:vehiculo_id>/detalles/', admin_views.incidencia_detail, name='incidencia_detail'),
+        path('incidencias/<int:vehiculo_id>/pdf/', admin_views.incidencia_pdf, name='incidencia_pdf'),
         path('vehiculos/tarjetas-gasolina/', admin_views.tarjetas_gasolina, name='tarjetas_gasolina'),
         path('vehiculos/create/', admin_views.vehiculo_create, name='vehiculo_create'),
         path('vehiculos/<int:id>/', admin_views.vehiculo_detail, name='vehiculo_detail'),
@@ -114,6 +133,13 @@ urlpatterns = [
         
         # CRUD Servicios Vehiculares
         path('servicios-vehiculares/', admin_views.servicio_list, name='servicios_list'),
+        path('servicios-vehiculares/cotizaciones/', admin_views.servicio_cotizaciones, name='servicio_cotizaciones'),
+        path('servicios-vehiculares/cotizaciones/create/', admin_views.servicio_cotizaciones, {'crear': True}, name='servicio_cotizacion_create'),
+        path('servicios-vehiculares/cotizaciones/<int:cotizacion_id>/pdf/', admin_views.servicio_cotizaciones, name='servicio_cotizacion_pdf'),
+        path('servicios-vehiculares/cotizaciones/<int:cotizacion_id>/ver-pdf/', admin_views.servicio_cotizaciones, {'descargar': False}, name='servicio_cotizacion_ver_pdf'),
+        path('servicios-vehiculares/baja-autopartes/', admin_views.servicio_bajas_autopartes, name='servicio_bajas_autopartes'),
+        path('servicios-vehiculares/baja-autopartes/create/', admin_views.servicio_bajas_autopartes, {'crear': True}, name='servicio_baja_autoparte_create'),
+        path('servicios-vehiculares/baja-autopartes/pdf/', admin_views.servicio_bajas_autopartes, {'exportar': True}, name='servicio_bajas_autopartes_pdf'),
         path('servicios-vehiculares/analisis/', admin_views.servicio_analisis, name='servicio_analisis'),
         path('servicios-vehiculares/analisis/pdf/', admin_views.servicio_analisis_pdf, name='servicio_analisis_pdf'),
         path('servicios-vehiculares/analisis/excel/', admin_views.servicio_analisis_excel, name='servicio_analisis_excel'),
@@ -128,17 +154,13 @@ urlpatterns = [
         path('servicios-vehiculares/<int:id>/pdf/', admin_views.servicio_pdf, name='servicio_pdf'),
 
         # Rutas y costos de casetas
-        path('rutas-casetas/', admin_views.ruta_caseta_list, name='rutas_casetas_list'),
-        path('rutas-casetas/tags/', admin_views.tags_vehiculares, name='tags_vehiculares'),
-        path('rutas-casetas/create/', admin_views.ruta_caseta_create, name='ruta_caseta_create'),
-        path('rutas-casetas/<int:id>/', admin_views.ruta_caseta_detail, name='ruta_caseta_detail'),
-        path('rutas-casetas/<int:id>/facturacion/', admin_views.ruta_caseta_facturacion, name='ruta_caseta_facturacion'),
-        path('rutas-casetas/<int:id>/edit/', admin_views.ruta_caseta_edit, name='ruta_caseta_edit'),
-        path('rutas-casetas/<int:id>/delete/', admin_views.ruta_caseta_delete, name='ruta_caseta_delete'),
-        path('rutas-casetas/<int:id>/pdf/', admin_views.ruta_caseta_pdf, name='ruta_caseta_pdf'),
 
         # CRUD Verificaciones
         path('verificaciones-vehiculares/', admin_views.verificacion_list, name='verificaciones_list'),
+        path('derecho-vehicular/', admin_views.derecho_vehicular, name='derecho_vehicular_list'),
+        path('derecho-vehicular/create/', admin_views.derecho_vehicular, {'crear': True}, name='derecho_vehicular_create'),
+        path('derecho-vehicular/<int:documento_id>/pdf/', admin_views.derecho_vehicular, name='derecho_vehicular_pdf'),
+        path('derecho-vehicular/<int:documento_id>/ver-pdf/', admin_views.derecho_vehicular, {'descargar': False}, name='derecho_vehicular_ver_pdf'),
         path('verificaciones-vehiculares/create/', admin_views.verificacion_create, name='verificacion_create'),
         path('verificaciones-vehiculares/<int:id>/historial/', admin_views.verificacion_historial, name='verificacion_historial'),
         path('verificaciones-vehiculares/<int:id>/historial/pdf/', admin_views.verificacion_historial_completo_pdf, name='verificacion_historial_completo_pdf'),

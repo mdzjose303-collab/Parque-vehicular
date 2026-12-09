@@ -1,4 +1,4 @@
-﻿{% load static %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 
@@ -14,9 +14,28 @@
     <title>{% block title %}Parque Vehicular{% endblock %}</title>
 
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <link rel="stylesheet" href="{% static 'css/action-buttons.css' %}?v=20261112">
     <script defer src="{% static 'js/app.js' %}"></script>
 <!-- Custom CSS (app.css styles portados) -->
     <style>
+        /* Estilo naranja comun para todas las acciones de edicion. */
+        a[href*="/editar/"],
+        a[href*="/edit/"],
+        a[href*="?editar="],
+        a[data-admin-modal-title^="Editar"] {
+            border: 1px solid #f6c453 !important;
+            background: #fff4d6 !important;
+            color: #a94b08 !important;
+            box-shadow: none !important;
+        }
+        a[href*="/editar/"]:hover,
+        a[href*="/edit/"]:hover,
+        a[href*="?editar="]:hover,
+        a[data-admin-modal-title^="Editar"]:hover {
+            border-color: #f0a928 !important;
+            background: #ffe8ad !important;
+            color: #873806 !important;
+        }
         .app-interface main .phone-module-header,
         .app-interface main .policy-header,
         .app-interface main .module-title-header {
@@ -445,7 +464,8 @@
 
                 <section x-show="modalOpen" x-transition
                     class="admin-modal-shell relative flex h-[92vh] w-full flex-col overflow-hidden rounded-xl border border-slate-400 bg-white shadow-[0_24px_70px_-18px_rgba(15,23,42,0.55)]"
-                    :class="(modalUrl.includes('/servicios-vehiculares') || (!modalUrl.includes('/create') && !modalUrl.includes('/edit'))) ? 'max-w-6xl' : 'max-w-4xl'">
+                    :class="((modalUrl.includes('/servicios-vehiculares') && !modalUrl.includes('/baja-autopartes/create/') && !modalUrl.includes('/cotizaciones/create/')) || (!modalUrl.includes('/create') && !modalUrl.includes('/edit'))) ? 'max-w-6xl' : 'max-w-4xl'"
+                    :style="(modalUrl.includes('/cotizaciones/create/') || modalUrl.includes('/derecho-vehicular/create/')) ? { maxHeight: 'min(92dvh, 34rem)' } : {}">
                     
                     <div class="flex min-h-28 items-center justify-between border-b border-neutral-800 bg-neutral-950 px-7 py-5 sm:px-9">
                         <div class="text-left">
@@ -526,7 +546,7 @@
                 const url = new URL(link.href, window.location.origin);
                 if (url.origin !== window.location.origin) return;
 
-                const modalPattern = /^\/admin\/(?:empresas|vehiculos|servicios-vehiculares|verificaciones-vehiculares|polizas-seguro|conductores|rutas-casetas)(?:\/create\/?|\/[^\/]+\/?(?:edit\/?)?)$/;
+                const modalPattern = /^\/admin\/(?:empresas|vehiculos|servicios-vehiculares|verificaciones-vehiculares|polizas-seguro|conductores)(?:\/create\/?|\/[^\/]+\/?(?:edit\/?)?)$/;
 
                 const explicitlyModal = link.hasAttribute('data-admin-modal');
                 if (!explicitlyModal && !modalPattern.test(url.pathname)) return;
@@ -562,6 +582,7 @@
             })();
         </script>
     {% endif %}
+    {% include 'admin/partials/membrete_pdf.html' %}
 </body>
 
 </html>

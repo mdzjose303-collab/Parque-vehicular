@@ -1,0 +1,71 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-7xl space-y-6">
+    <header class="module-title-header rounded-xl border border-blue-300/80 p-6 shadow-sm sm:p-8"
+            style="background:linear-gradient(135deg,rgba(37,99,235,.34),rgba(96,165,250,.42),rgba(219,234,254,.82))">
+        <div class="flex flex-wrap items-center justify-between gap-6">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-wide text-blue-700">Servicios vehiculares</p>
+                <h1 class="mt-2 text-4xl font-black text-slate-950">Baja de autopartes</h1>
+                <p class="mt-2 text-sm font-semibold text-slate-600">Registra las piezas retiradas de cada vehículo.</p>
+            </div>
+            <div class="ml-auto max-w-full space-y-3">
+                <div class="flex flex-wrap justify-end gap-3">
+                    <a href="{% url 'app_admin:servicio_baja_autoparte_create' %}" data-admin-modal aria-haspopup="dialog"
+                       class="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+                        <span class="text-lg leading-none" aria-hidden="true">+</span> Registrar baja
+                    </a>
+                </div>
+                <form id="exportar-bajas-pdf" method="get" action="{% url 'app_admin:servicio_bajas_autopartes_pdf' %}" data-topbar-ignore data-membrete-pdf="" class="text-right">
+                    <input type="hidden" name="membrete">
+                    <label for="fecha-bajas-pdf" class="block text-sm font-bold text-slate-700">Fecha del reporte</label>
+                    <input id="fecha-bajas-pdf" type="date" name="fecha" aria-describedby="ayuda-fecha-bajas"
+                           class="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                    <p id="ayuda-fecha-bajas" class="mt-1 text-xs text-slate-600">Deja la fecha vacía para incluir todas las bajas.</p>
+                </form>
+            </div>
+        </div>
+    </header>
+    {% for message in messages %}
+        <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-semibold text-emerald-900">{{ message }}</p>
+    {% endfor %}
+    <section class="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
+        <h2 class="p-4 text-lg font-black">Historial de bajas</h2>
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Historial de bajas de autopartes">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-blue-50"><tr>
+                    <th scope="col" class="p-3">Fecha</th><th scope="col" class="p-3">Vehículo</th>
+                    <th scope="col" class="p-3">Autoparte</th><th scope="col" class="p-3">Motivo</th>
+                    <th scope="col" class="p-3">
+                        <div class="flex items-center justify-between gap-4">
+                            <span>Registró</span>
+                            <button type="submit" form="exportar-bajas-pdf"
+                                    class="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg bg-blue-100 px-3 py-2 text-xs font-black text-blue-800 transition hover:bg-blue-200">Descargar PDF</button>
+                        </div>
+                    </th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-200">
+                    {% for baja in bajas %}
+                        <tr>
+                            <td class="whitespace-nowrap p-3">{{ baja.fecha|date:'d/m/Y' }}</td>
+                            <td class="p-3">{{ baja.vehiculo.nombre_vehiculo|default:baja.vehiculo.marca }} · {{ baja.vehiculo.placas }}</td>
+                            <td class="p-3 font-bold">{{ baja.autoparte }}</td>
+                            <td class="p-3" style="overflow-wrap:anywhere">{{ baja.motivo|linebreaksbr }}</td>
+                            <td class="p-3">{% if baja.registrada_por %}{{ baja.registrada_por.get_full_name|default:baja.registrada_por.username }}{% else %}—{% endif %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="5" class="p-4 text-slate-600">Todavía no hay bajas registradas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if bajas.has_other_pages %}
+            <nav class="flex flex-wrap justify-end gap-4 border-t border-slate-200 p-4 text-sm font-bold text-blue-800" aria-label="Páginas de bajas">
+                {% if bajas.has_previous %}<a href="?page={{ bajas.previous_page_number }}">Anterior</a>{% endif %}
+                <span>Página {{ bajas.number }} de {{ bajas.paginator.num_pages }}</span>
+                {% if bajas.has_next %}<a href="?page={{ bajas.next_page_number }}">Siguiente</a>{% endif %}
+            </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

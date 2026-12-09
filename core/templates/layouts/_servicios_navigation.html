@@ -1,0 +1,33 @@
+{% if user.ve_menu_servicios %}
+<details {% if 'servicio' in request.resolver_match.url_name %}open{% endif %}>
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-blue-50">
+        <span>Servicios vehiculares</span><span aria-hidden="true">▾</span>
+    </summary>
+    <div class="ml-3 space-y-1 border-l border-blue-200 pl-2">
+        {% if 'SERVICIOS' in user.modulos_asignados %}
+        <a href="{% url 'app_admin:servicios_list' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'servicio' in request.resolver_match.url_name and 'servicio_baja' not in request.resolver_match.url_name and 'servicio_cotiza' not in request.resolver_match.url_name and 'servicio_analisis' not in request.resolver_match.url_name %}bg-blue-100 text-blue-900{% else %}text-slate-600 hover:bg-blue-50{% endif %}">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5h6m-7 4h8m-8 4h5m-7 8h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2.5a2 2 0 0 0-3-2h-1a2 2 0 0 0-3 2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg>
+            Ver servicios
+        </a>
+        {% endif %}
+        {% if 'COTIZACIONES_SERVICIO' in user.modulos_asignados %}
+        <a href="{% url 'app_admin:servicio_cotizaciones' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'servicio_cotiza' in request.resolver_match.url_name %}bg-blue-100 text-blue-900{% else %}text-slate-600 hover:bg-blue-50{% endif %}">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM9 12h6m-6 4h6"/></svg>
+            Cotizaciones de servicios
+        </a>
+        {% endif %}
+        {% if 'BAJA_AUTOPARTES' in user.modulos_asignados %}
+        <a href="{% url 'app_admin:servicio_bajas_autopartes' %}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'servicio_baja' in request.resolver_match.url_name %}bg-blue-100 text-blue-900{% else %}text-slate-600 hover:bg-blue-50{% endif %}">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+            Baja de autopartes
+        </a>
+        {% endif %}
+        {% if 'ANALISIS_SERVICIOS' in user.modulos_asignados %}
+        <a href="{% url 'app_admin:servicio_analisis' %}" data-admin-full-page class="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold {% if 'servicio_analisis' in request.resolver_match.url_name %}bg-blue-100 text-blue-900{% else %}text-slate-600 hover:bg-blue-50{% endif %}">
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M8 16v-4m4 4V8m4 8V4"/></svg>
+            Análisis de gastos
+        </a>
+        {% endif %}
+    </div>
+</details>
+{% endif %}

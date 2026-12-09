@@ -1,0 +1,73 @@
+<div class="min-w-0 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+    <div class="flex flex-wrap gap-2">
+    {% if foto %}
+        <a href="{{ foto.url }}" target="_blank" rel="noopener" class="inline-block">
+            <img src="{{ foto.url }}" alt="Primera foto guardada" class="h-20 w-28 rounded-lg object-cover">
+        </a>
+    {% endif %}
+    {% if segunda_foto %}
+        <a href="{{ segunda_foto.url }}" target="_blank" rel="noopener" class="inline-block">
+            <img src="{{ segunda_foto.url }}" alt="Segunda foto guardada" class="h-20 w-28 rounded-lg object-cover">
+        </a>
+    {% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <label class="relative inline-flex min-h-11 cursor-pointer items-center overflow-hidden rounded-lg border border-blue-200 bg-white px-3 text-sm font-bold text-blue-800 focus-within:ring-2 focus-within:ring-blue-500">
+            <input name="{{ campo }}" type="file" accept="image/jpeg,image/png,image/webp" multiple data-service-gallery
+                   style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer">
+            Archivos
+        </label>
+        <label data-service-camera-button class="relative inline-flex min-h-11 cursor-pointer items-center overflow-hidden rounded-lg border border-blue-200 bg-white px-3 text-sm font-bold text-blue-800 focus-within:ring-2 focus-within:ring-blue-500">
+            <input name="{{ campo }}_camara" type="file" accept="image/*" capture="environment" data-service-camera
+                   style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer">
+            <input name="{{ campo }}_camara" type="file" accept="image/*" capture="environment" data-service-camera hidden
+                   style="position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer">
+            Cámara
+        </label>
+        <button type="button" data-service-clear hidden class="min-h-11 px-2 text-sm font-bold text-slate-600">Quitar selección</button>
+        <output class="w-full text-xs text-slate-600" aria-live="polite">Hasta dos fotos.</output>
+    </div>
+</div>
+<script>
+    (() => {
+        const bloque = document.currentScript.previousElementSibling;
+        const archivos = bloque.querySelector('[data-service-gallery]');
+        const camaras = Array.from(bloque.querySelectorAll('[data-service-camera]'));
+        const botonCamara = bloque.querySelector('[data-service-camera-button]');
+        const limpiar = bloque.querySelector('[data-service-clear]');
+        const estado = bloque.querySelector('output');
+
+        function actualizar(mensaje) {
+            const tomadas = camaras.filter(input => input.files.length).length;
+            const total = archivos.files.length + tomadas;
+            camaras[0].hidden = tomadas > 0;
+            camaras[1].hidden = tomadas !== 1;
+            botonCamara.style.display = tomadas === 2 ? 'none' : '';
+            limpiar.hidden = total === 0;
+            estado.textContent = mensaje || (total ? total + ' de 2 fotos seleccionadas.' : 'Hasta dos fotos.');
+        }
+
+        archivos.addEventListener('change', () => {
+            if (archivos.files.length > 2) {
+                archivos.value = '';
+                actualizar('Selecciona como máximo dos archivos.');
+                return;
+            }
+            if (archivos.files.length) camaras.forEach(input => { input.value = ''; });
+            actualizar();
+        });
+        camaras.forEach(input => {
+            input.addEventListener('change', () => {
+                if (input.files.length) archivos.value = '';
+                actualizar();
+            });
+        });
+        limpiar.addEventListener('click', () => {
+            archivos.value = '';
+            camaras.forEach(input => { input.value = ''; });
+            actualizar();
+            archivos.focus({preventScroll: true});
+        });
+        actualizar();
+    })();
+</script>

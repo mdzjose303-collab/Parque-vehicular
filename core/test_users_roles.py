@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from core.models import Empresa
 
 
 User = get_user_model()
@@ -9,6 +10,36 @@ User = get_user_model()
 class UserRoleTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_user(username='admin-role', email='admin@test.local', password='test-pass', rol='ADMIN')
+
+    def test_operational_module_selection_is_respected_on_create_and_edit(self):
+        empresa = Empresa.objects.create(nombre='Empresa de prueba')
+        self.client.force_login(self.admin)
+        for rol in User.ROLES_OPERATIVOS_MOBILE:
+            with self.subTest(rol=rol):
+                datos = {
+                    'username': rol.lower(), 'email': f'{rol.lower()}@test.local',
+                    'empresa': empresa.pk, 'rol': rol, 'is_active': 'on',
+                }
+                respuesta = self.client.post(reverse('usuario_create'), {
+                    **datos, 'password': 'prueba-usuario-123',
+                    'password_confirmation': 'prueba-usuario-123',
+                    'privilegios': ['RECURSOS_VIAJE', 'VEHICULOS'],
+                })
+                usuario = User.objects.get(username=datos['username'])
+                self.assertRedirects(respuesta, reverse('usuario_detail', args=[usuario.pk]))
+                self.assertEqual(usuario.privilegios, ['MOBILE', 'RECURSOS_VIAJE'])
+                self.assertEqual(usuario.modulos_asignados, ('MOBILE', 'RECURSOS_VIAJE'))
+
+                respuesta = self.client.post(reverse('usuario_edit', args=[usuario.pk]), {
+                    **datos, 'privilegios': ['TABLET'],
+                })
+                self.assertRedirects(respuesta, reverse('usuario_detail', args=[usuario.pk]))
+                usuario.refresh_from_db()
+                self.assertEqual(usuario.modulos_asignados, ('MOBILE', 'TABLET'))
+                self.client.force_login(usuario)
+                self.assertEqual(self.client.get(reverse('app_admin:recursos_viaje')).status_code, 403)
+                self.assertEqual(self.client.get(reverse('app_admin:rutas_casetas_list')).status_code, 403)
+                self.client.force_login(self.admin)
 
     def test_admin_can_create_user_and_assigned_functions_are_visible(self):
         self.client.force_login(self.admin)

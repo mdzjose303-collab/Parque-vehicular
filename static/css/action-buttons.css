@@ -1,0 +1,28 @@
+/* Estilo compartido para todas las acciones de edicion del sistema. */
+a[href*="/editar/"],
+a[href*="/edit/"],
+a[href*="?editar="],
+a[data-admin-modal-title^="Editar"] {
+    border: 1px solid #f6c453 !important;
+    background: #fff4d6 !important;
+    color: #a94b08 !important;
+    box-shadow: none !important;
+}
+
+a[href*="/editar/"]:hover,
+a[href*="/edit/"]:hover,
+a[href*="?editar="]:hover,
+a[data-admin-modal-title^="Editar"]:hover {
+    border-color: #f0a928 !important;
+    background: #ffe8ad !important;
+    color: #873806 !important;
+}
+
+.dark a[href*="/editar/"],
+.dark a[href*="/edit/"],
+.dark a[href*="?editar="],
+.dark a[data-admin-modal-title^="Editar"] {
+    border-color: rgba(217, 119, 6, .72) !important;
+    background: rgba(120, 53, 15, .45) !important;
+    color: #fcd34d !important;
+}

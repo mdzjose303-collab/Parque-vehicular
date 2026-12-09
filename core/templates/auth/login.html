@@ -1,4 +1,4 @@
-﻿{% load static %}
+{% load static %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -503,6 +503,8 @@
                     {% endif %}
                     <p id="login-submit-error" role="alert" hidden></p>
                     <form method="POST" action="{% url 'login' %}" class="auth-form" id="login-form" data-csrf-url="{% url 'login_csrf_token' %}">
+                        {% if acceso_mobile %}<input type="hidden" name="mobile" value="1">{% endif %}
+                        {% if siguiente %}<input type="hidden" name="next" value="{{ siguiente }}">{% endif %}
                         {% csrf_token %}
 
                         <div>

@@ -12,21 +12,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Cargar variables de entorno del archivo .env de Laravel en la carpeta padre
 dotenv.load_dotenv(BASE_DIR / '.env')
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+# Configuración principal del sistema.
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.environ['DJANGO_SECRET_KEY']
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('APP_DEBUG', 'true').lower() == 'true'
+# El modo de depuración permanece desactivado salvo configuración explícita.
+DEBUG = os.getenv('APP_DEBUG', 'false').lower() == 'true'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    host.strip() for host in os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost').split(',')
+    if host.strip()
+]
+
+HTTPS_ENABLED = os.getenv('APP_HTTPS', 'false').lower() == 'true'
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_SSL_REDIRECT = HTTPS_ENABLED
+SESSION_COOKIE_SECURE = HTTPS_ENABLED
+CSRF_COOKIE_SECURE = HTTPS_ENABLED
+SECURE_HSTS_SECONDS = 31536000 if HTTPS_ENABLED else 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = HTTPS_ENABLED
 
 # Los mapas externos necesitan identificar el sitio; no compartir la ruta interna.
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
-# Origen HTTPS del tunel de pruebas; admite una lista separada por comas.
+# Orígenes HTTPS autorizados; admite una lista separada por comas.
 CSRF_TRUSTED_ORIGINS = [
     origin.strip() for origin in os.getenv(
         'CSRF_TRUSTED_ORIGINS', 'https://cheer-starship-federal.ngrok-free.dev'
@@ -175,6 +185,7 @@ REPORTE_SERVICIOS_URL = os.getenv('REPORTE_SERVICIOS_URL', '')
 REPORTE_SERVICIOS_TOKEN = os.getenv('REPORTE_SERVICIOS_TOKEN', '')
 REPORTE_SERVICIOS_API_KEY = os.getenv('REPORTE_SERVICIOS_API_KEY', '')
 REPORTE_SERVICIOS_API_KEY_HEADER = os.getenv('REPORTE_SERVICIOS_API_KEY_HEADER', 'X-GDS-API-KEY')
+COMPROBACIONES_API_TOKEN = os.getenv('COMPROBACIONES_API_TOKEN', '').strip()
 REPORTE_SERVICIOS_SKIP_NGROK_WARNING = os.getenv('REPORTE_SERVICIOS_SKIP_NGROK_WARNING', 'true').lower() == 'true'
 REPORTE_SERVICIOS_TIMEOUT = int(os.getenv('REPORTE_SERVICIOS_TIMEOUT', '10'))
 

@@ -1,0 +1,42 @@
+<style>
+    .comision-hero { background:linear-gradient(115deg,#91b2ec,#b1d4f8 50%,#f2f7ff); border:2px solid #93c5fd; }
+    .comision-panel { background:white; border:1px solid #cbd5e1; border-radius:.85rem; padding:clamp(1rem,3vw,1.5rem); }
+    .comision-campo label { display:block; margin-bottom:.4rem; font-size:.85rem; font-weight:750; }
+    .comision-campo input:not([type=checkbox]), .comision-campo select {
+        width:100%; min-height:2.75rem; border:1px solid #94a3b8; border-radius:.5rem; background-color:white; padding:.5rem .75rem;
+    }
+    .comision-campo:has(input[type=checkbox]) { display:flex; flex-direction:row-reverse; justify-content:flex-end; gap:.5rem; align-items:center; }
+    .comision-regla { width:100%; accent-color:#2563eb; }
+    .comision-pista { background:repeating-linear-gradient(90deg,#cbd5e1 0 1px,transparent 1px 25%); height:.3rem; }
+    .comision-tabla td,.comision-tabla th { padding:.75rem; vertical-align:top; }
+    .comprobacion-viajes button[type="submit"],
+    .comprobacion-viajes details > summary:not(.recarga-fila) {
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        width:fit-content;
+        max-width:100%;
+        justify-self:start;
+        align-self:flex-start;
+    }
+    .comprobacion-viajes button.recarga-guardar { justify-self:end; }
+    #recargas { container-type:inline-size; }
+    .recargas-lista { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; align-items:start; }
+    .recargas-lista form > div { min-width:0; }
+    .recarga-fila > span { overflow-wrap:anywhere; }
+    .recargas-lista > details { min-width:0; }
+    .recarga-fila { display:grid; align-items:center; gap:.4rem .75rem; grid-template-columns:minmax(0,1fr) auto; }
+    .recarga-fila::-webkit-details-marker { display:none; }
+    .recarga-editar { grid-column:2; grid-row:1 / span 3; justify-self:end; }
+    .recarga-fila strong,.recarga-fila > span:not(.recarga-editar) { grid-column:1; }
+    .recarga-editar::after { content:'Editar'; }
+    details[open] > summary .recarga-editar::after { content:'Cerrar'; }
+    @container (min-width:54rem) {
+        .recargas-lista { grid-template-columns:repeat(2,minmax(0,1fr)); }
+        .recarga-fila { grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) auto; }
+        .recarga-fila > span:nth-child(3) { grid-column:1; grid-row:2; }
+        .recarga-fila strong { grid-column:2; grid-row:1; }
+        .recarga-fila > span:nth-child(4) { grid-column:2; grid-row:2; }
+        .recarga-editar { grid-column:3; grid-row:1 / span 2; }
+    }
+</style>

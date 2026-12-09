@@ -1,0 +1,20 @@
+<dialog id="eliminar-elemento" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+        style="width:min(32rem,calc(100% - 2rem));margin:auto" aria-labelledby="eliminar-elemento-titulo">
+    <form method="post" action="{{ destino }}" class="space-y-4">
+        {% csrf_token %}
+        <input type="hidden" name="accion" value="eliminar">
+        <h2 id="eliminar-elemento-titulo" class="text-xl font-black">{{ titulo }}</h2>
+        <label class="block font-bold" for="elemento-a-eliminar">Elige el elemento que deseas retirar</label>
+        <select id="elemento-a-eliminar" name="elemento" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white p-2">
+            <option value="" selected disabled>Selecciona un elemento</option>
+            {% for clave, descripcion in opciones_eliminar %}
+                <option value="{{ clave }}">{{ descripcion }}</option>
+            {% endfor %}
+        </select>
+        <p class="text-sm text-slate-600">El elemento seleccionado dejará de aparecer en la lista.</p>
+        <div class="flex flex-wrap justify-end gap-2">
+            <button type="button" class="min-h-12 rounded-xl bg-slate-100 px-4 font-bold" onclick="this.closest('dialog').close()">Cancelar</button>
+            <button type="submit" class="min-h-12 rounded-xl border border-rose-300 bg-rose-50 px-4 font-bold text-rose-800">Confirmar eliminación</button>
+        </div>
+    </form>
+</dialog>

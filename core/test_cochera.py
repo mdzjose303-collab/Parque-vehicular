@@ -100,6 +100,26 @@ class CocheraTests(TestCase):
         self.assertEqual(use.cantidad_devuelta, 0.5)
         self.assertEqual(use.cantidad_consumida, 1)
 
+    def test_tool_rejects_fractional_quantities(self):
+        response = self.post('usar', vehiculo=self.vehicle.pk, cantidad='1/2')
+        self.assertContains(response, 'solo pueden salir en cantidades completas')
+        self.assertFalse(UsoCochera.objects.exists())
+        response = self.post('usar', vehiculo=self.vehicle.pk, cantidad='0.5')
+        self.assertContains(response, 'solo pueden salir en cantidades completas')
+        self.assertFalse(UsoCochera.objects.exists())
+        page = self.client.get(self.url)
+        self.assertContains(page, 'Solo piezas completas')
+        self.assertNotContains(page, 'placeholder="Ej. 0.5, 1/2 o 1 1/2"')
+
+    def test_tool_stock_rejects_decimals(self):
+        response = self.post(
+            'guardar', nombre='Aspiradora', tipo='HERRAMIENTA',
+            unidad='pieza', existencias='1.5',
+        )
+        self.assertContains(response, 'piezas completas')
+        self.article.refresh_from_db()
+        self.assertEqual(self.article.existencias, 1)
+
     def test_zero_return_marks_consumable_as_fully_consumed_with_image(self):
         self.article.tipo = 'CONSUMIBLE'
         self.article.existencias = 2

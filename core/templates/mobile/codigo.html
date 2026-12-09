@@ -13,6 +13,22 @@
                 Escribe tu código de 4 dígitos.
             </p>
 
+            {% if not user.is_authenticated %}
+            <a href="{% url 'login' %}?mobile=1" class="mt-5 flex min-h-12 items-center justify-center rounded-xl bg-blue-600 px-4 py-2 text-center font-black text-white">Iniciar sesión en Mobile</a>
+            {% elif not user.conductor_id %}
+            <p class="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-700">Pide a un administrador que vincule tu cuenta con tu registro de conductor para ver y operar tus viajes.</p>
+            {% endif %}
+
+            {% for viaje_abierto in viajes_abiertos %}
+            <div class="mt-5 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4">
+                <p class="text-sm font-semibold text-slate-700">Vehículo con viaje abierto · {{ viaje_abierto.vehiculo.placas }}</p>
+                <a href="{% url 'mobile:completado' token=viaje_abierto.mobile_checklist_token %}"
+                   class="flex min-h-12 items-center justify-center rounded-xl border border-blue-300 bg-white px-4 py-2 text-center font-black text-blue-800">
+                    Continuar mi viaje
+                </a>
+            </div>
+            {% endfor %}
+
             {% if messages %}
                 <div class="mt-5 space-y-3">
                     {% for message in messages %}
@@ -23,6 +39,7 @@
                 </div>
             {% endif %}
 
+            {% if user.is_authenticated and user.conductor_id %}
             <form method="POST" action="{% url 'mobile:codigo_abrir' %}" class="mt-6 space-y-4">
                 {% csrf_token %}
                 <input name="codigo" inputmode="numeric" pattern="[0-9]{4}|[0-9]{6}" maxlength="6" placeholder="0000" required
@@ -33,31 +50,17 @@
                 </button>
             </form>
 
-            <div class="my-6 flex items-center gap-3">
-                <span class="h-px flex-1 bg-slate-200"></span>
-                <span class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-400">Salida abierta</span>
-                <span class="h-px flex-1 bg-slate-200"></span>
-            </div>
 
-            <form method="POST" action="{% url 'mobile:regreso_placas' %}" class="space-y-3 rounded-3xl border border-slate-200 bg-slate-50/80 p-4">
-                {% csrf_token %}
-                <div>
-                    <p class="text-sm font-black text-slate-950">Tengo una salida abierta</p>
-                    <p class="mt-1 text-xs font-semibold text-slate-500">Escribe las placas para generar el acceso de entrada.</p>
-                </div>
-                <input name="placas" autocomplete="off" placeholder="Ej. ABC-123" required
-                    class="min-h-14 w-full rounded-2xl border border-blue-200 bg-white px-4 text-center text-xl font-black uppercase tracking-[0.12em] outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100">
-                <button type="submit" class="flex min-h-14 w-full items-center justify-center rounded-2xl bg-slate-950 px-5 text-base font-black text-white shadow-lg shadow-slate-950/15">
-                    Generar codigo de entrada
-                </button>
-            </form>
-
-            {% if user.is_authenticated %}
-                <a href="{% url 'mobile:actividades' %}" class="mt-4 flex min-h-14 w-full items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 px-5 text-left font-black text-blue-800 shadow-sm">
-                    <span>Lista de actividades del chofer</span>
-                    <span class="text-xl">›</span>
-                </a>
             {% endif %}
+
+            <a href="{% url 'mobile:actividades' %}" class="mt-4 flex min-h-14 w-full items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 px-5 text-left font-black text-blue-800 shadow-sm">
+                <span>Lista de actividades del chofer</span>
+                <span class="text-xl" aria-hidden="true">›</span>
+            </a>
+            <a href="{% url 'mobile:checklist_detallado' %}" class="mt-4 flex min-h-14 w-full items-center justify-between rounded-2xl border border-blue-200 bg-blue-50 px-5 text-left font-black text-blue-800 shadow-sm">
+                <span>Checklist detallado</span>
+                <span class="text-xl" aria-hidden="true">›</span>
+            </a>
         </section>
     </main>
 </body>

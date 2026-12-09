@@ -1,0 +1,7 @@
+{% if prueba %}
+    <div class="mt-3 inline-flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">
+        <span aria-hidden="true" style="width:10px;height:10px;border-radius:50%;background:{% if prueba.estado == 'verde' %}#059669{% elif prueba.estado == 'amarillo' %}#d97706{% elif prueba.estado == 'rojo' %}#dc2626{% else %}#94a3b8{% endif %}"></span>
+        <strong>{{ prueba.etiqueta }}</strong>
+        <span>Vencimiento: {{ prueba.vencimiento|date:'d/m/Y' }}</span>
+    </div>
+{% endif %}

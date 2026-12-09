@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.urls import reverse
 
-from ..models import PolizaSeguro, PushAlert, PushDelivery, PushSubscription
+from ..models import OperacionVehicular, PolizaSeguro, PushAlert, PushDelivery, PushSubscription
 from .alerts import license_alerts, service_alerts, verification_alerts
 
 
@@ -71,6 +71,55 @@ def alert_record(source, module, title, body, url):
     }
 
 
+def queue_resource_checkout_alert(operation_id, tag_taken=None, card_taken=None):
+    """Registra un aviso único cuando una salida se lleva TAG y/o tarjeta."""
+    operation = (
+        OperacionVehicular.objects
+        .select_related('vehiculo', 'tag', 'tarjeta_gasolina')
+        .filter(pk=operation_id)
+        .first()
+    )
+    if not operation:
+        return None
+    if tag_taken is None:
+        tag_taken = bool(operation.tag_id and operation.tag_llevado is not False)
+    if card_taken is None:
+        card_taken = bool(
+            operation.tarjeta_gasolina_id
+            and operation.tarjeta_gasolina_llevada is not False
+        )
+    tag_taken = bool(tag_taken and operation.tag_id)
+    card_taken = bool(card_taken and operation.tarjeta_gasolina_id)
+    if not tag_taken and not card_taken:
+        return None
+
+    resources = []
+    if tag_taken:
+        tag_name = operation.tag.nombre
+        resources.append(tag_name if tag_name.upper().startswith('TAG') else f'TAG {tag_name}')
+    if card_taken:
+        resources.append(f'tarjeta {operation.tarjeta_gasolina.nombre}')
+    resource_text = ' y '.join(resources)
+    vehicle = operation.vehiculo
+    vehicle_name = vehicle.placas if vehicle else 'vehículo sin placa'
+    driver_name = operation.conductor_nombre or 'Conductor sin nombre'
+    record = alert_record(
+        f'recursos-salida:{operation.pk}:{operation.tag_id if tag_taken else 0}:'
+        f'{operation.tarjeta_gasolina_id if card_taken else 0}',
+        'RECURSOS_VIAJE',
+        f'Recursos de viaje: {vehicle_name}',
+        f'{driver_name} se lleva {resource_text} en {vehicle_name}.',
+        reverse('app_admin:recursos_viaje'),
+    )
+    alert, _ = PushAlert.objects.update_or_create(
+        fingerprint=record['fingerprint'], defaults={**record, 'active': True},
+    )
+    for subscription in PushSubscription.objects.filter(active=True).select_related('user'):
+        if allowed_user(subscription.user, alert.module):
+            PushDelivery.objects.get_or_create(subscription=subscription, alert=alert)
+    return alert
+
+
 def current_alerts():
     """Mismas reglas del dashboard; sin truncar a sus primeras cinco tarjetas."""
     for service in service_alerts():
@@ -127,8 +176,12 @@ def synchronize_alerts(records=None):
             PushAlert.objects.update_or_create(
                 fingerprint=record['fingerprint'], defaults={**record, 'active': True},
             )
-        PushAlert.objects.filter(active=True).exclude(
+        PushAlert.objects.filter(active=True).exclude(module='RECURSOS_VIAJE').exclude(
             fingerprint__in=[record['fingerprint'] for record in records],
+        ).update(active=False)
+        PushAlert.objects.filter(
+            module='RECURSOS_VIAJE', active=True,
+            created_at__lt=timezone.now() - datetime.timedelta(days=1),
         ).update(active=False)
     return len(records)
 

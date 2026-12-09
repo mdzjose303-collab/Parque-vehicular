@@ -5,7 +5,7 @@ from django.apps import apps
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from core.models import Checklist, Empresa, Vehiculo, OperacionVehicular
+from core.models import Checklist, Conductor, Empresa, Vehiculo, OperacionVehicular, User
 
 
 class ChecklistInitializationTests(TestCase):
@@ -22,6 +22,7 @@ class ChecklistInitializationTests(TestCase):
             self.assertTrue(checklist.items_json)
 
     def test_existing_questions_are_preserved(self):
+        Checklist.objects.filter(tipo='REGRESO').delete()
         items = [{'key': 'custom', 'label': 'Pregunta personalizada', 'tipo': 'boolean'}]
         checklist = Checklist.objects.create(tipo='REGRESO', nombre='Propio', version='5', activo=False, items_json=items)
         self.initialize()
@@ -30,11 +31,13 @@ class ChecklistInitializationTests(TestCase):
         self.assertEqual(checklist.items_json, items)
         self.assertEqual(Checklist.objects.filter(tipo='REGRESO').count(), 1)
 
-    def test_plate_and_code_open_forms_after_initialization(self):
+    def test_trip_and_code_open_forms_after_initialization(self):
         company = Empresa.objects.create(nombre='Empresa')
         vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='HLI-00-00')
+        conductor = Conductor.objects.create(empresa=company, nombre='Conductor de prueba')
+        self.client.force_login(User.objects.create_user(username='checklist_conductor', conductor=conductor))
         operation = OperacionVehicular.objects.create(
-            vehiculo=vehicle, estado='ABIERTA', tipo_movimiento='MANUAL',
+            vehiculo=vehicle, estado='ABIERTA', tipo_movimiento='MANUAL', conductor_externo_id=str(conductor.pk),
             mobile_checklist_code='123456', mobile_checklist_token='departure-token',
         )
         self.initialize()
@@ -43,6 +46,10 @@ class ChecklistInitializationTests(TestCase):
         self.assertTemplateUsed(departure, 'mobile/checklist.html')
         operation.mobile_checklist_completed_at = timezone.now()
         operation.save()
-        returned = self.client.post(reverse('mobile:regreso_placas'), {'placas': 'HLI0000'}, follow=True)
+        trip = self.client.get(reverse('mobile:completado', args=[operation.mobile_checklist_token]))
+        operation.refresh_from_db()
+        regreso = reverse('mobile:regreso', args=[operation.mobile_regreso_token])
+        self.assertContains(trip, regreso)
+        returned = self.client.get(regreso)
         self.assertEqual(returned.status_code, 200)
         self.assertTemplateUsed(returned, 'mobile/regreso.html')

@@ -66,10 +66,13 @@
                     </div>
                 </fieldset>
 
+                {% if resumen_combustible.total %}
+                    <p class="rounded-2xl border border-blue-200 bg-blue-50 p-4 font-semibold text-blue-900">Cargas registradas en ruta: ${{ resumen_combustible.total|floatformat:2 }} MXN</p>
+                {% endif %}
                 {% if operacion.tag_id and operacion.tag_llevado != False %}
                     <fieldset class="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
                         <legend class="px-1 text-xs font-black uppercase tracking-wider text-amber-700">Devolución de TAG</legend>
-                        <p class="mt-1 text-lg font-black text-slate-950">¿Regresaste {{ operacion.tag.nombre }}?</p>
+                        <p class="mt-1 text-lg font-black text-slate-950" style="white-space:pre-line;">¿Regresaste {{ operacion.tag.nombre }}?</p>
                         <p class="mt-1 text-sm font-semibold text-slate-600">Confirma la devolución para que vuelva a quedar disponible.</p>
                         <div class="mt-4 grid grid-cols-2 gap-3">
                             <label class="cursor-pointer">
@@ -92,7 +95,7 @@
                 {% if operacion.tarjeta_gasolina_id and operacion.tarjeta_gasolina_llevada != False %}
                     <fieldset class="rounded-2xl border-2 border-blue-300 p-4" style="background:#eff6ff;border-color:#93c5fd;">
                         <legend class="px-1 text-xs font-black uppercase tracking-wider text-blue-700">Devolución de tarjeta de gasolina</legend>
-                        <p class="mt-1 text-lg font-black text-slate-950">¿Regresaste {{ operacion.tarjeta_gasolina.nombre }}?</p>
+                        <p class="mt-1 text-lg font-black text-slate-950" style="white-space:pre-line;">¿Regresaste {{ operacion.tarjeta_gasolina.nombre }}?</p>
                         <p class="mt-1 text-sm font-semibold text-slate-600">Confirma la devolución para que vuelva a quedar disponible.</p>
                         <div class="mt-4 grid grid-cols-2 gap-3">
                             <label class="cursor-pointer">

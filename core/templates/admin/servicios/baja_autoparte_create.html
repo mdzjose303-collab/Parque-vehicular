@@ -1,0 +1,60 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+<div class="mx-auto max-w-6xl px-3 py-5 sm:px-4">
+    <form method="post" action="{% url 'app_admin:servicio_baja_autoparte_create' %}{% if request.GET.modal == '1' %}?modal=1{% endif %}"
+          data-saving-message="Guardando baja…" class="space-y-6">
+        {% csrf_token %}
+        <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5 baja-autoparte-panel">
+            <h1 class="mb-4 flex items-center gap-2 text-xl font-black text-slate-950">
+                <svg class="h-4 w-4 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-width="2" d="M5 12h14" />
+                </svg>
+                Baja de autoparte
+            </h1>
+            <div class="text-sm text-rose-800">{{ form.non_field_errors }}</div>
+            <div class="baja-autoparte-grid">
+                {% for campo in form %}
+                    <div class="baja-autoparte-{{ campo.name }}">
+                        <label class="baja-autoparte-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        <div class="baja-autoparte-campo">{{ campo }}</div>
+                        {% if campo.help_text %}<p id="{{ campo.auto_id }}_helptext" class="mt-1 text-xs font-normal text-slate-600">{{ campo.help_text }}</p>{% endif %}
+                        <div class="text-sm text-rose-800">{{ campo.errors }}</div>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+        <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
+            <a href="{% url 'app_admin:servicio_bajas_autopartes' %}"
+               onclick="event.preventDefault(); window.smartBack(this.href)"
+               class="inline-flex items-center justify-center rounded-2xl bg-slate-100 px-6 py-3 text-sm font-black text-slate-700">
+                Cancelar
+            </a>
+            <button type="submit" class="inline-flex items-center justify-center rounded-2xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 5h11l3 3v11H5V5zm3 0v6h8V5M8 19v-5h8v5" />
+                </svg>
+                <span data-submit-label role="status" aria-live="polite">Guardar baja</span>
+            </button>
+        </div>
+    </form>
+</div>
+<style>
+    .baja-autoparte-panel { margin-inline: 1rem; border-radius: .9rem; }
+    .baja-autoparte-label {
+        display: block;
+        margin: 0 0 .45rem .25rem;
+        font-size: .75rem;
+        font-weight: 900;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+    }
+    .baja-autoparte-grid { display: grid; gap: 1rem; }
+    @media (min-width: 640px) {
+        .baja-autoparte-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+        .baja-autoparte-motivo { grid-column: 1 / -1; }
+    }
+    .baja-autoparte-campo > * { width:100%; min-height:2.75rem; padding:.65rem .9rem; border:1px solid #cbd5e1; border-radius:.75rem; }
+</style>
+{% include 'admin/_saving.html' %}
+{% endblock %}

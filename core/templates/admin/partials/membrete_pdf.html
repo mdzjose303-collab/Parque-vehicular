@@ -1,0 +1,66 @@
+<dialog id="membrete-pdf" class="rounded-xl border border-blue-200 bg-white p-5 shadow-xl"
+        style="width:min(28rem,calc(100% - 2rem));margin:auto" aria-labelledby="membrete-pdf-titulo">
+    <form method="dialog" class="space-y-4">
+        <h2 id="membrete-pdf-titulo" class="text-xl font-black text-slate-950">Exportar PDF</h2>
+        <p id="membrete-empresa" class="text-sm text-slate-600" hidden></p>
+        <fieldset class="space-y-2">
+            <legend class="font-bold text-slate-900">Membrete del PDF</legend>
+            <label class="flex min-h-11 items-center gap-2"><input type="radio" name="membrete" value="gds" checked> GDS</label>
+            <label class="flex min-h-11 items-center gap-2"><input type="radio" name="membrete" value="osfra"> OSFRA</label>
+        </fieldset>
+        <div class="flex flex-wrap justify-end gap-2">
+            <button value="cancelar" autofocus class="rounded-lg bg-slate-100 px-4 py-3 font-bold text-slate-900">Cancelar</button>
+            <button value="descargar" class="rounded-lg bg-blue-600 px-4 py-3 font-bold text-white">Descargar PDF</button>
+        </div>
+    </form>
+</dialog>
+<style>#membrete-pdf::backdrop { background: rgb(15 23 42 / .55); }</style>
+<script>
+    (() => {
+        const dialogo = document.getElementById('membrete-pdf');
+        const form = dialogo.querySelector('form');
+        const textoEmpresa = document.getElementById('membrete-empresa');
+        let confirmar;
+        let formularioConfirmado;
+
+        function elegirMembrete(empresa, descargar) {
+            confirmar = descargar;
+            textoEmpresa.textContent = empresa ? 'Empresa del registro: ' + empresa : '';
+            textoEmpresa.hidden = !empresa;
+            form.elements.membrete.value = empresa.toLowerCase() === 'osfra' ? 'osfra' : 'gds';
+            dialogo.returnValue = '';
+            dialogo.showModal();
+        }
+
+        document.addEventListener('click', (event) => {
+            const enlace = event.target.closest('a[data-membrete-pdf]');
+            if (!enlace || typeof dialogo.showModal !== 'function') return;
+            event.preventDefault();
+            elegirMembrete(enlace.dataset.membretePdf.trim(), (membrete) => {
+                const destino = new URL(enlace.href);
+                destino.searchParams.set('membrete', membrete);
+                window.location.assign(destino.href);
+            });
+        });
+        document.addEventListener('submit', (event) => {
+            const exportacion = event.target;
+            if (!exportacion.matches('form[data-membrete-pdf]') || typeof dialogo.showModal !== 'function') return;
+            if (exportacion === formularioConfirmado) return;
+            event.preventDefault();
+            elegirMembrete(exportacion.dataset.membretePdf.trim(), (membrete) => {
+                exportacion.elements.membrete.value = membrete;
+                formularioConfirmado = exportacion;
+                try {
+                    exportacion.requestSubmit(event.submitter || undefined);
+                } finally {
+                    formularioConfirmado = null;
+                }
+            });
+        });
+        dialogo.addEventListener('close', () => {
+            const descargar = confirmar;
+            confirmar = null;
+            if (dialogo.returnValue === 'descargar') descargar?.(form.elements.membrete.value);
+        });
+    })();
+</script>

@@ -31,6 +31,9 @@ class User(AbstractUser):
     # y no son cuentas de acceso al panel.
     ROL_CONDUCTOR = 'CONDUCTOR'
     ROL_INSTALADOR = 'INSTALADOR'
+    ROL_CONDUCTOR_MOBILE = 'CONDUCTOR_MOBILE'
+    ROL_TECNICO_MOBILE = 'TECNICO_MOBILE'
+    ROLES_OPERATIVOS_MOBILE = (ROL_CONDUCTOR_MOBILE, ROL_TECNICO_MOBILE)
     ROL_SERVICIOS = 'ADMIN_SERVICIOS'
     ROL_CAPTURA_SERVICIOS = 'CAPTURA_SERVICIOS'
     ROL_NORMATIVO = 'NORMATIVO'
@@ -43,29 +46,78 @@ class User(AbstractUser):
         (ROL_NORMATIVO, 'Normativo'),
         (ROL_ADMIN_RUTAS, 'Administrador de rutas'),
         (ROL_ADMIN_TAGS_TARJETAS, 'Administrador de TAGs y tarjetas'),
+        (ROL_CONDUCTOR_MOBILE, 'Conductor'),
+        (ROL_TECNICO_MOBILE, 'Técnico'),
     )
     MODULOS = (
         ('DASHBOARD', 'Dashboard'),
         ('EMPRESAS', 'Empresas'),
-        ('VEHICULOS', 'Vehículos'),
+        ('VEHICULOS', 'Gestión de vehículos'),
         ('CONDUCTORES', 'Conductores'),
-        ('SERVICIOS', 'Servicios vehiculares'),
+        ('SERVICIOS', 'Ver y registrar servicios'),
+        ('COTIZACIONES_SERVICIO', 'Cotizaciones de servicios'),
+        ('BAJA_AUTOPARTES', 'Baja de autopartes'),
+        ('ANALISIS_SERVICIOS', 'Análisis de gastos de servicios'),
         ('VERIFICACIONES', 'Verificación vehicular'),
-        ('RUTAS_CASETAS', 'Rutas y casetas'),
+        ('DERECHO_VEHICULAR', 'Derecho vehicular'),
+        ('POLIZAS_SEGURO', 'Pólizas de seguro'),
+        ('INCIDENCIAS', 'Incidencias'),
+        ('COMPROBACION_VIAJES', 'Comprobación de viajes'),
         ('RECURSOS_VIAJE', 'TAGs y tarjetas de gasolina'),
+        ('ANALISIS_COMBUSTIBLE', 'Análisis de combustible'),
         ('JAULA_COCHERA', 'Jaula cochera'),
         ('MOBILE', 'Mobile'),
         ('TABLET', 'Tablet'),
         ('USUARIOS', 'Administración de usuarios'),
     )
+    MODULOS_SERVICIOS = ('SERVICIOS', 'COTIZACIONES_SERVICIO', 'BAJA_AUTOPARTES', 'ANALISIS_SERVICIOS')
+    MODULOS_VEHICULOS = (
+        'VEHICULOS', 'VERIFICACIONES', 'DERECHO_VEHICULAR', 'POLIZAS_SEGURO', 'COMPROBACION_VIAJES',
+        'RECURSOS_VIAJE', 'ANALISIS_COMBUSTIBLE', 'INCIDENCIAS', 'JAULA_COCHERA',
+    )
     MODULOS_POR_ROL = {
         ROL_ADMIN: tuple(code for code, _label in MODULOS),
-        ROL_SERVICIOS: ('VEHICULOS', 'SERVICIOS', 'RUTAS_CASETAS'),
-        ROL_CAPTURA_SERVICIOS: ('SERVICIOS', 'RUTAS_CASETAS'),
-        ROL_NORMATIVO: ('VEHICULOS', 'CONDUCTORES'),
+        ROL_SERVICIOS: ('VEHICULOS', 'INCIDENCIAS', *MODULOS_SERVICIOS),
+        ROL_CAPTURA_SERVICIOS: ('SERVICIOS',),
+        ROL_NORMATIVO: ('VEHICULOS', 'INCIDENCIAS', 'CONDUCTORES'),
         ROL_ADMIN_RUTAS: ('DASHBOARD', 'TABLET'),
-        ROL_ADMIN_TAGS_TARJETAS: ('DASHBOARD', 'RECURSOS_VIAJE'),
+        ROL_ADMIN_TAGS_TARJETAS: ('DASHBOARD', 'RECURSOS_VIAJE', 'ANALISIS_COMBUSTIBLE'),
+        ROL_CONDUCTOR_MOBILE: ('MOBILE', 'RECURSOS_VIAJE', 'JAULA_COCHERA', 'INCIDENCIAS'),
+        ROL_TECNICO_MOBILE: ('MOBILE', 'RECURSOS_VIAJE', 'JAULA_COCHERA', 'INCIDENCIAS'),
     }
+    MODULOS_RESTRINGIDOS_MOBILE = (
+        'VEHICULOS', *MODULOS_SERVICIOS, 'VERIFICACIONES', 'DERECHO_VEHICULAR', 'POLIZAS_SEGURO',
+        'ANALISIS_COMBUSTIBLE',
+    )
+
+    @classmethod
+    def grupos_privilegios(cls):
+        modulos = dict(cls.MODULOS)
+        vehiculos = tuple((codigo, modulos[codigo]) for codigo in cls.MODULOS_VEHICULOS)
+        servicios = tuple((codigo, modulos[codigo]) for codigo in cls.MODULOS_SERVICIOS)
+        generales = tuple(
+            (codigo, etiqueta) for codigo, etiqueta in cls.MODULOS
+            if codigo not in cls.MODULOS_VEHICULOS and codigo not in cls.MODULOS_SERVICIOS
+        )
+        return (('Generales', generales), ('Vehículos', vehiculos), ('Servicios vehiculares', servicios))
+
+    @property
+    def ve_menu_vehiculos(self):
+        return any(codigo in self.modulos_asignados for codigo in (*self.MODULOS_VEHICULOS, *self.MODULOS_SERVICIOS))
+
+    @property
+    def ve_menu_servicios(self):
+        return any(codigo in self.modulos_asignados for codigo in self.MODULOS_SERVICIOS)
+
+    @classmethod
+    def reglas_privilegios_por_rol(cls):
+        reglas = {
+            cls.ROL_ADMIN: {'fijos': list(dict(cls.MODULOS))},
+            cls.ROL_CAPTURA_SERVICIOS: {'fijos': ['SERVICIOS']},
+        }
+        for rol in cls.ROLES_OPERATIVOS_MOBILE:
+            reglas[rol] = {'fijos': ['MOBILE'], 'restringidos': cls.MODULOS_RESTRINGIDOS_MOBILE}
+        return reglas
 
     @property
     def tiene_acceso_panel(self):
@@ -76,12 +128,18 @@ class User(AbstractUser):
     empresa = models.ForeignKey('Empresa', on_delete=models.SET_NULL, null=True, blank=True, related_name='users')
     rol = models.CharField(max_length=24, choices=ROLES, default=ROL_ADMIN)
     privilegios = models.JSONField(null=True, blank=True, default=None)
+    conductor = models.OneToOneField('Conductor', null=True, blank=True, on_delete=models.SET_NULL, related_name='cuenta_usuario')
     
     class Meta:
         db_table = 'users'
 
     def __str__(self):
         return self.username
+
+    def viajes_como_conductor(self):
+        if not self.conductor_id:
+            return OperacionVehicular.objects.none()
+        return OperacionVehicular.objects.filter(conductor_externo_id=str(self.conductor_id))
 
     @property
     def modulos_asignados(self):
@@ -91,9 +149,26 @@ class User(AbstractUser):
         seleccion = self.privilegios
         if seleccion is None:
             seleccion = self.MODULOS_POR_ROL.get(self.rol, ())
-        elif self.rol == self.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in seleccion:
-            seleccion = ('SERVICIOS', *seleccion)
+        seleccion = self.completar_privilegios(self.rol, seleccion)
         return tuple(codigo for codigo in seleccion if codigo in validos)
+
+    @property
+    def es_perfil_operativo_mobile(self):
+        return self.rol in self.ROLES_OPERATIVOS_MOBILE and not self.is_superuser
+
+    @property
+    def puede_gestionar_incidencias(self):
+        return self.tiene_modulo('INCIDENCIAS')
+
+    @classmethod
+    def completar_privilegios(cls, rol, seleccion):
+        if rol in cls.ROLES_OPERATIVOS_MOBILE:
+            seleccion = [codigo for codigo in seleccion if codigo not in cls.MODULOS_RESTRINGIDOS_MOBILE]
+            if 'MOBILE' not in seleccion:
+                return ['MOBILE', *seleccion]
+        if rol == cls.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in seleccion:
+            return ['SERVICIOS', *seleccion]
+        return list(seleccion)
 
     @property
     def funciones_asignadas(self):
@@ -104,18 +179,31 @@ class User(AbstractUser):
         return self.is_superuser or codigo in self.modulos_asignados
 
     @property
+    def puede_agregar_puntos_mobile(self):
+        return self.is_superuser or self.rol == self.ROL_ADMIN
+
+    @property
     def puede_administrar_usuarios(self):
         return self.tiene_modulo('USUARIOS')
 
     def pagina_inicial(self):
+        if self.rol in self.ROLES_OPERATIVOS_MOBILE:
+            return 'tablet:vehiculos' if self.tiene_modulo('TABLET') else 'mobile:codigo'
         destinos = (
             ('DASHBOARD', 'dashboard'),
             ('EMPRESAS', 'app_admin:empresas_list'),
             ('VEHICULOS', 'app_admin:vehiculos_list'),
             ('CONDUCTORES', 'app_admin:conductores_list'),
             ('SERVICIOS', 'app_admin:servicios_list'),
+            ('COTIZACIONES_SERVICIO', 'app_admin:servicio_cotizaciones'),
+            ('BAJA_AUTOPARTES', 'app_admin:servicio_bajas_autopartes'),
+            ('ANALISIS_SERVICIOS', 'app_admin:servicio_analisis'),
+            ('DERECHO_VEHICULAR', 'app_admin:derecho_vehicular_list'),
+            ('POLIZAS_SEGURO', 'app_admin:polizas_seguro_list'),
+            ('COMPROBACION_VIAJES', 'app_admin:comision_list'),
+            ('ANALISIS_COMBUSTIBLE', 'app_admin:vehiculo_analisis_combustible'),
+            ('INCIDENCIAS', 'app_admin:incidencias_list'),
             ('VERIFICACIONES', 'app_admin:verificaciones_list'),
-            ('RUTAS_CASETAS', 'app_admin:rutas_casetas_list'),
             ('RECURSOS_VIAJE', 'app_admin:recursos_viaje'),
             ('JAULA_COCHERA', 'app_admin:cochera'),
             ('MOBILE', 'mobile:codigo'),
@@ -304,6 +392,7 @@ class Vehiculo(models.Model):
     derecho_vehicular_anual = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     kilometraje_actual = models.IntegerField(default=0)
     combustible_actual = models.IntegerField(default=100) # Porcentaje de 0 a 100
+    capacidad_tanque_litros = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     descripcion = models.TextField(null=True, blank=True)
     
     # Caja
@@ -375,6 +464,35 @@ class VehiculoFoto(models.Model):
 
     class Meta:
         db_table = 'vehiculo_fotos'
+        ordering = ['id']
+
+
+class IncidenciaVehicular(models.Model):
+    vehiculo = models.ForeignKey(
+        Vehiculo, on_delete=models.CASCADE, related_name='incidencias_vehiculares',
+    )
+    descripcion = models.TextField()
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='incidencias_vehiculares_registradas',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'incidencias_vehiculares'
+        ordering = ('-created_at', '-id')
+
+
+class IncidenciaVehicularFoto(models.Model):
+    incidencia = models.ForeignKey(
+        IncidenciaVehicular, on_delete=models.CASCADE, related_name='fotos',
+    )
+    archivo = models.ImageField(upload_to='incidencias/%Y/%m/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'incidencias_vehiculares_fotos'
         ordering = ['id']
 
 
@@ -549,6 +667,106 @@ class OperacionVehicular(models.Model):
 # ---------------------------------------------------------
 # Modelo: OperacionEvidencia
 # ---------------------------------------------------------
+class PuntoChecklistDetallado(models.Model):
+    descripcion = models.CharField(max_length=160, unique=True)
+
+
+class PuntoBaseChecklistRetirado(models.Model):
+    clave = models.CharField(max_length=32, unique=True)
+
+
+class PagoComision(models.TextChoices):
+    EFECTIVO = 'EFECTIVO', 'Efectivo del personal'
+    FONDOS = 'FONDOS', 'Transferencia pagada por el personal'
+    FERCHE = 'FERCHE', 'Tarjeta de gasolina'
+    TAG = 'TAG', 'TAG/PASE'
+    DIRECTO = 'DIRECTO', 'Transferencia directa de la empresa'
+
+
+class ComisionViaje(models.Model):
+    personal_externo = models.CharField(max_length=255, blank=True)
+    numero_ferche = models.CharField(max_length=80, blank=True)
+    nivel_inicio = models.PositiveSmallIntegerField(null=True, blank=True)
+    nivel_recarga = models.PositiveSmallIntegerField(null=True, blank=True)
+    nivel_entrega = models.PositiveSmallIntegerField(null=True, blank=True)
+    operacion = models.OneToOneField(OperacionVehicular, on_delete=models.PROTECT, related_name='comision')
+    efectivo = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    transferencia = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    entrega = models.CharField(max_length=180, blank=True)
+    recibe = models.CharField(max_length=180, blank=True)
+    comprueba = models.CharField(max_length=180, blank=True)
+    creada_en = models.DateTimeField(auto_now_add=True)
+
+
+class CruceCasetaComision(models.Model):
+    comision = models.ForeignKey(ComisionViaje, on_delete=models.PROTECT, related_name='cruces')
+    caseta = models.CharField(max_length=150)
+    fecha = models.DateField()
+    hora = models.TimeField(null=True, blank=True)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    pago = models.CharField(max_length=10, choices=PagoComision.choices)
+    referencia = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['fecha', 'hora', 'id']
+        constraints = [models.CheckConstraint(check=models.Q(monto__gt=0), name='cruce_comision_monto_positivo')]
+
+
+class GastoComprobacion(models.Model):
+    referencia = models.UUIDField(unique=True, null=True, editable=False)
+
+    class Categoria(models.TextChoices):
+        GASOLINA = 'GASOLINA', 'Gasolina'
+        CASETA = 'CASETA', 'Caseta'
+        HOSPEDAJE = 'HOSPEDAJE', 'Hospedaje'
+        ALIMENTOS = 'ALIMENTOS', 'Alimentos'
+        OTRO = 'OTRO', 'Otro'
+
+    comision = models.ForeignKey(ComisionViaje, on_delete=models.PROTECT, related_name='gastos')
+    fecha = models.DateField()
+    categoria = models.CharField(max_length=12, choices=Categoria.choices)
+    concepto = models.CharField(max_length=255)
+    pago = models.CharField(max_length=10, choices=PagoComision.choices)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        ordering = ['fecha', 'pk']
+        constraints = [models.CheckConstraint(check=models.Q(monto__gt=0), name='gasto_comprobacion_monto_positivo')]
+
+
+class ComprobanteViaje(models.Model):
+    gasto = models.ForeignKey(GastoComprobacion, on_delete=models.CASCADE, related_name='comprobantes', null=True, blank=True)
+    carga = models.ForeignKey('CargaCombustible', on_delete=models.CASCADE, related_name='comprobantes', null=True, blank=True)
+    nombre = models.CharField(max_length=255)
+    tipo = models.CharField(max_length=20)
+    contenido = models.BinaryField()
+
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(gasto__isnull=False, carga__isnull=True) | models.Q(gasto__isnull=True, carga__isnull=False),
+                name='comprobante_viaje_un_origen',
+            ),
+        ]
+
+
+class CargaCombustible(models.Model):
+    estacion = models.CharField(max_length=120, blank=True)
+    folio_ticket = models.CharField(max_length=80, blank=True)
+    operacion = models.ForeignKey(OperacionVehicular, on_delete=models.PROTECT, related_name='cargas_combustible')
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+    registrada_en = models.DateTimeField(default=timezone.now, db_index=True)
+    referencia = models.UUIDField(unique=True, editable=False)
+    pago = models.CharField(max_length=10, choices=PagoComision.choices, blank=True)
+    nivel_recarga = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(check=models.Q(monto__gt=0), name='carga_combustible_monto_positivo'),
+        ]
+
+
 class OperacionEvidencia(models.Model):
     ESTADO_PENDIENTE = 'PENDIENTE'
     ESTADO_ATENDIDA = 'ATENDIDA'
@@ -580,6 +798,39 @@ class OperacionEvidencia(models.Model):
 # ---------------------------------------------------------
 # Modelo: ServicioVehicular
 # ---------------------------------------------------------
+class BajaAutoparte(models.Model):
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='bajas_autopartes')
+    autoparte = models.CharField(max_length=150)
+    fecha = models.DateField(default=timezone.localdate)
+    motivo = models.TextField(max_length=1000)
+    registrada_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+
+class CotizacionServicio(models.Model):
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='cotizaciones_servicio')
+    concepto = models.CharField(max_length=150)
+    fecha = models.DateField(default=timezone.localdate)
+    nombre_archivo = models.CharField(max_length=255)
+    contenido_pdf = models.BinaryField()
+    registrada_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+
+class DerechoVehicularDocumento(models.Model):
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='documentos_derecho_vehicular')
+    fecha = models.DateField(default=timezone.localdate)
+    nombre_archivo = models.CharField(max_length=255)
+    contenido_pdf = models.BinaryField()
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+
 class ServicioVehicular(models.Model):
     UMBRAL_KM_ATENCION = 10000
     MESES_ATENCION = 6
@@ -604,6 +855,10 @@ class ServicioVehicular(models.Model):
     dia = models.CharField(max_length=20, null=True, blank=True)
     vehiculo = models.ForeignKey(Vehiculo, on_delete=models.CASCADE, related_name='servicios_vehiculares')
     categoria = models.CharField(max_length=30, choices=CATEGORIAS, default=CATEGORIA_ACCESORIOS)
+    foto_antes = models.ImageField(upload_to='servicios/fotos/%Y/%m/', blank=True)
+    foto_antes_2 = models.ImageField(upload_to='servicios/fotos/%Y/%m/', blank=True)
+    foto_despues = models.ImageField(upload_to='servicios/fotos/%Y/%m/', blank=True)
+    foto_despues_2 = models.ImageField(upload_to='servicios/fotos/%Y/%m/', blank=True)
     personal_reporta_falla = models.CharField(max_length=150, null=True, blank=True)
     kilometraje = models.IntegerField(null=True, blank=True)
     proximo_servicio_km = models.IntegerField(null=True, blank=True)
@@ -615,6 +870,8 @@ class ServicioVehicular(models.Model):
     observaciones_pendientes = models.TextField(null=True, blank=True)
     costo_con_iva = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fecha_servicio_realizado = models.DateField(null=True, blank=True)
+    fecha_entrega_taller = models.DateField(null=True, blank=True)
+    combustible_entrega_taller = models.PositiveSmallIntegerField(null=True, blank=True)
     proximo_servicio_fecha = models.DateField(null=True, blank=True)
     proximo_servicio_tiempo_notas = models.TextField(null=True, blank=True)
     atiende_tiempo = models.BooleanField(default=False)
@@ -628,6 +885,32 @@ class ServicioVehicular(models.Model):
 
     def esAfinacion(self):
         return self.categoria == self.CATEGORIA_MOTOR_AFINACION
+
+    @property
+    def prueba_taller(self):
+        if not self.fecha_entrega_taller:
+            return None
+        vencimiento = self.fecha_entrega_taller
+        for _ in range(3):
+            vencimiento += datetime.timedelta(days=1)
+            if vencimiento.weekday() == calendar.SUNDAY:
+                vencimiento += datetime.timedelta(days=1)
+
+        hoy = timezone.localdate()
+        if hoy > vencimiento:
+            estado, etiqueta = 'apagado', 'Prueba finalizada'
+        elif hoy == vencimiento:
+            estado, etiqueta = 'rojo', 'Vence hoy'
+        elif hoy < self.fecha_entrega_taller:
+            estado, etiqueta = 'apagado', 'Prueba programada'
+        else:
+            faltan = sum(
+                (hoy + datetime.timedelta(days=dia)).weekday() != calendar.SUNDAY
+                for dia in range(1, (vencimiento - hoy).days + 1)
+            )
+            estado = 'amarillo' if faltan == 1 else 'verde'
+            etiqueta = 'Queda 1 día de prueba' if faltan == 1 else f'Quedan {faltan} días de prueba'
+        return {'estado': estado, 'etiqueta': etiqueta, 'vencimiento': vencimiento}
 
     def kilometrajeActualServicio(self):
         """Usa el kilometraje más reciente conocido entre vehículo y servicio."""
@@ -742,6 +1025,27 @@ class RutaCaseta(models.Model):
         return self.total_redondo + self.viaticos
 
 
+class ViaticoRuta(models.Model):
+    class Categoria(models.TextChoices):
+        COMIDA = 'COMIDA', 'Comida'
+        HOSPEDAJE = 'HOSPEDAJE', 'Hospedaje'
+        OTRO = 'OTRO', 'Otro'
+
+    ruta = models.ForeignKey(RutaCaseta, on_delete=models.PROTECT, related_name='registros_viaticos')
+    comision = models.ForeignKey(ComisionViaje, on_delete=models.PROTECT, null=True, blank=True, related_name='viaticos')
+    pago = models.CharField(max_length=10, choices=PagoComision.choices, blank=True)
+    fecha = models.DateField(default=timezone.localdate)
+    categoria = models.CharField(max_length=10, choices=Categoria.choices, null=True)
+    concepto = models.CharField(max_length=150)
+    monto = models.DecimalField(max_digits=10, decimal_places=2)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+        constraints = [
+            models.CheckConstraint(check=models.Q(monto__gt=0), name='viatico_ruta_monto_positivo'),
+        ]
+
+
 class CasetaRuta(models.Model):
     ruta = models.ForeignKey(RutaCaseta, on_delete=models.CASCADE, related_name='casetas')
     nombre = models.CharField(max_length=150)
@@ -804,6 +1108,16 @@ class VerificacionVehicular(models.Model):
 # ---------------------------------------------------------
 # Modelo: VerificacionPeriodo
 # ---------------------------------------------------------
+class IntentoVerificacionNoAprobado(models.Model):
+    verificacion = models.ForeignKey(VerificacionVehicular, on_delete=models.CASCADE, related_name='intentos_no_aprobados')
+    periodo = models.PositiveSmallIntegerField(choices=[(1, 'Primer periodo'), (2, 'Segundo periodo')])
+    fecha = models.DateField()
+    motivo = models.CharField(max_length=500)
+
+    class Meta:
+        ordering = ['-fecha', '-id']
+
+
 class VerificacionPeriodo(models.Model):
     verificacion = models.ForeignKey(VerificacionVehicular, on_delete=models.CASCADE, related_name='periodos', db_column='verificacion_vehicular_id')
     orden = models.IntegerField(default=1)

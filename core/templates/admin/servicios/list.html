@@ -2,24 +2,7 @@
 
 {% block content %}
 {% include 'admin/partials/depth_carousel.html' %}
-<style>
-    .service-summary-card {
-        background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 48%, #ffffff 100%) !important;
-        border-color: #93c5fd !important;
-    }
-    .service-summary-card[data-service-status="al_dia"] {
-        background: linear-gradient(135deg, #a7f3d0 0%, #d1fae5 52%, #ecfdf5 100%) !important;
-        border-color: #34d399 !important;
-    }
-    .service-summary-card[data-service-status="atencion"] {
-        background: linear-gradient(135deg, #fed7aa 0%, #ffedd5 52%, #fff7ed 100%) !important;
-        border-color: #fb923c !important;
-    }
-    .service-summary-card[data-service-status="vencido"] {
-        background: linear-gradient(135deg, #fecaca 0%, #fee2e2 52%, #fff1f2 100%) !important;
-        border-color: #f87171 !important;
-    }
-</style>
+{% include 'admin/partials/vehicle_status_styles.html' %}
 <style>
     .service-status-card {
         border-color: #34d399;
@@ -92,7 +75,7 @@
                     </p>
                 </div>
                 <div class="flex flex-wrap justify-end gap-3">
-                {% if not capturaServiciosRestringida %}<a href="{% url 'app_admin:servicio_analisis' %}" data-admin-full-page
+                {% if 'ANALISIS_SERVICIOS' in user.modulos_asignados %}<a href="{% url 'app_admin:servicio_analisis' %}" data-admin-full-page
                     class="inline-flex items-center justify-center rounded-lg bg-white px-5 py-3 text-sm font-black text-blue-700 shadow-sm ring-1 ring-blue-300">
                     Análisis de gastos
                 </a>{% endif %}

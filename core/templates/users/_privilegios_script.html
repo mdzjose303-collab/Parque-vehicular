@@ -1,0 +1,53 @@
+{% if modulos_roles %}{{ modulos_roles|json_script:"modulos-por-rol" }}{% endif %}
+{{ reglas_privilegios|json_script:"reglas-privilegios" }}
+<script>
+(() => {
+    const select = document.querySelector('[data-role-select]');
+    const checks = [...document.querySelectorAll('[data-module-checkbox]')];
+    const count = document.querySelector('[data-module-count]');
+    const defaults = document.getElementById('modulos-por-rol');
+    const defaultsByRole = defaults ? JSON.parse(defaults.textContent) : {};
+    const rules = JSON.parse(document.getElementById('reglas-privilegios').textContent);
+    const fixedRole = '{{ usuario_consultado.rol|escapejs }}';
+    const superuser = {{ usuario_consultado.is_superuser|yesno:"true,false,false" }};
+    const updateCount = () => {
+        const total = checks.filter(check => check.checked).length;
+        count.textContent = total === 1 ? '1 seleccionado' : total + ' seleccionados';
+    };
+    const applyRole = (useDefaults) => {
+        const role = select ? select.value : fixedRole;
+        const { fijos = [], restringidos = [] } = rules[role] || {};
+        const suggested = defaultsByRole[role] || [];
+        checks.forEach(check => {
+            const fixed = superuser || fijos.includes(check.value);
+            const restricted = !fixed && restringidos.includes(check.value);
+            if (fixed || restricted || useDefaults) {
+                check.checked = fixed || (!restricted && suggested.includes(check.value));
+            }
+            check.disabled = restricted;
+            check.dataset.fixed = String(fixed);
+            check.setAttribute('aria-disabled', String(fixed || restricted));
+            check.parentElement.title = fixed ? 'Incluido por el perfil' : restricted ? 'Restringido para este perfil' : '';
+            check.parentElement.classList.toggle('opacity-60', fixed || restricted);
+        });
+        updateCount();
+    };
+    select?.addEventListener('change', () => applyRole(true));
+    checks.forEach(check => {
+        check.addEventListener('click', event => {
+            if (check.dataset.fixed === 'true') event.preventDefault();
+        });
+        check.addEventListener('change', updateCount);
+    });
+    document.querySelectorAll('[data-password-toggle]').forEach(button => {
+        button.addEventListener('click', () => {
+            const input = button.parentElement.querySelector('[data-password-input]');
+            const showing = input.type === 'text';
+            input.type = showing ? 'password' : 'text';
+            button.textContent = showing ? 'Ver' : 'Ocultar';
+            button.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña');
+        });
+    });
+    applyRole(false);
+})();
+</script>

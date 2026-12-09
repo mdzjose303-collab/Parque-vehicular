@@ -12,9 +12,13 @@ from django.test import TestCase, SimpleTestCase, Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import User, Vehiculo, ServicioVehicular, PushAlert, PushSubscription, PushDelivery
+from core.models import (
+    Empresa, OperacionVehicular, PushAlert, PushDelivery, PushSubscription,
+    ServicioVehicular, TagVehicular, TarjetaGasolina, User, Vehiculo,
+)
 from core.services.webpush import (
-    alert_record, current_alerts, dispatch_notifications, synchronize_alerts, validate_subscription,
+    alert_record, current_alerts, dispatch_notifications, queue_resource_checkout_alert,
+    synchronize_alerts, validate_subscription,
 )
 
 
@@ -206,3 +210,52 @@ class PushDeliveryTests(TestCase):
         with patch('pywebpush.webpush', create=True) as sender:
             self.assertEqual(self.client.post(reverse('push_subscription'), payload, content_type='application/json').status_code, 409)
             sender.assert_not_called()
+
+    def test_resource_checkout_alert_names_tag_card_driver_and_vehicle(self):
+        company = Empresa.objects.create(nombre='Empresa recursos')
+        vehicle = Vehiculo.objects.create(
+            empresa_propietaria=company, placas='REC-001', nombre_vehiculo='Unidad recursos',
+        )
+        tag = TagVehicular.objects.create(nombre='TAG NORTE')
+        card = TarjetaGasolina.objects.create(nombre='GASOLINA 7')
+        operation = OperacionVehicular.objects.create(
+            vehiculo=vehicle, tag=tag, tarjeta_gasolina=card,
+            tag_llevado=True, tarjeta_gasolina_llevada=True,
+            tipo_movimiento='MANUAL', estado='ABIERTA', conductor_nombre='Juan Pérez',
+        )
+
+        alert = queue_resource_checkout_alert(operation.pk)
+        duplicate = queue_resource_checkout_alert(operation.pk)
+
+        self.assertEqual(alert.pk, duplicate.pk)
+        self.assertEqual(PushAlert.objects.filter(module='RECURSOS_VIAJE').count(), 1)
+        self.assertIn('Juan Pérez', alert.body)
+        self.assertIn('TAG NORTE', alert.body)
+        self.assertIn('tarjeta GASOLINA 7', alert.body)
+        self.assertIn('REC-001', alert.body)
+        self.assertEqual(PushDelivery.objects.filter(alert=alert).count(), 1)
+        self.assertEqual(dispatch_notifications(Mock()), 1)
+
+    def test_resource_alert_is_preserved_for_one_day_and_none_created_without_resources(self):
+        company = Empresa.objects.create(nombre='Empresa sin recursos')
+        vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='NONE-1')
+        operation = OperacionVehicular.objects.create(
+            vehiculo=vehicle, tipo_movimiento='MANUAL', estado='ABIERTA',
+            conductor_nombre='Sin recursos',
+        )
+        self.assertIsNone(queue_resource_checkout_alert(operation.pk))
+
+        tag = TagVehicular.objects.create(nombre='TAG TEMPORAL')
+        operation.tag = tag
+        operation.tag_llevado = True
+        operation.save(update_fields=['tag', 'tag_llevado'])
+        alert = queue_resource_checkout_alert(operation.pk)
+        synchronize_alerts([])
+        alert.refresh_from_db()
+        self.assertTrue(alert.active)
+        PushAlert.objects.filter(pk=alert.pk).update(
+            created_at=timezone.now() - datetime.timedelta(days=2),
+        )
+        synchronize_alerts([])
+        alert.refresh_from_db()
+        self.assertFalse(alert.active)

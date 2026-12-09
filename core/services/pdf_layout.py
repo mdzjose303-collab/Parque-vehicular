@@ -49,16 +49,32 @@ def section(story, title, rows, headers=None):
         table.setStyle(TableStyle([('BACKGROUND',(0,0),(-1,0),LIGHT)]))
     story.extend([table, Spacer(1, 5)])
 
-def pdf_response(title, reference, filename, story):
+def seleccionar_membrete(request, empresa=None):
+    elegido = (request.POST if request.method == 'POST' else request.GET).get('membrete')
+    if elegido in ('gds', 'osfra'):
+        return elegido
+    return 'osfra' if empresa and empresa.nombre.strip().casefold() == 'osfra' else 'gds'
+
+
+def dibujar_membrete(canvas, membrete, izquierda, derecha):
+    logos = Path(__file__).parent / 'logos'
+    def dibujar(archivo, caja):
+        x, y, ancho, alto = caja
+        canvas.drawImage(str(logos / archivo), x, y, width=ancho, height=alto,
+                         preserveAspectRatio=True, mask='auto')
+    dibujar('osfra.png' if membrete == 'osfra' else 'gds.jpg', izquierda)
+    if membrete != 'osfra':
+        dibujar('institucional.jpg', derecha)
+
+
+def pdf_response(title, reference, filename, story, *, membrete='gds'):
     output = BytesIO()
     generated = timezone.localtime().strftime('%d/%m/%Y %H:%M')
     def page(canvas, doc):
         canvas.saveState()
         canvas.setFillColor(BLUE)
 
-        logos = Path(__file__).parent / 'logos'
-        canvas.drawImage(str(logos / 'gds.jpg'), 48, 690, width=150, height=82.78, preserveAspectRatio=True, mask='auto')
-        canvas.drawImage(str(logos / 'institucional.jpg'), 444, 724, width=120, height=27.53, preserveAspectRatio=True, mask='auto')
+        dibujar_membrete(canvas, membrete, (48, 690, 150, 82.78), (444, 724, 120, 27.53))
         canvas.setFont('Helvetica-Bold', 17)
         canvas.drawString(48, 688, title)
         canvas.setFont('Helvetica', 9)

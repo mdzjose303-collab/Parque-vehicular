@@ -75,7 +75,7 @@
                         {% for tag in tags %}
                             <label class="w-40 sm:w-44 {% if tag.estado == 'DISPONIBLE' %}cursor-pointer{% else %}cursor-not-allowed opacity-60{% endif %}">
                                 <input type="radio" name="tag_id" value="{{ tag.id }}" class="peer sr-only" form="form-finalizar-uso" {% if tag.estado != 'DISPONIBLE' %}disabled{% endif %}>
-                                <span class="flex min-h-12 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                <span class="flex min-h-12 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white" style="white-space:pre-line;">
                                     {{ tag.nombre }}
                                     <small class="text-[10px] {% if tag.estado == 'DISPONIBLE' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ tag.get_estado_display }}</small>
                                 </span>
@@ -97,7 +97,7 @@
                         {% for tarjeta in tarjetas_gasolina %}
                             <label class="w-40 sm:w-44 {% if tarjeta.estado == 'DISPONIBLE' %}cursor-pointer{% else %}cursor-not-allowed opacity-60{% endif %}">
                                 <input type="radio" name="tarjeta_gasolina_id" value="{{ tarjeta.id }}" class="peer sr-only" form="form-finalizar-uso" {% if tarjeta.estado != 'DISPONIBLE' %}disabled{% endif %}>
-                                <span class="flex h-14 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
+                                <span class="flex min-h-14 flex-col items-center justify-center rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-center text-sm font-black text-slate-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white" style="white-space:pre-line;">
                                     {{ tarjeta.nombre }}
                                     <small class="text-[10px] {% if tarjeta.estado == 'DISPONIBLE' %}text-emerald-600{% else %}text-red-600{% endif %}">{{ tarjeta.get_estado_display }}</small>
                                 </span>

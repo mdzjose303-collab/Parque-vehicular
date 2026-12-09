@@ -1,6 +1,6 @@
 import datetime
 
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Subquery, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
@@ -110,9 +110,11 @@ def verification_period_items(verificaciones_qs=None):
             "vehiculo__placas",
             "id",
         )
+    registros = list(verificaciones_qs)
+    prefetch_related_objects(registros, 'intentos_no_aprobados')
     periodos = []
 
-    for verificacion in verificaciones_qs:
+    for verificacion in registros:
         try:
             schedule = verification_schedule(verificacion.vehiculo.placas, verificacion.anio)
         except (ValueError, TypeError):
@@ -137,6 +139,7 @@ def verification_period_items(verificaciones_qs=None):
         )
 
         for period in period_data:
+            intentos = [intento for intento in verificacion.intentos_no_aprobados.all() if intento.periodo == period['periodo_numero']]
             state = _verification_period_state(
                 period['fecha_inicio'], period['fecha_limite'],
                 period['realizado_at'], period['fecha_registrada'],
@@ -153,6 +156,8 @@ def verification_period_items(verificaciones_qs=None):
                 "color_nombre": schedule['color_nombre'],
                 **period,
                 "fecha_verificacion": state['fecha_realizada'],
+                "intentos_no_aprobados": intentos,
+                "ultimo_intento_no_aprobado": intentos[0] if intentos else None,
                 **state,
             })
 
@@ -195,11 +200,11 @@ def verification_alerts():
     return primary_verification_alerts(periods)
 
 
-def global_alert_summary():
-    licencias_qs = license_alerts()
+def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True):
+    licencias_qs = license_alerts() if licencias else Conductor.objects.none()
     licencias_total = licencias_qs.count()
-    servicios_alerta = service_alerts()
-    verificaciones_alerta = verification_alerts()
+    servicios_alerta = service_alerts() if servicios else []
+    verificaciones_alerta = verification_alerts() if verificaciones else []
 
     alertas = {
         "total": licencias_total + len(servicios_alerta) + len(verificaciones_alerta),

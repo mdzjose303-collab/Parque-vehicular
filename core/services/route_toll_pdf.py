@@ -1,7 +1,7 @@
 from .pdf_layout import money, pdf_response, section
 
 
-def route_toll_pdf_response(route):
+def route_toll_pdf_response(route, *, membrete='gds'):
     story = []
     section(story, '01  Ruta', [
         ('Nombre', route.nombre),
@@ -28,4 +28,5 @@ def route_toll_pdf_response(route):
         f'{route.origen} - {route.destino}  |  {route.tipo_vehiculo}',
         f'ruta_casetas_{route.pk}.pdf',
         story,
+        membrete=membrete,
     )

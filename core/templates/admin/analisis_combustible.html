@@ -1,0 +1,128 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<style>
+    .fuel-filter-form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+        gap: 1rem;
+    }
+    .fuel-filter-field { min-width: 0; }
+    .fuel-filter-form .fuel-filter-field > input,
+    .fuel-filter-form .fuel-filter-field > select {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        height: 2.75rem;
+        margin-top: .5rem;
+        padding-inline: .75rem;
+        border: 1px solid #b0bfd3;
+        border-radius: .5rem;
+        background-color: white;
+        color: #0f172a;
+        font-size: .875rem;
+        font-weight: 800;
+        box-shadow: 0 1px 3px rgb(15 23 42 / .08);
+    }
+    .fuel-filter-form > button { min-height: 2.75rem; }
+</style>
+<main class="mx-auto max-w-7xl space-y-5">
+    <header class="rounded-xl border border-blue-200 p-4 shadow-sm sm:p-6" style="background:linear-gradient(135deg,rgba(37,99,235,.28),rgba(219,234,254,.8),white)">
+        <div class="flex flex-wrap items-center gap-4">
+            <div>
+                <p class="text-xs font-black uppercase tracking-wide text-blue-700">Control de combustible</p>
+                <h1 class="mt-2 text-3xl font-black">Análisis de combustible</h1>
+                <p class="mt-2 font-semibold text-slate-600">Consulta las cargas del viaje y compara el gasto por vehículo y mes.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <a data-membrete-pdf="{{ empresa_membrete }}" href="{% url 'app_admin:vehiculo_analisis_combustible_pdf' %}{% if parametros %}?{{ parametros }}{% endif %}" class="rounded-lg bg-rose-50 px-4 py-3 text-sm font-black text-rose-700 ring-1 ring-rose-200">Exportar gastos en PDF</a>
+                <a href="{% url 'app_admin:vehiculo_analisis_combustible_excel' %}{% if parametros %}?{{ parametros }}{% endif %}" class="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-700 ring-1 ring-emerald-200">Exportar gastos en Excel</a>
+                <button type="button" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-black text-white" onclick="const panel=document.getElementById('captura-combustible'); panel.hidden=false; panel.querySelector('select').focus()">Agregar carga</button>
+            </div>
+        </div>
+        {% for message in messages %}
+            <p role="status" class="mt-4 rounded-xl border p-3 font-semibold"
+               {% if message.level == DEFAULT_MESSAGE_LEVELS.SUCCESS %}style="background-color:#ecfdf5;border-color:#a7f3d0;color:#065f46"
+               {% elif message.level == DEFAULT_MESSAGE_LEVELS.WARNING %}style="background-color:#fffbeb;border-color:#fde68a;color:#92400e"
+               {% else %}style="background-color:#fff;border-color:#bfdbfe"{% endif %}>{{ message }}</p>
+        {% endfor %}
+        <section id="captura-combustible" {% if not captura.is_bound %}hidden{% endif %} class="mt-5 rounded-xl border border-blue-200 bg-white p-4">
+            <h2 class="mb-3 text-lg font-black">Agregar carga de combustible</h2>
+            <form method="post" class="fuel-filter-form rounded-xl p-2">
+                {% csrf_token %}
+                {{ captura.referencia }}
+                {{ captura.referencia.errors }}
+                <div class="fuel-filter-field">{{ captura.viaje.label_tag }}{{ captura.viaje }}{{ captura.viaje.errors }}</div>
+                <div class="fuel-filter-field">
+                    {{ captura.monto.label_tag }}{{ captura.monto }}{{ captura.monto.errors }}
+                    <p class="mt-1 text-xs font-normal text-slate-600">Captura en pesos el total pagado por esa carga, como aparece en el ticket.</p>
+                </div>
+                {% if confirmar_coincidencia %}
+                    <label class="flex items-center gap-2 text-sm font-bold text-amber-900">{{ captura.confirmar_distinta }} {{ captura.confirmar_distinta.label }}</label>
+                {% endif %}
+                <button class="self-end rounded-lg bg-blue-600 px-4 py-3 font-bold text-white">Guardar carga</button>
+            </form>
+        </section>
+        <form action="{% url 'app_admin:vehiculo_analisis_combustible' %}" method="get" data-topbar-ignore class="fuel-filter-form mt-6 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            {% for campo in filtros %}
+                <div class="fuel-filter-field">
+                    <label for="{{ campo.id_for_label }}" class="block text-xs font-black uppercase text-slate-500">{{ campo.label }}</label>
+                    {{ campo }}
+                    {{ campo.errors }}
+                </div>
+            {% endfor %}
+            <button class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm hover:bg-blue-700">Aplicar filtros</button>
+        </form>
+    </header>
+    <section class="grid gap-3 sm:grid-cols-2" aria-label="Resumen de gastos">
+        <div class="rounded-xl border border-blue-200 bg-blue-50 p-4">Gasto total <strong class="block text-2xl">${{ resumen.total|floatformat:2 }} MXN</strong></div>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">Número de cargas <strong class="block text-2xl">{{ resumen.cantidad }}</strong></div>
+    </section>
+    <div class="grid gap-4 md:grid-cols-2">
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-xl font-black">Gasto por vehículo</h2>
+            <ul class="divide-y divide-slate-200">
+                {% for fila in por_vehiculo %}
+                    <li class="flex justify-between gap-3 py-2"><span>{{ fila.operacion__vehiculo__placas }} · {{ fila.operacion__vehiculo__nombre_vehiculo }}</span><strong>${{ fila.total|floatformat:2 }}</strong></li>
+                {% empty %}<li class="text-slate-500">Sin cargas para este periodo.</li>{% endfor %}
+            </ul>
+        </section>
+        <section class="rounded-xl border border-slate-200 bg-white p-5">
+            <h2 class="mb-2 text-xl font-black">Gasto por mes</h2>
+            <ul class="divide-y divide-slate-200">
+                {% for fila in por_mes %}
+                    <li class="flex justify-between gap-3 py-2"><span>{{ fila.mes|date:'F Y'|capfirst }}</span><strong>${{ fila.total|floatformat:2 }}</strong></li>
+                {% empty %}<li class="text-slate-500">Sin cargas para este periodo.</li>{% endfor %}
+            </ul>
+        </section>
+    </div>
+    <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h2 class="mb-3 text-xl font-black">Detalle de cargas</h2>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-blue-50">
+                    <tr><th class="p-3">Fecha y hora</th><th class="p-3">Vehículo</th><th class="p-3">Conductor</th><th class="p-3">Viaje</th><th class="p-3 text-right">Monto (MXN)</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    {% for carga in detalle %}
+                        <tr>
+                            <td class="p-3">{{ carga.registrada_en|date:'d/m/Y H:i' }}</td>
+                            <td class="p-3">{{ carga.operacion.vehiculo.placas }} · {{ carga.operacion.vehiculo.nombre_vehiculo }}</td>
+                            <td class="p-3">{{ carga.operacion.conductor_nombre }}</td>
+                            <td class="p-3">#{{ carga.operacion_id }}</td>
+                            <td class="p-3 text-right font-bold">${{ carga.monto|floatformat:2 }}</td>
+                        </tr>
+                    {% empty %}<tr><td class="p-3 text-slate-500" colspan="5">No hay cargas que coincidan con los filtros.</td></tr>{% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if detalle.has_other_pages %}
+            <nav class="mt-4 flex flex-wrap gap-4 text-sm font-bold" aria-label="Páginas de cargas">
+                {% if detalle.has_previous %}<a href="?{{ parametros }}&amp;pagina={{ detalle.previous_page_number }}">Anterior</a>{% endif %}
+                <span>Página {{ detalle.number }} de {{ detalle.paginator.num_pages }}</span>
+                {% if detalle.has_next %}<a href="?{{ parametros }}&amp;pagina={{ detalle.next_page_number }}">Siguiente</a>{% endif %}
+            </nav>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}

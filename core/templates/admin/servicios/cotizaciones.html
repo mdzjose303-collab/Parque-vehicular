@@ -1,0 +1,57 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-7xl space-y-6">
+    <header class="module-title-header flex flex-wrap items-center justify-between gap-6 rounded-xl border border-blue-300 p-6 shadow-sm sm:p-8"
+            style="background:linear-gradient(135deg,rgba(37,99,235,.34),rgba(96,165,250,.42),rgba(219,234,254,.82))">
+        <div>
+            <p class="text-xs font-black uppercase text-blue-700">{% if es_derecho_vehicular %}Verificación vehicular{% else %}Servicios vehiculares{% endif %}</p>
+            <h1 class="mt-2 text-3xl font-black text-slate-950">{% if es_derecho_vehicular %}Derecho vehicular{% else %}Cotizaciones de servicios{% endif %}</h1>
+        </div>
+        <a href="{% if es_derecho_vehicular %}{% url 'app_admin:derecho_vehicular_create' %}{% else %}{% url 'app_admin:servicio_cotizacion_create' %}{% endif %}" data-admin-modal aria-haspopup="dialog"
+           class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-black text-white hover:bg-blue-700">+ {% if es_derecho_vehicular %}Agregar comprobante{% else %}Agregar cotización{% endif %}</a>
+    </header>
+    {% for message in messages %}
+        <p role="status" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">{{ message }}</p>
+    {% endfor %}
+    <section class="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="{% if es_derecho_vehicular %}Comprobantes guardados{% else %}Cotizaciones registradas{% endif %}">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-blue-50"><tr>
+                    <th scope="col" class="p-3">Fecha</th>
+                    <th scope="col" class="p-3">Vehículo</th>
+                    {% if not es_derecho_vehicular %}<th scope="col" class="p-3">Concepto</th>{% endif %}
+                    <th scope="col" class="w-px whitespace-nowrap p-3 text-center">Archivo</th>
+                </tr></thead>
+                <tbody class="divide-y divide-slate-200">
+                    {% for cotizacion in cotizaciones %}
+                    <tr>
+                        <td class="whitespace-nowrap p-3">{{ cotizacion.fecha|date:'d/m/Y' }}</td>
+                        <td class="p-3">{{ cotizacion.vehiculo.nombre_vehiculo|default:cotizacion.vehiculo.marca }} · {{ cotizacion.vehiculo.placas }}</td>
+                        {% if not es_derecho_vehicular %}<td class="p-3">{{ cotizacion.concepto }}</td>{% endif %}
+                        <td class="p-3">
+                            <div class="flex justify-center gap-2">
+                                <a href="{% if es_derecho_vehicular %}{% url 'app_admin:derecho_vehicular_ver_pdf' cotizacion.pk %}{% else %}{% url 'app_admin:servicio_cotizacion_ver_pdf' cotizacion.pk %}{% endif %}" target="_blank" rel="noopener"
+                                   class="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-800 hover:bg-emerald-100"
+                                   aria-label="Ver {{ cotizacion.nombre_archivo }} en una nueva pestaña">Ver PDF</a>
+                                <a href="{% if es_derecho_vehicular %}{% url 'app_admin:derecho_vehicular_pdf' cotizacion.pk %}{% else %}{% url 'app_admin:servicio_cotizacion_pdf' cotizacion.pk %}{% endif %}"
+                                   class="inline-flex min-h-10 items-center whitespace-nowrap rounded-lg bg-blue-100 px-3 py-2 text-xs font-black text-blue-800 hover:bg-blue-200"
+                                   aria-label="Descargar {{ cotizacion.nombre_archivo }}">Descargar PDF</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="{% if es_derecho_vehicular %}3{% else %}4{% endif %}" class="p-4 text-slate-600">{% if es_derecho_vehicular %}Todavía no hay comprobantes guardados.{% else %}Todavía no hay cotizaciones guardadas.{% endif %}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if cotizaciones.has_other_pages %}
+        <nav class="flex flex-wrap justify-end gap-4 border-t border-slate-200 p-4 text-sm font-bold text-blue-800" aria-label="Páginas del listado">
+            {% if cotizaciones.has_previous %}<a href="?page={{ cotizaciones.previous_page_number }}">Anterior</a>{% endif %}
+            <span>Página {{ cotizaciones.number }} de {{ cotizaciones.paginator.num_pages }}</span>
+            {% if cotizaciones.has_next %}<a href="?page={{ cotizaciones.next_page_number }}">Siguiente</a>{% endif %}
+        </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

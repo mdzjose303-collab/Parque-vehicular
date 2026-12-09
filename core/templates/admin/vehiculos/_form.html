@@ -1,3 +1,4 @@
+{% load l10n %}
 <style>
     .vehicle-form-title {
         align-items: center;
@@ -232,6 +233,7 @@
                            value="{{ selected_numero_serie|default:'' }}"
                            placeholder="17 caracteres"
                            class="vehicle-form-control uppercase">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Captura el NIV de 17 caracteres que aparece en la tarjeta de circulación o en el vehículo.</p>
                 </div>
 
                 <div>
@@ -268,6 +270,14 @@
                     <input type="number" min="0" max="100" name="combustible_actual"
                            value="{{ selected_combustible }}"
                            class="vehicle-form-control">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Indica el nivel actual del tanque. Ejemplo: 50 para medio tanque.</p>
+                </div>
+                <div>
+                    <label for="capacidad_tanque_litros" class="vehicle-form-label">Capacidad del tanque (L)</label>
+                    <input id="capacidad_tanque_litros" name="capacidad_tanque_litros" type="number"
+                           min="0.01" max="9999.99" step="0.01" inputmode="decimal" placeholder="Ej. 60"
+                           value="{% if request.method == 'POST' %}{{ request.POST.capacidad_tanque_litros }}{% else %}{{ vehiculo.capacidad_tanque_litros|unlocalize|default_if_none:'' }}{% endif %}"
+                           class="vehicle-form-control">
                 </div>
 
                 <div>
@@ -278,6 +288,7 @@
                                value="{{ selected_derecho|default:'' }}"
                                class="vehicle-form-control pl-7">
                     </div>
+                    <p class="mt-1 text-xs font-normal text-slate-600">Captura en pesos el importe anual indicado en el recibo de derechos vehiculares.</p>
                 </div>
 
                 <div>
@@ -349,9 +360,9 @@
 
         <section class="vehicle-form-card">
             <h4 class="vehicle-form-title text-slate-950">Fotografías del vehículo real</h4>
-            <label class="vehicle-form-label">Agregar fotografías (máximo 4)</label>
-            <input type="file" name="fotos_vehiculo" accept="image/jpeg,image/png" multiple class="vehicle-form-control text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200 file:px-3 file:py-2 file:text-xs file:font-black file:text-slate-800">
-            <p class="mt-2 text-[10px] font-semibold text-slate-500">Formatos JPG o PNG. Máximo 5 MB por fotografía.</p>
+            <label for="fotos_vehiculo" class="vehicle-form-label">Agregar fotografías (máximo 4)</label>
+            <input id="fotos_vehiculo" type="file" name="fotos_vehiculo" accept="image/jpeg,image/png" multiple aria-describedby="ayuda-fotos-vehiculo" class="vehicle-form-control text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-slate-200 file:px-3 file:py-2 file:text-xs file:font-black file:text-slate-800">
+            <p id="ayuda-fotos-vehiculo" class="mt-2 text-[10px] font-semibold text-slate-500">La primera foto se muestra en la tarjeta del vehículo. Formatos JPG o PNG, máximo 5 MB por foto.</p>
             {% if vehiculo.pk and vehiculo.fotos.all %}
                 <div class="mt-4 grid grid-cols-2 gap-3">
                     {% for foto in vehiculo.fotos.all %}

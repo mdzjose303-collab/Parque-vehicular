@@ -1,0 +1,20 @@
+{% load l10n %}
+<div class="cochera-escala">
+    {% if control_tipo %}
+        <label for="{{ control_tipo }}-ml-{{ control_id }}">{{ control_etiqueta }}</label>
+        <input id="{{ control_tipo }}-ml-{{ control_id }}" type="range" name="cantidad_ml" min="0" max="{{ escala.maximo|unlocalize }}"
+               step="{{ escala.paso|unlocalize }}" value="0" data-cantidad-ml>
+        <output for="{{ control_tipo }}-ml-{{ control_id }}">0 ml</output>
+    {% else %}
+        <div class="cochera-escala-barra" role="img" aria-label="{{ escala.cantidad_visible }} disponibles">
+            <span style="width:{{ escala.porcentaje|unlocalize }}%"></span>
+        </div>
+    {% endif %}
+    <div class="cochera-escala-marcas" aria-hidden="true">
+        <span class="marca-principal marca-inicial" style="left:0">0</span>
+        {% for posicion, etiqueta, principal in escala.marcas %}
+            <span class="{% if principal %}marca-principal{% else %}marca-menor{% endif %}" style="left:{{ posicion|unlocalize }}%">{{ etiqueta }}</span>
+        {% endfor %}
+        <span class="marca-principal marca-final" style="left:100%">{{ escala.maximo_visible }}</span>
+    </div>
+</div>

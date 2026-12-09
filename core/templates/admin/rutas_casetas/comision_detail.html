@@ -1,0 +1,222 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+{% include 'admin/rutas_casetas/_comision_estilos.html' %}
+<div class="comprobacion-viajes mx-auto max-w-7xl space-y-5">
+    <header class="comision-hero flex flex-wrap items-center justify-between gap-4 rounded-xl p-6 shadow-sm sm:p-8">
+        <div>
+            <p class="text-xs font-black uppercase tracking-wide text-blue-800">Comprobación de viajes</p>
+            <h1 class="mt-1 text-3xl font-black text-slate-950">{{ viaje.destino }}</h1>
+            <p class="mt-1 text-sm text-slate-700">{{ viaje.hora_salida|date:'d/m/Y H:i' }} · {{ viaje.conductor_nombre }} · {{ viaje.vehiculo.placas }}</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="{% url 'app_admin:comision_list' %}" class="rounded-lg border border-blue-300 bg-white px-4 py-3 font-bold text-blue-800">Volver al historial</a>
+            <a href="{% url 'app_admin:comision_pdf' comision.pk %}" data-membrete-pdf="{{ viaje.vehiculo.empresa_propietaria.nombre|default:'GDS' }}" class="rounded-lg bg-blue-600 px-4 py-3 font-bold text-white">Descargar PDF</a>
+        </div>
+    </header>
+
+    <nav aria-label="Secciones de la comprobación" class="flex flex-wrap gap-2 text-sm font-bold text-blue-800">
+        <a href="#datos" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">Datos y fondos</a>
+        <a href="#niveles" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">Combustible</a>
+        <a href="#gastos" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">Gastos</a>
+        <a href="#resumen" class="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">Resumen</a>
+    </nav>
+
+    <section id="datos" class="comision-panel scroll-mt-24 space-y-4">
+        <h2 class="text-xl font-black">Datos del viaje y fondos entregados</h2>
+        <dl class="grid gap-3 rounded-xl bg-blue-50 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div><dt class="font-bold text-blue-800">Proyecto o motivo</dt><dd>{{ viaje.motivo|default:'Sin dato' }}</dd></div>
+            <div><dt class="font-bold text-blue-800">Vehículo</dt><dd>{{ viaje.vehiculo.nombre_vehiculo }} · {{ viaje.vehiculo.placas }}</dd></div>
+            <div><dt class="font-bold text-blue-800">Personal acompañante</dt><dd>{% for persona in viaje.acompanantes.all %}{{ persona }}{% if not forloop.last %}, {% endif %}{% empty %}Sin acompañantes{% endfor %}</dd></div>
+            <div><dt class="font-bold text-blue-800">TAG asignado</dt><dd>{{ viaje.tag|default:'Sin TAG' }}</dd></div>
+            <div><dt class="font-bold text-blue-800">Tarjeta de gasolina</dt><dd>{{ viaje.tarjeta_gasolina|default:'Sin tarjeta' }}</dd></div>
+        </dl>
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="datos">
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {% include 'admin/rutas_casetas/_comision_campos.html' with form=datos %}
+            </div>
+            <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Guardar datos y responsables</button>
+        </form>
+    </section>
+
+    <section id="niveles" class="comision-panel scroll-mt-24 space-y-4">
+        <h2 class="text-xl font-black">Niveles de combustible</h2>
+        <form method="post" class="space-y-4">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="niveles">
+            <div class="grid gap-4 md:grid-cols-2">
+                {% for campo in form_niveles %}
+                <div class="rounded-xl border border-blue-200 bg-blue-50 p-4" data-nivel>
+                    {{ campo.label_tag }}
+                    <input class="comision-regla mt-2" type="range" min="0" max="100" value="{{ campo.value|default_if_none:0 }}" aria-label="{{ campo.label }}" hidden>
+                    <div class="comision-pista" aria-hidden="true"></div>
+                    <div class="mb-2 flex justify-between text-xs text-slate-600" aria-hidden="true"><span>Vacío</span><span>¼</span><span>½</span><span>¾</span><span>Lleno</span></div>
+                    <div class="comision-campo">{{ campo }}</div>
+                    <p class="mt-1 text-xs text-slate-600">{{ campo.help_text }}</p>
+                    <div class="text-sm text-rose-700">{{ campo.errors }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Guardar niveles</button>
+        </form>
+
+        <div id="recargas" class="scroll-mt-24 space-y-2 border-t border-blue-100 pt-4">
+            <h3 class="text-lg font-black text-slate-950">Recargas del viaje</h3>
+            {% if comision.nivel_recarga != None %}<p class="text-sm text-slate-600">Nivel general guardado en el formato anterior · {{ comision.nivel_recarga }} %</p>{% endif %}
+            <details {% if recarga.is_bound %}open{% endif %}>
+                <summary class="inline-flex cursor-pointer rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800">+ Agregar recarga</summary>
+                <form method="post" enctype="multipart/form-data" class="mt-2 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="recarga">
+                    {{ recarga.referencia }}
+                    {{ recarga.referencia.errors }}
+                    {% if recarga.non_field_errors %}<div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ recarga.non_field_errors }}</div>{% endif %}
+                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {% for campo in recarga.visible_fields %}
+                        <div class="comision-campo" {% if campo.name == 'nivel_recarga' %}data-nivel{% endif %}>
+                            {{ campo.label_tag }}
+                            {% if campo.name == 'nivel_recarga' %}
+                                {% include 'admin/rutas_casetas/_regla_recarga.html' with valor=campo.value label=campo.label %}
+                            {% endif %}
+                            {{ campo }}
+                            {% if campo.help_text %}<p class="mt-1 text-xs text-slate-600">{{ campo.help_text }}</p>{% endif %}
+                            <div class="text-sm text-rose-700">{{ campo.errors }}</div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Guardar recarga</button>
+                </form>
+            </details>
+        <div class="recargas-lista">
+        {% for carga in cargas %}
+            <details class="rounded-lg border border-blue-200 bg-white">
+                <summary class="recarga-fila cursor-pointer rounded-lg px-3 py-2 text-sm hover:bg-blue-50">
+                    <span class="font-semibold text-slate-700">{{ carga.registrada_en|date:'d/m/Y H:i' }}</span>
+                    <strong class="text-slate-950">${{ carga.monto|floatformat:2 }}</strong>
+                    <span class="text-slate-600">{{ carga.etiqueta_pago|default:'Pago sin clasificar' }}</span>
+                    <span class="text-slate-600">Nivel · {% if carga.nivel_recarga != None %}{{ carga.nivel_recarga }} %{% else %}Sin dato{% endif %}</span>
+                    <span class="recarga-editar rounded-md bg-blue-100 px-3 py-1.5 font-bold text-blue-800"></span>
+                </summary>
+                {% if carga.estacion or carga.folio_ticket %}
+                <p class="border-t border-blue-100 bg-blue-50 px-3 pt-2 text-sm text-slate-700">{{ carga.estacion }}{% if carga.folio_ticket %} · Folio {{ carga.folio_ticket }}{% endif %}</p>
+                {% endif %}
+                <form method="post" enctype="multipart/form-data" class="grid items-end gap-3 border-t border-blue-100 bg-blue-50 p-3 sm:grid-cols-3">
+                {% csrf_token %}
+                <input type="hidden" name="accion" value="clasificar">
+                <input type="hidden" name="carga" value="{{ carga.pk }}">
+                <div class="comision-campo"><label for="pago-carga-{{ carga.pk }}">Forma de pago</label>
+                    <select id="pago-carga-{{ carga.pk }}" name="pago">
+                        <option value="">Pendiente de clasificar</option>
+                        {% if carga.pago_anterior %}<option value="{{ carga.pago }}" selected>{{ carga.etiqueta_pago }} (registro anterior)</option>{% endif %}
+                        {% for codigo, etiqueta in pagos_carga %}<option value="{{ codigo }}" {% if carga.pago == codigo %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}
+                    </select>
+                    <p class="mt-1 text-xs text-slate-600">Selecciona cómo se pagó esta recarga.</p>
+                </div>
+                <div data-nivel>
+                    <label for="nivel-carga-{{ carga.pk }}" class="block text-sm font-bold">Nivel después de cargar</label>
+                    {% include 'admin/rutas_casetas/_regla_recarga.html' with valor=carga.nivel_recarga label='Nivel después de cargar' %}
+                    <div class="comision-campo">
+                        <input id="nivel-carga-{{ carga.pk }}" type="number" name="nivel_recarga" min="0" max="100" value="{{ carga.nivel_recarga|default_if_none:'' }}" placeholder="Sin dato">
+                    </div>
+                    <p class="mt-1 text-xs text-slate-600">Marca cuánto quedó en el tanque. Déjalo vacío si no se registró.</p>
+                </div>
+                <div class="comision-campo">
+                    {% for archivo in carga.comprobantes.all %}
+                    <a class="mb-1 inline-block break-all rounded bg-white px-2 py-1 text-sm font-bold text-blue-800" href="{% url 'app_admin:comision_comprobante' archivo.pk %}">{{ archivo.nombre }}</a>
+                    {% endfor %}
+                    {% if carga.comprobantes.all|length < 3 %}
+                    <label for="ticket-carga-{{ carga.pk }}">Adjuntar tickets</label>
+                    <input id="ticket-carga-{{ carga.pk }}" type="file" name="comprobantes" multiple accept=".pdf,.jpg,.jpeg,.png">
+                    <p class="mt-1 text-xs text-slate-600">Hasta tres archivos de 5 MB por recarga.</p>
+                    {% endif %}
+                </div>
+                <button type="submit" class="recarga-guardar rounded-lg border border-blue-300 bg-white px-4 py-2 text-sm font-bold text-blue-800">Guardar cambios</button>
+                </form>
+            </details>
+            {% empty %}
+                <p class="text-sm text-slate-600">Aún no hay recargas registradas en este viaje.</p>
+            {% endfor %}
+        </div>
+        </div>
+    </section>
+
+    <section id="gastos" class="comision-panel scroll-mt-24 space-y-4">
+        <h2 class="text-xl font-black">Gastos y comprobantes</h2>
+        <p class="text-sm text-slate-600">Para registrar gasolina o adjuntar su ticket, abre <a href="#recargas" class="font-bold text-blue-800 underline">Recargas del viaje</a>.</p>
+        {% if gasolina_previa %}
+        <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Este viaje tiene gastos de gasolina guardados con el formato anterior. Revísalos junto con las recargas antes de usar el total.</p>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="space-y-4 rounded-xl border border-blue-200 p-4">
+            {% csrf_token %}
+            <input type="hidden" name="accion" value="gasto">
+            <h3 class="font-bold">Agregar gasto</h3>
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {% include 'admin/rutas_casetas/_comision_campos.html' with form=gasto %}
+            </div>
+            <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 text-sm font-bold text-white">Guardar gasto</button>
+        </form>
+        {% if gastos_registrados %}
+        <div class="overflow-x-auto">
+            <table class="comision-tabla w-full text-left text-sm">
+                <thead class="bg-blue-50"><tr><th>Fecha</th><th>Concepto</th><th>Forma de pago</th><th>Monto</th><th>Comprobantes</th></tr></thead>
+                <tbody class="divide-y divide-slate-200">
+                {% for item in gastos_registrados %}
+                    <tr><td>{{ item.fecha|date:'d/m/Y' }}</td><td>{{ item.get_categoria_display }} · {{ item.concepto }}</td><td>{{ item.etiqueta_pago }}</td><td>${{ item.monto|floatformat:2 }}</td><td>
+                        {% for archivo in item.comprobantes.all %}
+                        <a class="mb-1 inline-block rounded bg-blue-50 px-2 py-1 font-bold text-blue-800" href="{% url 'app_admin:comision_comprobante' archivo.pk %}">{{ archivo.nombre }}</a>
+                        {% empty %}Sin archivos{% endfor %}
+                    </td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </section>
+
+    <section id="resumen" class="comision-panel scroll-mt-24 space-y-4">
+        <h2 class="text-xl font-black">Resumen de la comprobación</h2>
+        {% for titulo, filas, subtotal in grupos %}
+            {% if filas %}
+            <div class="overflow-hidden rounded-xl border border-blue-200">
+                <h3 class="bg-blue-100 px-4 py-2 font-bold text-blue-950">{{ titulo }}</h3>
+                <ul class="divide-y divide-slate-100 text-sm">
+                {% for fecha, concepto, pago, monto in filas %}
+                    <li class="flex flex-wrap justify-between gap-2 px-4 py-2"><span>{{ fecha }} · {{ concepto }}</span><strong>${{ monto|floatformat:2 }}</strong></li>
+                {% endfor %}
+                </ul>
+                <p class="bg-blue-50 px-4 py-2 text-right font-bold">Subtotal ${{ subtotal|floatformat:2 }}</p>
+            </div>
+            {% endif %}
+        {% endfor %}
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <p class="text-lg font-black">Gasto total · ${{ total|floatformat:2 }} MXN</p>
+            <p class="text-sm">{% if saldo == None %}Saldo pendiente. Confirma los fondos entregados y clasifica las cargas.{% elif saldo < 0 %}Reembolso al personal · ${{ saldo|stringformat:'s'|slice:'1:' }} MXN{% elif saldo > 0 %}Devolución de fondos · ${{ saldo|floatformat:2 }} MXN{% else %}Sin saldo pendiente{% endif %}</p>
+        </div>
+    </section>
+</div>
+<script>
+const categoriaGasto = document.querySelector('#gastos select[name="categoria"]');
+const pagoGasto = document.querySelector('#gastos select[name="pago"]');
+if (categoriaGasto && pagoGasto) {
+    const categoriasEspeciales = {TAG: 'CASETA', DIRECTO: 'HOSPEDAJE'};
+    const actualizarPagos = () => {
+        Array.from(pagoGasto.options).forEach((opcion) => {
+            const categoria = categoriasEspeciales[opcion.value];
+            opcion.hidden = Boolean(categoria && categoria !== categoriaGasto.value);
+            opcion.disabled = opcion.hidden;
+        });
+        if (pagoGasto.selectedOptions[0]?.disabled) pagoGasto.value = '';
+    };
+    categoriaGasto.addEventListener('change', actualizarPagos);
+    actualizarPagos();
+}
+document.querySelectorAll('[data-nivel]').forEach((section) => {
+    const slider = section.querySelector('input[type="range"]');
+    const number = section.querySelector('input[type="number"]');
+    slider.hidden = false;
+    slider.addEventListener('input', () => { number.value = slider.value; });
+    number.addEventListener('input', () => { slider.value = number.value || '0'; });
+});
+</script>
+{% endblock %}

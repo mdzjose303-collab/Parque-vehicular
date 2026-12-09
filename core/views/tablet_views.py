@@ -14,6 +14,7 @@ from ..models import Vehiculo, Conductor, OperacionVehicular, Checklist, Servici
 from ..constants import FUNCIONES_VEHICULARES, etiqueta_funcion_vehicular
 from .destination_views import destinos_para_mapa, puede_guardar_destinos
 from ..services.facial_recognition import FacialRecognitionError, recognize_from_base64
+from ..services.webpush import queue_resource_checkout_alert
 
 MOTIVOS_MANUALES = {
     'RECOLECCION_PAQUETE': 'Recolección de paquete',
@@ -351,15 +352,15 @@ def _normalizar_servicio_externo(item, conductor_id):
 def _servicios_para_conductor(conductor_id, vehiculo):
     """
     Consulta la API externa de servicios para el conductor.
-    Si la API falla o no está habilitada, devuelve una lista simulada.
+    Si la integración no está habilitada, continúa sin servicios externos.
     """
     if not getattr(settings, 'REPORTE_SERVICIOS_ENABLED', False):
-        return _servicios_simulados(str(conductor_id))
+        return []
 
     try:
         url = _reporte_servicios_endpoint()
         if not url:
-            return _servicios_simulados(str(conductor_id))
+            return []
 
         headers = {'Accept': 'application/json'}
         token = getattr(settings, 'REPORTE_SERVICIOS_TOKEN', '')
@@ -421,46 +422,14 @@ def _servicio_por_id(servicio_id, conductor_id, vehiculo):
     return None
 
 
-def _servicios_simulados(conductor_id):
-    """Servicios de ejemplo (prototipo)."""
-    return [
-        {
-            'id': 'SRV-2026-1042',
-            'folio': 'RPT-1042',
-            'destino': 'CEDIS Norte, Monterrey',
-            'motivo': 'Instalación de fibra',
-            'descripcion': 'Atención programada para instalación y pruebas de enlace.',
-            'horario': '09:30',
-            'conductor_id': conductor_id,
-        },
-        {
-            'id': 'SRV-2026-1088',
-            'folio': 'RPT-1088',
-            'destino': 'Sucursal Centro, Saltillo',
-            'motivo': 'Mantenimiento preventivo',
-            'descripcion': 'Revisión de equipo y actualización de inventario técnico.',
-            'horario': '13:00',
-            'conductor_id': conductor_id,
-        },
-    ]
-
-
 def _reconocer_desde_base64(imagen_b64):
     """
     Llama al servicio de reconocimiento facial con una imagen en base64.
     Retorna el dict resultado o None si falla / no reconoce.
-    Si FACIAL_RECOGNITION_ENABLED es False, devuelve un resultado simulado.
+    Si el reconocimiento está deshabilitado, no confirma ninguna identidad.
     """
     if not getattr(settings, 'FACIAL_RECOGNITION_ENABLED', True):
-        # Resultado simulado para entornos sin API facial
-        conductor = Conductor.objects.filter(activo=True).first()
-        if not conductor:
-            return None
-        return {
-            'conductor': conductor,
-            'confianza': 1.0,
-            'simulado': True,
-        }
+        return None
 
     try:
         conductores = (
@@ -475,7 +444,6 @@ def _reconocer_desde_base64(imagen_b64):
         return {
             'conductor': result['conductor'],
             'confianza': result.get('confianza', 0.0),
-            'simulado': False,
         }
     except (FacialRecognitionError, Exception):
         return None
@@ -635,43 +603,6 @@ def identificar(request, vehiculo_id):
     })
 
 
-def validar_rostro(request, vehiculo_id):
-    """
-    Equivalente a TabletOperacionController::validarRostro().
-    Recibe un token/rostro del ERP externo y lo almacena en sesión.
-    (Versión prototipo: identidad simulada.)
-    """
-    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
-
-    if vehiculo.estado != 'DISPONIBLE':
-        messages.error(request, 'La unidad seleccionada ya no está disponible.')
-        return redirect('tablet:vehiculos')
-
-    if request.method != 'POST':
-        return redirect('tablet:identificar', vehiculo_id=vehiculo_id)
-
-    rostro_token = request.POST.get('rostro_token', '').strip()
-    if not rostro_token:
-        messages.error(request, 'El token de rostro es requerido.')
-        return redirect('tablet:identificar', vehiculo_id=vehiculo_id)
-
-    # Prototipo: identidad simulada (se reemplazará con ERP real)
-    conductor = {
-        'id': rostro_token,
-        'numero': 'ERP-001',
-        'nombre': 'Conductor de prueba',
-        'empresa': 'Empresa consultada desde ERP',
-        'simulado': True,
-    }
-
-    request.session['tablet_operacion'] = {
-        'vehiculo_id': vehiculo.pk,
-        'conductor': conductor,
-    }
-
-    return redirect('tablet:identidad_confirmada', vehiculo_id=vehiculo_id)
-
-
 @require_POST
 def validar_rostro_local(request, vehiculo_id):
     """
@@ -722,7 +653,7 @@ def validar_rostro_local(request, vehiculo_id):
 
     conductor_obj = resultado['conductor']
 
-    if not resultado.get('simulado') and not conductor_obj.rostro_activo:
+    if not conductor_obj.rostro_activo:
         messages.error(request, 'Este conductor no tiene rostro de referencia registrado.')
         return redirect('tablet:identificar', vehiculo_id=vehiculo_id)
 
@@ -732,7 +663,6 @@ def validar_rostro_local(request, vehiculo_id):
         'empresa_id': str(conductor_obj.empresa_id) if conductor_obj.empresa_id else None,
         'empresa': conductor_obj.empresa.nombre if conductor_obj.empresa_id else None,
         'confianza_facial': resultado['confianza'],
-        'simulado': bool(resultado.get('simulado', False)),
     }
 
     request.session['tablet_operacion'] = {
@@ -1252,6 +1182,8 @@ def registrar_salida(request, vehiculo_id):
                 vehiculo=unidad,
                 tag=tag,
                 tarjeta_gasolina=tarjeta_gasolina,
+                tag_llevado=bool(tag),
+                tarjeta_gasolina_llevada=bool(tarjeta_gasolina),
                 tipo_movimiento=movimiento['tipo'],
                 estado='ABIERTA',
                 conductor_externo_id=conductor['id'],
@@ -1311,6 +1243,10 @@ def registrar_salida(request, vehiculo_id):
             if tarjeta_gasolina:
                 tarjeta_gasolina.estado = 'EN_USO'
                 tarjeta_gasolina.save(update_fields=['estado'])
+            transaction.on_commit(
+                lambda operation_id=operacion.pk: queue_resource_checkout_alert(operation_id),
+                robust=True,
+            )
 
     except Exception as e:
         # Limpiar archivos guardados en caso de error
@@ -1384,8 +1320,10 @@ def registrar_entrada(request, operacion_id):
     Equivalente a TabletOperacionController::registrarEntrada().
     Cierra la operación abierta registrando el regreso con checklist, km final, combustible y fotos.
     """
+    if not request.user.is_authenticated:
+        return redirect('login')
     operacion = get_object_or_404(
-        OperacionVehicular.objects.select_related('vehiculo'),
+        request.user.viajes_como_conductor().select_related('vehiculo'),
         pk=operacion_id,
     )
 

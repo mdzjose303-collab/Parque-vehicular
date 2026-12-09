@@ -168,10 +168,10 @@
             <div class="service-main-grid">
                 <div>
                     <label class="service-form-label">Vehiculo </label>
-                    <select name="vehiculo_id" required class="service-form-control">
+                    <select name="vehiculo_id" required class="service-form-control" data-service-vehicle>
                         <option value="">Seleccione un vehiculo</option>
                         {% for vehiculo in vehiculos %}
-                            <option value="{{ vehiculo.id }}" {% if selected_vehiculo|stringformat:'s' == vehiculo.id|stringformat:'s' %}selected{% endif %}>
+                            <option value="{{ vehiculo.id }}" data-operational-state="{{ vehiculo.estado }}" {% if selected_vehiculo|stringformat:'s' == vehiculo.id|stringformat:'s' %}selected{% endif %}>
                                 {{ vehiculo.placas }} - {{ vehiculo.marca|default:'' }} {{ vehiculo.nombre_vehiculo|default:'' }}
                             </option>
                         {% endfor %}
@@ -183,6 +183,13 @@
                     <input type="date" name="fecha_servicio_realizado" required
                            value="{% if post_fecha_servicio %}{{ post_fecha_servicio }}{% else %}{{ servicio.fecha_servicio_realizado|date:'Y-m-d' }}{% endif %}"
                            class="service-form-control">
+                </div>
+                <div>
+                    <label for="fecha-entrega-taller" class="service-form-label">Fecha de entrega del taller</label>
+                    <input id="fecha-entrega-taller" name="fecha_entrega_taller" type="date" class="service-form-control"
+                           aria-describedby="ayuda-entrega-taller"
+                           value="{% if request.method == 'POST' %}{{ request.POST.fecha_entrega_taller }}{% else %}{{ servicio.fecha_entrega_taller|date:'Y-m-d' }}{% endif %}">
+                    <p id="ayuda-entrega-taller" class="mt-1 text-xs text-slate-600">Opcional. Los 3 días de prueba se cuentan desde el día siguiente, de lunes a sábado.</p>
                 </div>
                 <div>
                     <label class="service-form-label">Categoría </label>
@@ -203,12 +210,14 @@
                 <div data-maintenance-only>
                     <label class="service-form-label">Proximo servicio km</label>
                     <input type="number" name="proximo_servicio_km" min="0" value="{{ selected_proximo_km|default:'' }}" placeholder="Ej. 85000" class="service-form-control">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Escribe la lectura del odómetro a la que toca el próximo servicio. Ejemplo: 85 000 km.</p>
                 </div>
                 <div data-maintenance-only>
                     <label class="service-form-label">Proximo servicio por fecha</label>
                     <input type="date" name="proximo_servicio_fecha"
                            value="{% if post_proximo_fecha %}{{ post_proximo_fecha }}{% else %}{{ servicio.proximo_servicio_fecha|date:'Y-m-d' }}{% endif %}"
                            class="service-form-control">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Indica la fecha límite para realizar el siguiente servicio.</p>
                 </div>
                 {% endif %}
                 <div>
@@ -248,6 +257,20 @@
                     <label class="service-form-label">Observaciones y/o pendientes</label>
                     <textarea name="observaciones_pendientes" rows="3" class="service-form-control min-h-24">{{ selected_observaciones|default:'' }}</textarea>
                 </div>
+                <section class="space-y-2 sm:col-span-2">
+                    <h3 class="font-black text-slate-900">Fotos del servicio</h3>
+                    <p class="text-xs text-slate-600">Hasta dos fotos por etapa. JPG, PNG o WEBP de hasta 5 MB por foto.</p>
+                    <div class="space-y-4">
+                        <fieldset class="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+                            <legend class="px-2 font-black text-slate-900">Antes</legend>
+                            {% include 'admin/servicios/_foto_evidencia.html' with campo='foto_antes' foto=servicio.foto_antes segunda_foto=servicio.foto_antes_2 %}
+                        </fieldset>
+                        <fieldset class="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+                            <legend class="px-2 font-black text-slate-900">Después</legend>
+                            {% include 'admin/servicios/_foto_evidencia.html' with campo='foto_despues' foto=servicio.foto_despues segunda_foto=servicio.foto_despues_2 %}
+                        </fieldset>
+                    </div>
+                </section>
             </div>
         </section>
 
@@ -284,12 +307,38 @@
                 <div>
                     <label class="service-form-label">Folio</label>
                     <input type="text" name="folio" value="{{ selected_folio|default:'' }}" class="service-form-control">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Escribe el número de la nota, orden de servicio o comprobante del taller.</p>
                 </div>
                 <div>
                     <label class="service-form-label">Folio fiscal</label>
                     <input type="text" name="folio_fiscal" value="{{ selected_folio_fiscal|default:'' }}" class="service-form-control">
+                    <p class="mt-1 text-xs font-normal text-slate-600">Captura el UUID que aparece como folio fiscal en la factura electrónica.</p>
                 </div>
                 {% endif %}
+                <div class="service-wide">
+                    <label class="service-form-label">Cambiar estado operativo</label>
+                    <select name="estado_operativo" required class="service-form-control" data-operational-state-select>
+                        <option value="">Seleccione un estado</option>
+                        {% for codigo, nombre in estadosVehiculo %}
+                            <option value="{{ codigo }}" {% if estadoOperativoSeleccionado == codigo %}selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="mt-2 text-xs font-semibold text-slate-500">
+                        Selecciona En mantenimiento mientras la unidad permanezca en el taller; no podrá utilizarse para nuevas salidas.
+                    </p>
+                </div>
+                <fieldset class="service-wide" data-combustible-taller {% if estadoOperativoSeleccionado != 'EN_MANTENIMIENTO' %}hidden disabled{% endif %}>
+                    <legend class="service-form-label">Combustible al dejar el vehículo en el taller</legend>
+                    <p class="text-xs text-slate-600">Selecciona el nivel que marcaba el indicador del tanque al entregar la unidad.</p>
+                    <div class="fuel-gauge" data-fuel-gauge>
+                        {% for nivel in nivelesCombustibleTaller %}
+                            <label class="cursor-pointer">
+                                <input type="radio" name="combustible_entrega_taller" value="{{ nivel.valor }}" data-fuel-value="{{ nivel.valor }}" class="sr-only" {% if nivel.valor|stringformat:'s' == combustibleTallerSeleccionado|stringformat:'s' %}checked{% endif %}>
+                                <span class="fuel-option" data-fuel-option>{{ nivel.etiqueta }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </fieldset>
             </div>
         </section>
     </div>
@@ -300,6 +349,9 @@
     const form = document.currentScript.closest('form');
     if (!form) return;
     const category = form.querySelector('[data-service-category]');
+    const vehicle = form.querySelector('[data-service-vehicle]');
+    const operationalState = form.querySelector('[data-operational-state-select]');
+    const combustibleTaller = form.querySelector('[data-combustible-taller]');
     const maintenanceFields = [...form.querySelectorAll('[data-maintenance-only]')];
     const updateMaintenanceFields = () => {
         const visible = category.value === 'MOTOR_AFINACION';
@@ -313,5 +365,22 @@
     };
     category.addEventListener('change', updateMaintenanceFields);
     updateMaintenanceFields();
+    const syncOperationalState = () => {
+        const option = vehicle.options[vehicle.selectedIndex];
+        if (option?.dataset.operationalState) operationalState.value = option.dataset.operationalState;
+    };
+    const updateCombustibleTaller = () => {
+        const visible = operationalState.value === 'EN_MANTENIMIENTO';
+        combustibleTaller.hidden = !visible;
+        combustibleTaller.disabled = !visible;
+    };
+    vehicle.addEventListener('change', () => {
+        syncOperationalState();
+        updateCombustibleTaller();
+    });
+    operationalState.addEventListener('change', updateCombustibleTaller);
+    if (!operationalState.value) syncOperationalState();
+    updateCombustibleTaller();
 })();
 </script>
+{% include 'partials/fuel_gauge_assets.html' %}

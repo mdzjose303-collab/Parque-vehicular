@@ -10,7 +10,11 @@ def ui_flags(request):
     alertas = empty_global_alert_summary()
 
     if request.user.is_authenticated and not is_modal and not path.startswith(("/tablet", "/mobile")):
-        alertas = global_alert_summary()
+        alertas = global_alert_summary(
+            licencias=request.user.tiene_modulo('CONDUCTORES'),
+            servicios=request.user.tiene_modulo('SERVICIOS'),
+            verificaciones=request.user.tiene_modulo('VERIFICACIONES'),
+        )
 
     return {
         "is_modal": is_modal,

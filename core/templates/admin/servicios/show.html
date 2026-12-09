@@ -9,7 +9,7 @@
             <p class="mt-1 text-sm font-semibold text-slate-500">{{ servicio.vehiculo.placas }}</p>
             <span class="mt-3 inline-flex rounded-lg bg-blue-100 px-3 py-1 text-xs font-black text-blue-800 ring-1 ring-blue-200">{{ servicio.get_categoria_display }}</span>
         </div>
-        <div class="flex flex-wrap justify-end gap-2"><a href="{% url 'app_admin:servicio_pdf' servicio.id %}" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200">Exportar PDF</a>
+        <div class="flex flex-wrap justify-end gap-2"><a data-membrete-pdf="{{ servicio.vehiculo.empresa_propietaria.nombre }}" href="{% url 'app_admin:servicio_pdf' servicio.id %}" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200">Exportar PDF</a>
             <a href="{% url 'app_admin:servicio_historial' servicio.vehiculo_id %}{% if request.GET.modal == '1' %}?modal=1{% endif %}" class="rounded-lg bg-blue-50 px-4 py-2 text-sm font-black text-blue-700 ring-1 ring-blue-200">Ver historial</a>
 
             {% if servicio.es_referencia_vigente %}
@@ -26,6 +26,17 @@
     <section class="grid gap-5 lg:grid-cols-2">
         <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm">
             <h2 class="text-xl font-black text-neutral-950">Datos del servicio</h2>
+            {% if servicio.combustible_entrega_taller is not None %}
+                <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                    <h3 class="font-black">Combustible al dejar el vehículo en el taller</h3>
+                    <div class="fuel-gauge" role="img" aria-label="Nivel de combustible al entregar al taller, {% for nivel in nivelesCombustibleTaller %}{% if nivel.valor == servicio.combustible_entrega_taller %}{{ nivel.etiqueta }}{% endif %}{% endfor %}">
+                        {% for nivel in nivelesCombustibleTaller %}
+                            <span aria-hidden="true" class="fuel-option{% if nivel.valor <= servicio.combustible_entrega_taller %} is-filled{% endif %}{% if nivel.valor == servicio.combustible_entrega_taller %} is-selected{% endif %}">{{ nivel.etiqueta }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% include 'partials/fuel_gauge_assets.html' %}
+            {% endif %}
             <div class="mt-5 grid gap-3 sm:grid-cols-2">
                 <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
                     <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Realizado</p>
@@ -87,6 +98,37 @@
                 </div>
             </div>
         </article>
+        {% if servicio.foto_antes or servicio.foto_antes_2 or servicio.foto_despues or servicio.foto_despues_2 %}
+            <article class="rounded-xl border border-slate-300 bg-white p-5 shadow-sm lg:col-span-2">
+                <h2 class="text-xl font-black text-neutral-950">Fotos del servicio</h2>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    {% if servicio.foto_antes %}
+                        <figure>
+                            <figcaption class="mb-2 font-bold">Antes</figcaption>
+                            <a href="{{ servicio.foto_antes.url }}" target="_blank" rel="noopener"><img src="{{ servicio.foto_antes.url }}" alt="Foto del antes" class="w-full max-h-64 rounded-lg bg-slate-50 object-contain"></a>
+                        </figure>
+                    {% endif %}
+                    {% if servicio.foto_antes_2 %}
+                        <figure>
+                            <figcaption class="mb-2 font-bold">Antes · Foto 2</figcaption>
+                            <a href="{{ servicio.foto_antes_2.url }}" target="_blank" rel="noopener"><img src="{{ servicio.foto_antes_2.url }}" alt="Segunda foto del antes" class="w-full max-h-64 rounded-lg bg-slate-50 object-contain"></a>
+                        </figure>
+                    {% endif %}
+                    {% if servicio.foto_despues %}
+                        <figure>
+                            <figcaption class="mb-2 font-bold">Después</figcaption>
+                            <a href="{{ servicio.foto_despues.url }}" target="_blank" rel="noopener"><img src="{{ servicio.foto_despues.url }}" alt="Foto del después" class="w-full max-h-64 rounded-lg bg-slate-50 object-contain"></a>
+                        </figure>
+                    {% endif %}
+                    {% if servicio.foto_despues_2 %}
+                        <figure>
+                            <figcaption class="mb-2 font-bold">Después · Foto 2</figcaption>
+                            <a href="{{ servicio.foto_despues_2.url }}" target="_blank" rel="noopener"><img src="{{ servicio.foto_despues_2.url }}" alt="Segunda foto del después" class="w-full max-h-64 rounded-lg bg-slate-50 object-contain"></a>
+                        </figure>
+                    {% endif %}
+                </div>
+            </article>
+        {% endif %}
     </section>
 </div>
 {% endblock %}

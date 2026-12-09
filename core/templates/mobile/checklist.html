@@ -57,7 +57,7 @@
                 {% if operacion.tag_id %}
                     <fieldset class="rounded-3xl border-2 border-amber-300 bg-amber-50 p-5">
                         <legend class="px-1 text-xs font-black uppercase tracking-wider text-amber-700">TAG asignado</legend>
-                        <p class="mt-1 text-xl font-black text-slate-950">¿Llevas {{ operacion.tag.nombre }}?</p>
+                        <p class="mt-1 text-xl font-black text-slate-950" style="white-space:pre-line;">¿Llevas {{ operacion.tag.nombre }}?</p>
                         <p class="mt-1 text-sm font-semibold text-slate-600">Confirma si recibiste físicamente el TAG para este viaje.</p>
                         <div class="mt-4 grid grid-cols-2 gap-3">
                             <label class="cursor-pointer">
@@ -80,7 +80,7 @@
                 {% if operacion.tarjeta_gasolina_id %}
                     <fieldset class="rounded-3xl border-2 border-sky-300 bg-sky-50 p-5">
                         <legend class="px-1 text-xs font-black uppercase tracking-wider text-sky-700">Tarjeta de gasolina asignada</legend>
-                        <p class="mt-1 text-xl font-black text-slate-950">¿Llevas {{ operacion.tarjeta_gasolina.nombre }}?</p>
+                        <p class="mt-1 text-xl font-black text-slate-950" style="white-space:pre-line;">¿Llevas {{ operacion.tarjeta_gasolina.nombre }}?</p>
                         <p class="mt-1 text-sm font-semibold text-slate-600">Confirma si recibiste físicamente la tarjeta para este viaje.</p>
                         <div class="mt-4 grid grid-cols-2 gap-3">
                             <label class="cursor-pointer">

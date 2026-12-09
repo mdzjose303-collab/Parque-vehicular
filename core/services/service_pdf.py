@@ -1,6 +1,46 @@
-from .pdf_layout import section, pdf_response, money
+from io import BytesIO
 
-def service_pdf_response(s):
+from PIL import Image as PillowImage, ImageOps
+from reportlab.platypus import Image, PageBreak, Paragraph, Table
+
+from .pdf_layout import HEADING, pdf_response, money, section
+
+
+def _foto_pdf(archivo):
+    if not archivo:
+        return None
+    try:
+        with archivo.storage.open(archivo.name, 'rb') as origen, PillowImage.open(origen) as foto:
+            imagen = ImageOps.exif_transpose(foto).convert('RGB')
+            imagen.thumbnail((1000, 800))
+            salida = BytesIO()
+            imagen.save(salida, format='JPEG', quality=88)
+    except (OSError, ValueError, PillowImage.DecompressionBombError):
+        return None
+    salida.seek(0)
+    return Image(salida, width=240, height=185, kind='proportional')
+
+
+def _agregar_evidencias(story, servicio):
+    etapas = (
+        ('Antes', (servicio.foto_antes, servicio.foto_antes_2)),
+        ('Después', (servicio.foto_despues, servicio.foto_despues_2)),
+    )
+    grupos = []
+    for etapa, archivos in etapas:
+        fotos = [foto for archivo in archivos if (foto := _foto_pdf(archivo)) is not None]
+        if fotos:
+            grupos.append((etapa, fotos))
+    if not grupos:
+        return
+    story.extend([PageBreak(), Paragraph('Evidencia fotográfica del servicio', HEADING)])
+    for etapa, fotos in grupos:
+        story.append(Paragraph(etapa, HEADING))
+        story.append(Table([fotos], colWidths=[252] * len(fotos), hAlign='LEFT',
+                           style=[('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+                                  ('VALIGN', (0, 0), (-1, -1), 'MIDDLE')]))
+
+def service_pdf_response(s, *, membrete='gds'):
     story = []
     section(story, '01  Identificación del vehículo', [
         ('Vehículo', s.vehiculo.nombre_vehiculo), ('Placas', s.vehiculo.placas),
@@ -19,4 +59,5 @@ def service_pdf_response(s):
         ('Fecha programada', s.proximo_servicio_fecha), ('Atiende tiempo', s.atiende_tiempo),
         ('Notas de programación', s.proximo_servicio_tiempo_notas)])
     section(story, '06  Observaciones', [('Pendientes', s.observaciones_pendientes)])
-    return pdf_response('Servicio vehicular', f'Registro #{s.pk}  |  Placas: {s.vehiculo.placas}', f'servicio_{s.pk}.pdf', story)
+    _agregar_evidencias(story, s)
+    return pdf_response('Servicio vehicular', f'Registro #{s.pk}  |  Placas: {s.vehiculo.placas}', f'servicio_{s.pk}.pdf', story, membrete=membrete)

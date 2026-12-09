@@ -134,6 +134,11 @@
             94% { transform: rotate(-4deg); }
         }
 
+        .vehicle-carousel-controls,
+        .vehicle-model-frame {
+            display: contents;
+        }
+
         .vehicle-3d-shell {
             min-height: calc(100vh - 9rem);
         }
@@ -236,6 +241,34 @@
             margin-top: 1rem;
         }
 
+        .vehicle-hud-notes { grid-column: 1 / -1; }
+        .vehicle-hud-notes-list {
+            background: #0f172a;
+            border: 1px solid #64748b;
+            border-radius: .75rem;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+            color: #fff;
+            list-style: disc outside;
+            margin-top: .5rem;
+            padding: .875rem 1rem .875rem 2rem;
+        }
+        .vehicle-hud-notes-list li + li { margin-top: .5rem; }
+        .vehicle-hud-notes-list li::marker { color: #7dd3fc; }
+
+        @media (min-width: 1024px) {
+            .vehicle-floating-hud > .vehicle-hud-notes {
+                right: 18%;
+                top: 23%;
+                z-index: 1;
+            }
+            .vehicle-hud-notes-list {
+                position: absolute;
+                right: 0;
+                top: 100%;
+                width: min(25rem, 75vw);
+            }
+        }
+
         @media (min-width: 1024px) {
             .vehicle-floating-hud {
                 display: block;
@@ -312,40 +345,199 @@
             pointer-events: none;
         }
 
-        @media (max-width: 767px) {
-            main > header { position: relative !important; inset: auto !important; flex-direction: column; gap: 12px; }
-            main > header > div { max-width: 100%; flex-wrap: wrap; }
-            main > header h1 { font-size: 1.25rem; }
-            .tablet-vehicle-grid { padding-top: 1rem !important; gap: .75rem; position: relative; }
-            .tablet-vehicle-stage { min-height: 0; }
-            .vehicle-3d-shell { min-height: 0; overflow: visible; padding-top: 44px; }
-            .vehicle-3d-shell [data-vehicle3d] { position: relative !important; inset: auto !important; height: clamp(240px, 65vw, 380px); width: 100%; }
-            .vehicle-3d-shell > p { display: none; }
-            .vehicle-floating-hud { position: relative; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
-            .vehicle-floating-hud > * { min-width: 0; padding: .75rem; overflow-wrap: anywhere; }
-            .vehicle-floating-hud h2 { font-size: 1rem; }
-            .vehicle-carousel-button { position: absolute; top: 24px; width: 44px; height: 44px; }
+        @media (max-width: 1365px), (pointer: coarse) {
+            main > .tablet-vehicle-header {
+                position: relative;
+                inset: auto;
+                display: flex;
+                flex-wrap: wrap;
+                gap: .75rem;
+                max-width: 76rem;
+                margin: 0 auto;
+            }
+
+            .tablet-header-controls {
+                flex: 1 1 25rem;
+                min-width: 0;
+                max-width: none;
+                flex-flow: row wrap;
+                align-items: flex-start;
+            }
+
+            .tablet-header-controls > .vehicle-hud-card { flex: 1 1 19rem; min-width: 0; }
+            .tablet-vehicle-counts { display: none; }
+            .tablet-incidents-bell { min-height: 2.75rem; }
+            .tablet-incidents-panel { left: auto; right: 0; max-height: min(28rem, 55dvh); }
+
+            .tablet-vehicle-grid {
+                grid-template-columns: minmax(0, 1fr);
+                gap: .75rem;
+                padding-top: .75rem;
+                max-width: 76rem;
+                margin: 0 auto;
+            }
+
+            .vehicle-carousel-controls {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: .75rem;
+            }
+                .vehicle-carousel-button, .vehicle-carousel-counter {
+                position: static;
+                inset: auto;
+                transform: none;
+            }
+            .vehicle-carousel-button { width: 2.75rem; height: 2.75rem; }
+            .vehicle-carousel-next { order: 1; }
+            .vehicle-carousel-counter { min-width: 3.75rem; text-align: center; }
+
+            .tablet-vehicle-stage { min-height: 0; overflow: visible; }
+            .vehicle-3d-shell {
+                display: grid;
+                grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+                gap: clamp(.75rem, 2vw, 1.5rem);
+                align-items: start;
+                min-height: 0;
+                overflow: visible;
+            }
+            .vehicle-3d-shell-empty { grid-template-columns: minmax(0, 1fr); }
+            .vehicle-3d-shell-empty .vehicle-model-frame { display: none; }
+
+            .vehicle-model-frame {
+                position: relative;
+                display: block;
+                min-width: 0;
+                height: clamp(17rem, 52dvh, 31rem);
+            }
+            .vehicle-model-frame [data-vehicle3d] { inset: 0 0 2.5rem; }
+            .vehicle-model-hint { left: 0; bottom: 0; transform: none; }
+            .vehicle-model-credits { right: 0; bottom: 0; }
+
+            .vehicle-3d-shell .vehicle-floating-hud {
+                position: static;
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: .6rem;
+                margin: 0;
+                pointer-events: auto;
+            }
+            .vehicle-floating-hud > * {
+                min-width: 0;
+                max-width: none;
+                position: static;
+                transform: none;
+                overflow-wrap: anywhere;
+            }
+            .vehicle-floating-hud > .vehicle-hud-card { padding: .75rem; }
+            .vehicle-hud-name, .vehicle-hud-action, .vehicle-hud-notes { grid-column: 1 / -1; }
+            .vehicle-hud-function { display: none; }
+            .vehicle-hud-action { width: 100%; min-height: 2.75rem; }
+            .vehicle-hud-notes-list { position: static; width: auto; }
+        }
+
+        @media (min-width: 740px) and (orientation: landscape) and (max-width: 1365px),
+               (min-width: 740px) and (orientation: landscape) and (pointer: coarse) {
+            main > .tablet-vehicle-header {
+                position: absolute;
+                top: 1rem;
+                left: clamp(.75rem, 2vw, 2rem);
+                right: auto;
+                width: min(31%, 26rem);
+                margin: 0;
+            }
+            .tablet-header-controls { flex-direction: column; gap: .55rem; }
+            .tablet-header-controls > .vehicle-hud-card { flex: initial; width: 100%; }
+            .tablet-header-controls h1 { font-size: clamp(1.1rem, 2.25vw, 1.55rem); }
+            .tablet-incidents-panel { left: 0; right: auto; }
+
+            .tablet-vehicle-grid { position: relative; max-width: none; gap: 0; padding-top: 0; }
+            .vehicle-carousel-controls { display: contents; }
+            .vehicle-carousel-button {
+                position: absolute;
+                top: max(17rem, 54%);
+                transform: translateY(-50%);
+            }
             .vehicle-carousel-prev { left: 0; }
             .vehicle-carousel-next { right: 0; }
-            .vehicle-carousel-counter { top: 10px; bottom: auto; }
-            .vehicle-hud-card { backdrop-filter: none; }
+            .vehicle-carousel-counter {
+                position: absolute;
+                left: 50%;
+                bottom: .25rem;
+                transform: translateX(-50%);
+            }
+
+            .vehicle-3d-shell {
+                display: block;
+                max-width: none;
+                min-height: max(37rem, calc(100dvh - 2rem));
+            }
+            .vehicle-model-frame {
+                position: absolute;
+                inset: 23% 21% 8%;
+                height: auto;
+            }
+            .vehicle-model-hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+
+            .vehicle-3d-shell .vehicle-floating-hud {
+                display: block;
+                position: absolute;
+                inset: 0;
+                pointer-events: none;
+            }
+            .vehicle-floating-hud > * {
+                position: absolute;
+                pointer-events: auto;
+                width: clamp(8rem, 17vw, 13rem);
+            }
+            .vehicle-floating-hud h2, .vehicle-hud-km p:last-child,
+            .vehicle-hud-fuel p:last-child, .vehicle-hud-status p:last-child {
+                font-size: clamp(1rem, 2vw, 1.4rem);
+            }
+            .vehicle-hud-name { left: 6%; top: max(18rem, 33%); }
+            .vehicle-hud-km { left: 6%; top: max(26rem, 58%); }
+            .vehicle-hud-fuel { right: 6%; top: max(18rem, 35%); }
+            .vehicle-hud-status { right: 6%; top: max(26rem, 58%); }
+            .vehicle-hud-function {
+                display: block;
+                left: 50%;
+                top: 1.25rem;
+                transform: translateX(-50%);
+            }
+            .vehicle-hud-action { right: 7%; top: 2rem; width: clamp(10rem, 21vw, 14rem); }
+            .vehicle-floating-hud > .vehicle-hud-notes {
+                right: 19%;
+                top: 8rem;
+                z-index: 2;
+                padding: 0;
+                width: clamp(6rem, 12vw, 10.75rem);
+            }
+            .vehicle-hud-notes-list { position: absolute; right: 0; top: 100%; width: min(25rem, 75vw); }
+        }
+
+        @media (max-width: 739px), (max-width: 900px) and (orientation: portrait) {
+            .tablet-header-controls { flex-direction: column; }
+            .tablet-header-controls > .vehicle-hud-card { flex: initial; width: 100%; }
+            .tablet-incidents-panel { left: 0; right: auto; }
+            .vehicle-3d-shell { grid-template-columns: minmax(0, 1fr); }
+            .vehicle-model-frame { height: clamp(15rem, 64vw, 23rem); }
         }
     </style>
 </head>
 <body class="tablet-workshop-bg relative min-h-screen overflow-x-hidden bg-slate-950 text-slate-950">
     <main class="relative z-10 min-h-screen px-4 py-4 sm:px-6 lg:px-8">
-        <header class="pointer-events-none fixed left-5 right-5 top-4 flex items-start justify-between gap-5" style="z-index: 10000;">
+        <header class="tablet-vehicle-header pointer-events-none fixed left-5 right-5 top-4 flex items-start justify-between gap-5" style="z-index: 10000;">
             <div class="tablet-header-controls flex max-w-lg flex-col items-start gap-3">
                 <div class="vehicle-hud-card rounded-xl px-4 py-3 text-white">
-                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-cyan-100">Modo tablet - Prototipo</p>
-                    <h1 class="mt-1 text-2xl font-black tracking-tight">¿Que vehiculo vas a utilizar?</h1>
+                    <p class="text-[10px] font-black uppercase tracking-[0.28em] text-cyan-100">Operación vehicular</p>
+                    <h1 class="mt-1 text-2xl font-black tracking-tight">¿Qué vehículo vas a utilizar?</h1>
                     <p class="mt-1 max-w-2xl text-sm font-semibold text-cyan-50/80">{{ funcionLabel|default:"Selecciona una unidad disponible para comenzar." }}</p>
                     <a data-change-function href="{% url 'tablet:vehiculos' %}"
                        class="tablet-change-function mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-white/30 bg-white/15 px-4 text-sm font-black text-white backdrop-blur transition hover:bg-white/25">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3" d="m15 18-6-6 6-6"/>
                         </svg>
-                        <span data-change-function-label>Cambiar funcion</span>
+                        <span data-change-function-label>Cambiar función</span>
                     </a>
                 </div>
                 {% if puedeGestionarIncidencias %}
@@ -420,7 +612,7 @@
                 </div>
                 {% endif %}
             </div>
-            <div class="pointer-events-auto hidden grid-cols-3 gap-3 lg:grid">
+            <div class="tablet-vehicle-counts pointer-events-auto hidden grid-cols-3 gap-3 lg:grid">
                 <div class="vehicle-hud-card min-w-24 rounded-xl p-3 text-center text-white">
                     <p class="text-2xl font-black text-emerald-200">{{ resumen.disponibles }}</p>
                     <p class="mt-1 text-[9px] font-black uppercase tracking-[0.12em] text-cyan-50/80">Disponibles</p>
@@ -445,6 +637,7 @@
         {% endif %}
 
         <section class="tablet-vehicle-grid pt-28 lg:pt-24">
+            <div class="vehicle-carousel-controls">
             <button type="button" class="vehicle-carousel-button vehicle-carousel-prev" data-vehicle-carousel-prev aria-label="Vehiculo anterior">
                 <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m15 18-6-6 6-6" />
@@ -456,11 +649,13 @@
                 </svg>
             </button>
             <div class="vehicle-hud-card vehicle-carousel-counter rounded-full px-4 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-white" data-vehicle-carousel-counter></div>
+            </div>
             {% for vehiculo in vehiculos %}
                     <article class="tablet-vehicle-stage vehicle-3d-slide relative overflow-hidden p-0" data-vehicle-carousel-slide>
                         <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(14,165,233,0.18),transparent_46%)]"></div>
                         <div class="relative">
-                            <div class="vehicle-3d-shell relative mx-auto max-w-6xl overflow-hidden">
+                            <div class="vehicle-3d-shell {% if not vehiculo.modelo_3d_tablet_activo %}vehicle-3d-shell-empty{% endif %} relative mx-auto max-w-6xl overflow-hidden">
+                                <div class="vehicle-model-frame">
                                 {% if vehiculo.modelo_3d_tablet_activo %}
                                     <div
                                         class="absolute inset-0"
@@ -472,7 +667,7 @@
                                     </div>
                                 {% endif %}
                                 {% if vehiculo.modelo_3d_tablet_activo %}
-                                <p class="pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-slate-950/35 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-cyan-50 backdrop-blur">
+                                <p class="vehicle-model-hint pointer-events-none absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center justify-center gap-1.5 rounded-full bg-slate-950/35 px-4 py-2 text-center text-[10px] font-black uppercase tracking-[0.18em] text-cyan-50 backdrop-blur">
                                     <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0-5 5M4 16v4m0 0h4m-4 0 5-5m11 5-5-5m5 5v-4m0 4h-4"/>
                                     </svg>
@@ -480,7 +675,7 @@
                                 </p>
                                 {% endif %}
                                 {% if vehiculo.credito_modelo_3d_url or vehiculo.credito_autor_3d_url or vehiculo.credito_plataforma_3d_url or vehiculo.credito_licencia_3d or vehiculo.credito_modificaciones_3d %}
-                                    <button type="button" onclick="document.getElementById('creditos-3d-{{ vehiculo.id }}').showModal()" class="absolute bottom-4 right-4 z-30 rounded-full bg-slate-950/45 px-4 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-white backdrop-blur transition hover:bg-slate-950/70">Créditos 3D</button>
+                                    <button type="button" onclick="document.getElementById('creditos-3d-{{ vehiculo.id }}').showModal()" class="vehicle-model-credits absolute bottom-4 right-4 z-30 rounded-full bg-slate-950/45 px-4 py-2 text-[10px] font-black uppercase tracking-[0.12em] text-white backdrop-blur transition hover:bg-slate-950/70">Créditos 3D</button>
                                     <dialog id="creditos-3d-{{ vehiculo.id }}" class="m-auto w-[92vw] max-w-md rounded-2xl border border-blue-200 bg-white p-0 text-left text-slate-950 shadow-2xl backdrop:bg-slate-950/65">
                                         <div class="border-t-8 border-blue-600 p-6">
                                             <div class="flex items-start justify-between gap-4">
@@ -502,9 +697,10 @@
                                     </dialog>
                                 {% endif %}
 
+                                </div>
                                 <div class="vehicle-floating-hud">
                                     <div class="vehicle-hud-card vehicle-hud-name {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4 text-white">
-                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.22em]">Vehiculo</p>
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.22em]">Vehículo</p>
                                     <h2 class="mt-2 text-xl font-black leading-tight">{{ vehiculo.nombre_completo }}</h2>
                                     <p class="mt-1 text-sm font-semibold text-cyan-50/80">{{ vehiculo.placas|default:"Sin placas" }}</p>
                                     </div>
@@ -525,7 +721,7 @@
                                     </div>
 
                                     <div class="vehicle-hud-card vehicle-hud-function {% if vehiculo.estado == 'DISPONIBLE' %}is-available{% elif vehiculo.estado == 'EN_USO' %}is-used{% elif vehiculo.estado == 'EN_MANTENIMIENTO' %}is-maintenance{% elif vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} rounded-xl p-4">
-                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Funcion</p>
+                                    <p class="hud-label text-[10px] font-black uppercase tracking-[0.2em]">Función</p>
                                     <p class="mt-2 text-sm font-black leading-snug text-white">{{ funcionLabel|default:"Operacion vehicular" }}</p>
                                     </div>
 
@@ -533,7 +729,7 @@
                                         <a href="{% url 'tablet:identificar' vehiculo_id=vehiculo.id %}" onclick="event.preventDefault(); tabletOpenStep(this.href);"
                                             class="vehicle-hud-action flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-emerald-600 px-5 py-4 text-base font-black text-white shadow-lg shadow-emerald-500/25 transition hover:bg-emerald-700 active:scale-[0.98]"
                                             >
-                                            Seleccionar vehiculo
+                                            Seleccionar vehículo
                                             <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m9 18 6-6-6-6" />
                                             </svg>
@@ -548,6 +744,15 @@
                                             Unidad no disponible
                                         </div>
                                     {% endif %}
+                                    <details class="vehicle-hud-notes vehicle-hud-card rounded-xl text-white">
+                                        <summary class="cursor-pointer rounded-lg border border-white/30 bg-white/15 px-4 py-2 text-sm font-black hover:bg-white/25">Notas</summary>
+                                        <ul class="vehicle-hud-notes-list list-disc space-y-2 rounded-lg bg-slate-950/80 py-3 pl-8 pr-4 text-sm leading-snug text-white" style="max-width: min(25rem, 75vw); max-height: 35dvh; overflow-y: auto;">
+                                            <li>Si es un servicio foráneo, no olvides llevar el TAG y la tarjeta de gasolina.</li>
+                                            <li>Si llevas la tarjeta de gasolina, no olvides recargarla.</li>
+                                            <li>Si vas a dejar la tarjeta de gasolina, el TAG o ambos en el vehículo, déjalos en un lugar visible, excepto en el tablero.</li>
+                                            <li>Recuerda revisar el nivel de aceite de los vehículos todos los sábados.</li>
+                                        </ul>
+                                    </details>
                                 </div>
                             </div>
                         </div>

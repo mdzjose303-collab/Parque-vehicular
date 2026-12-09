@@ -24,3 +24,14 @@ def etiqueta_funcion_vehicular(clave):
         or FUNCIONES_VEHICULARES_LEGACY.get(clave)
         or (clave or '').replace('_', ' ').title()
     )
+NIVELES_COMBUSTIBLE = [
+    {'valor': 100, 'etiqueta': '1'},
+    {'valor': 88, 'etiqueta': '7/8'},
+    {'valor': 75, 'etiqueta': '3/4'},
+    {'valor': 63, 'etiqueta': '5/8'},
+    {'valor': 50, 'etiqueta': '1/2'},
+    {'valor': 38, 'etiqueta': '3/8'},
+    {'valor': 25, 'etiqueta': '1/4'},
+    {'valor': 13, 'etiqueta': '1/8'},
+]
+

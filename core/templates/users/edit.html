@@ -13,7 +13,8 @@
       <label class="text-sm font-black text-slate-700">Apellidos<input name="last_name" value="{% if request.method == 'POST' %}{{ request.POST.last_name }}{% else %}{{ usuario_consultado.last_name }}{% endif %}" class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"></label>
       <label class="text-sm font-black text-slate-700">Nombre de usuario <input name="username" required value="{% if request.method == 'POST' %}{{ request.POST.username }}{% else %}{{ usuario_consultado.username }}{% endif %}" class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"></label>
       <label class="text-sm font-black text-slate-700">Correo electrónico <input type="email" name="email" required value="{% if request.method == 'POST' %}{{ request.POST.email }}{% else %}{{ usuario_consultado.email }}{% endif %}" class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"></label>
-      <label class="text-sm font-black text-slate-700">Empresa<select name="empresa" class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"><option value="">Sin empresa</option>{% for empresa in empresas %}<option value="{{ empresa.id }}" {% if request.method == 'POST' and request.POST.empresa == empresa.id|stringformat:'s' or request.method != 'POST' and usuario_consultado.empresa_id == empresa.id %}selected{% endif %}>{{ empresa.nombre }}</option>{% endfor %}</select></label>
+      {% include 'users/_conductor_vinculado.html' %}
+            <label class="text-sm font-black text-slate-700">Empresa<select name="empresa" required class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"><option value="" disabled selected>Selecciona una empresa</option>{% for empresa in empresas %}<option value="{{ empresa.id }}" {% if request.method == 'POST' and request.POST.empresa == empresa.id|stringformat:'s' or request.method != 'POST' and usuario_consultado.empresa_id == empresa.id %}selected{% endif %}>{{ empresa.nombre }}</option>{% endfor %}</select></label>
       <label class="text-sm font-black text-slate-700">Perfil administrativo <select name="rol" required data-role-select class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold"><option value="">Selecciona un perfil</option>{% for valor, etiqueta in roles %}<option value="{{ valor }}" {% if request.method == 'POST' and request.POST.rol == valor or request.method != 'POST' and usuario_consultado.rol == valor %}selected{% endif %}>{{ etiqueta }}</option>{% endfor %}</select></label>
       <label class="text-sm font-black text-slate-700">Nueva contraseña<span class="mt-2 flex overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"><input type="password" name="password" minlength="8" autocomplete="new-password" placeholder="Escribe una nueva o déjala vacía" data-password-input class="min-w-0 flex-1 border-0 p-3 font-semibold outline-none"><button type="button" data-password-toggle class="shrink-0 border-l border-slate-200 bg-blue-50 px-4 text-sm font-black text-blue-700 hover:bg-blue-100" aria-label="Mostrar contraseña">Ver</button></span></label>
       <label class="text-sm font-black text-slate-700">Confirmar nueva contraseña<span class="mt-2 flex overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100"><input type="password" name="password_confirmation" minlength="8" autocomplete="new-password" placeholder="Repite la nueva contraseña" data-password-input class="min-w-0 flex-1 border-0 p-3 font-semibold outline-none"><button type="button" data-password-toggle class="shrink-0 border-l border-slate-200 bg-blue-50 px-4 text-sm font-black text-blue-700 hover:bg-blue-100" aria-label="Mostrar contraseña">Ver</button></span></label>
@@ -21,31 +22,10 @@
     <label class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 font-black text-slate-800"><input type="checkbox" name="is_active" class="h-5 w-5 rounded border-slate-300 text-blue-600" {% if request.method == 'POST' %}{% if request.POST.is_active %}checked{% endif %}{% elif usuario_consultado.is_active %}checked{% endif %}>Cuenta activa</label>
     <section class="rounded-xl border border-blue-200 bg-blue-50 p-5">
       <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between"><div><h2 class="font-black text-blue-900">Privilegios por módulo</h2><p class="mt-1 text-sm font-semibold text-slate-600">Selecciona los módulos disponibles para este usuario.</p></div><span data-module-count class="rounded-lg bg-white px-3 py-2 text-xs font-black text-blue-700 ring-1 ring-blue-200">0 seleccionados</span></div>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{% for codigo, etiqueta in modulos %}<label class="flex cursor-pointer items-center gap-3 rounded-xl border border-blue-200 bg-white p-4"><input type="checkbox" name="privilegios" value="{{ codigo }}" data-module-checkbox {% if codigo in privilegios_seleccionados %}checked{% endif %} class="h-5 w-5 rounded border-slate-300 text-blue-600"><span class="text-sm font-black text-slate-800">{{ etiqueta }}</span></label>{% endfor %}</div>
+      {% include 'users/_privilegios_campos.html' %}
     </section>
     <div class="flex flex-col-reverse justify-end gap-3 border-t pt-5 sm:flex-row"><a href="{% url 'usuario_detail' usuario_consultado.id %}" class="rounded-lg bg-slate-100 px-5 py-3 text-center font-black text-slate-700">Cancelar</a><button class="rounded-lg bg-blue-600 px-5 py-3 font-black text-white">Guardar cambios</button></div>
   </form>
 </div>
-{{ modulos_roles|json_script:"modulos-por-rol" }}
-<script>
-(() => {
-  const select = document.querySelector('[data-role-select]');
-  const checks = [...document.querySelectorAll('[data-module-checkbox]')];
-  const count = document.querySelector('[data-module-count]');
-  const defaults = JSON.parse(document.getElementById('modulos-por-rol').textContent);
-  const update = () => { const total = checks.filter(c => c.checked).length; count.textContent = `${total} ${total === 1 ? 'seleccionado' : 'seleccionados'}`; };
-  select.addEventListener('change', () => { const selected = new Set(defaults[select.value] || []); checks.forEach(c => { c.checked = selected.has(c.value); }); update(); });
-  checks.forEach(c => c.addEventListener('change', update));
-  document.querySelectorAll('[data-password-toggle]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const input = button.parentElement.querySelector('[data-password-input]');
-      const showing = input.type === 'text';
-      input.type = showing ? 'password' : 'text';
-      button.textContent = showing ? 'Ver' : 'Ocultar';
-      button.setAttribute('aria-label', showing ? 'Mostrar contraseña' : 'Ocultar contraseña');
-    });
-  });
-  update();
-})();
-</script>
+{% include 'users/_privilegios_script.html' %}
 {% endblock %}

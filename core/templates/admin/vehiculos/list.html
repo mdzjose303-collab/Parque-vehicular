@@ -2,49 +2,7 @@
 
 {% block content %}
 {% include 'admin/partials/depth_carousel.html' %}
-<style>
-    .vehicle-status-card { border-color: #cbd5e1; background: #fff; }
-    .vehicle-status-card[data-state="DISPONIBLE"] {
-        border-color: #34d399;
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.44) 0%, rgba(167, 243, 208, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
-    }
-    .vehicle-status-card[data-state="EN_USO"] {
-        border-color: #60a5fa;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.44) 0%, rgba(191, 219, 254, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
-    }
-    .vehicle-status-card[data-state="BAJA"] {
-        border-color: #fb7185;
-        background: linear-gradient(135deg, rgba(244, 63, 94, 0.44) 0%, rgba(254, 205, 211, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
-    }
-    .vehicle-status-card[data-state="EN_MANTENIMIENTO"] {
-        border-color: #fbbf24;
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.44) 0%, rgba(253, 230, 138, 0.78) 44%, rgba(255, 255, 255, 0.98) 90%);
-    }
-    .vehicle-status-badge { background: #fef3c7; color: #b45309; --tw-ring-color: #fde68a; }
-    .vehicle-status-card[data-state="DISPONIBLE"] .vehicle-status-badge { background: #d1fae5; color: #047857; --tw-ring-color: #a7f3d0; }
-    .vehicle-status-card[data-state="EN_USO"] .vehicle-status-badge { background: #dbeafe; color: #1d4ed8; --tw-ring-color: #93c5fd; }
-    .vehicle-status-card[data-state="BAJA"] .vehicle-status-badge { background: #ffe4e6; color: #be123c; --tw-ring-color: #fecdd3; }
-    .vehicle-status-detail {
-        border-color: #e2e8f0;
-        background: linear-gradient(135deg, rgba(148, 163, 184, 0.14) 0%, rgba(241, 245, 249, 0.50) 42%, rgba(255, 255, 255, 0.96) 100%);
-    }
-    .vehicle-status-card[data-state="DISPONIBLE"] .vehicle-status-detail {
-        border-color: #d1fae5;
-        background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(167, 243, 208, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
-    }
-    .vehicle-status-card[data-state="EN_USO"] .vehicle-status-detail {
-        border-color: #bfdbfe;
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.28) 0%, rgba(191, 219, 254, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
-    }
-    .vehicle-status-card[data-state="BAJA"] .vehicle-status-detail {
-        border-color: #ffe4e6;
-        background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(254, 205, 211, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
-    }
-    .vehicle-status-card[data-state="EN_MANTENIMIENTO"] .vehicle-status-detail {
-        border-color: #fef3c7;
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.28) 0%, rgba(253, 230, 138, 0.68) 42%, rgba(255, 255, 255, 0.98) 100%);
-    }
-</style>
+{% include 'admin/partials/vehicle_status_styles.html' %}
 <div class="mx-auto max-w-7xl space-y-7">
     {% if messages %}
         {% for message in messages %}
@@ -174,6 +132,18 @@
                      data-state="{{ vehiculo.estado }}">
                 <div class="p-5">
                     <div class="flex items-start gap-4">
+                        {% with foto=vehiculo.fotos.all.0 %}
+                            {% if foto.archivo %}
+                                <button type="button" data-vehicle-photo="{{ foto.archivo.url }}"
+                                        aria-label="Ampliar foto de {{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}"
+                                        class="shrink-0 rounded-lg">
+                                <img src="{{ foto.archivo.url }}" alt="Foto de {{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}"
+                                     width="64" height="48" loading="lazy" decoding="async"
+                                     class="shrink-0 rounded-lg border border-slate-300 bg-white"
+                                     style="width:64px;height:48px;object-fit:cover">
+                                </button>
+                            {% endif %}
+                        {% endwith %}
                         <div class="min-w-0 flex-1">
                             <h2 class="truncate text-xl font-black text-neutral-950">{{ vehiculo.nombre_vehiculo|default:vehiculo.marca }}</h2>
                             <p class="mt-1 text-sm font-semibold text-slate-500">{{ vehiculo.placas }} - {{ vehiculo.tipo_vehiculo|default:'Sin tipo' }}</p>
@@ -234,6 +204,7 @@
         {% endfor %}
     </section>
 </div>
+{% include 'admin/vehiculos/_visor_foto.html' %}
 {% endblock %}
 
 

@@ -103,6 +103,10 @@ class ServiceCategoryTests(TestCase):
         self.assertContains(list_response, 'Servicios registrados por vehículo')
         self.assertContains(list_response, 'Ver historial')
         self.assertContains(list_response, 'Editar')
+        tarjeta = next(item for item in list_response.context['serviciosVigentes'] if item.vehiculo_id == self.second.id)
+        historial = self.client.get(reverse('app_admin:servicio_historial', args=[self.second.id]))
+        self.assertEqual(tarjeta.resumen_total_servicios, historial.context['resumen_periodo']['total_servicios'])
+        self.assertEqual(tarjeta.resumen_total_gasto, historial.context['resumen_periodo']['total_gasto'])
         servicio_tarjeta = ServicioVehicular.objects.filter(vehiculo=self.first).latest(
             'fecha_servicio_realizado', 'id'
         )
@@ -149,6 +153,24 @@ class ServiceCategoryTests(TestCase):
         response = self.client.post(url, {'vehiculo_id': self.first.id, 'fecha_servicio_realizado': '2026-03-01', 'categoria': 'MOTOR_AFINACION'})
         self.assertEqual(response.status_code, 302)
         self.assertTrue(ServicioVehicular.objects.filter(vehiculo=self.first, categoria='MOTOR_AFINACION').exists())
+
+    def test_service_form_can_change_vehicle_to_maintenance(self):
+        response = self.client.post(reverse('app_admin:servicio_create'), {
+            'vehiculo_id': self.first.id,
+            'fecha_servicio_realizado': '2026-03-01',
+            'categoria': 'LLANTAS',
+            'estado_operativo': 'EN_MANTENIMIENTO',
+        })
+
+        self.assertEqual(response.status_code, 302)
+        self.first.refresh_from_db()
+        self.assertEqual(self.first.estado, 'EN_MANTENIMIENTO')
+
+    def test_service_form_displays_operational_state_field(self):
+        response = self.client.get(reverse('app_admin:servicio_create'))
+
+        self.assertContains(response, 'Cambiar estado operativo')
+        self.assertContains(response, 'value="EN_MANTENIMIENTO"')
 
     def test_service_warns_when_registered_mileage_reaches_next_service(self):
         self.first.kilometraje_actual = 14

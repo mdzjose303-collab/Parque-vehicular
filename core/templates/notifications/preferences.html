@@ -21,7 +21,7 @@
     <div class="mt-4 flex flex-wrap gap-3">
         <button id="push-enable" type="button" disabled style="padding:.75rem 1rem;border-radius:.6rem;background:#1d4ed8;color:white;">Activar en este dispositivo</button>
         <button id="push-disable" type="button" disabled style="padding:.75rem 1rem;border:1px solid #94a3b8;border-radius:.6rem;">Desactivar</button>
-        <button id="push-test" type="button" disabled style="padding:.75rem 1rem;border:1px solid #2563eb;border-radius:.6rem;color:#1d4ed8;">Enviar prueba</button>
+        <button id="push-test" type="button" disabled style="padding:.75rem 1rem;border:1px solid #2563eb;border-radius:.6rem;color:#1d4ed8;">Verificar notificaciones</button>
     </div>
     <div id="push-config" data-key="{{ push_public_key }}" data-worker="{% url 'push_worker' %}" data-subscribe="{% url 'push_subscription' %}"></div>
 </section>
@@ -84,7 +84,7 @@
     });
     test.addEventListener('click', async () => {
         test.disabled = true;
-        status.textContent = 'Enviando prueba…';
+        status.textContent = 'Verificando el envío de notificaciones…';
         try {
             const subscription = await registration.pushManager.getSubscription();
             if (!subscription) throw new Error('Vuelve a activar las notificaciones en este dispositivo.');

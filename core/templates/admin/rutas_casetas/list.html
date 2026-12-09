@@ -13,6 +13,11 @@
     .route-glass-card .grid > div:nth-child(1) { border-color: #60a5fa; }
     .route-glass-card .grid > div:nth-child(2) { border-color: #94a3b8; }
     .route-glass-card .grid > div:nth-child(3) { border-color: #34d399; }
+    .viatico-field input, .viatico-field select {
+        display: block; width: 100%; min-height: 44px; margin-top: .35rem;
+        border: 1px solid #cbd5e1; border-radius: .5rem; background: white; padding: .6rem;
+    }
+    .viatico-field .errorlist { color: #9f1239; }
 </style>
 <div class="mx-auto max-w-7xl space-y-6">
     {% for message in messages %}<div class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-black text-blue-800">{{ message }}</div>{% endfor %}
@@ -43,6 +48,91 @@
                 <div class="admin-depth-actions mt-4 flex justify-end gap-2 border-t border-slate-300/70 pt-4"><a href="{% url 'app_admin:ruta_caseta_detail' ruta.id %}" class="rounded-lg px-4 py-2 text-sm font-black" style="background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd;">Ver detalles</a><a href="{% url 'app_admin:ruta_caseta_edit' ruta.id %}" class="rounded-lg px-4 py-2 text-sm font-black" style="background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;">Editar</a></div>
             </article>
         {% empty %}<div class="rounded-xl border border-dashed border-slate-300 bg-white/50 p-10 text-center font-bold text-slate-500 backdrop-blur-xl">Todavía no hay rutas registradas.</div>{% endfor %}
+    </section>
+    <section id="viaticos" class="space-y-4" style="scroll-margin-top: 6rem">
+        <div class="module-title-header relative overflow-hidden rounded-xl border border-blue-300/80 p-6 shadow-sm sm:p-8" style="background: linear-gradient(135deg, rgba(37, 99, 235, 0.34) 0%, rgba(96, 165, 250, 0.42) 44%, rgba(219, 234, 254, 0.82) 100%);">
+            <div class="pointer-events-none absolute -right-12 -top-16 h-48 w-72 rounded-full bg-blue-400/25 blur-3xl"></div>
+            <div class="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-[.28em] text-blue-700">Planeación de viajes</p>
+                    <h2 class="mt-2 text-4xl font-black text-neutral-950">Viáticos</h2>
+                    <p class="mt-2 text-sm font-semibold text-slate-600">Registra gastos de viaje por ruta y fecha.</p>
+                </div>
+                <button type="button" aria-controls="captura-viatico" aria-expanded="{{ viatico_form.is_bound|yesno:'true,false' }}"
+                        class="self-start rounded-xl bg-blue-600 px-5 py-3 text-sm font-black text-white shadow-sm sm:self-end"
+                        onclick="const panel = document.getElementById('captura-viatico'); panel.hidden = !panel.hidden; this.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) panel.querySelector('select').focus()">+ Agregar viático</button>
+            </div>
+            <div id="captura-viatico" class="relative" {% if not viatico_form.is_bound %}hidden{% endif %}>
+                <form method="post" class="mt-4 grid gap-4 rounded-xl border border-blue-200 bg-white p-4 sm:grid-cols-2">
+                    {% csrf_token %}
+                    {% if viatico_form.non_field_errors %}<div role="alert" class="text-rose-800 sm:col-span-2">{{ viatico_form.non_field_errors }}</div>{% endif %}
+                    {% for campo in viatico_form %}
+                        <div class="viatico-field min-w-0 text-sm font-bold">
+                            {{ campo.label_tag }}{{ campo }}{{ campo.errors }}
+                            {% if campo.help_text %}<p id="{{ campo.auto_id }}_helptext" class="mt-1 text-xs font-normal text-slate-600">{{ campo.help_text }}</p>{% endif %}
+                        </div>
+                    {% endfor %}
+                    <button class="min-h-12 rounded-lg bg-blue-600 px-5 py-3 text-sm font-black text-white sm:justify-self-start">Guardar viático</button>
+                </form>
+            </div>
+        </div>
+        <div class="overflow-hidden rounded-xl border border-blue-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-4 p-4">
+                <div>
+                    <h3 class="text-lg font-black text-slate-950">Viáticos registrados</h3>
+                    <p class="text-sm text-slate-600">Total de la selección <strong class="text-emerald-800">${{ total_viaticos|floatformat:2 }} MXN</strong></p>
+                </div>
+                <form method="get" action="{% url 'app_admin:rutas_casetas_list' %}#viaticos" data-topbar-ignore class="flex flex-wrap items-end gap-2">
+                    {% if busqueda %}<input type="hidden" name="q" value="{{ busqueda }}">{% endif %}
+                    <div class="viatico-field text-sm">
+                        <label for="filtro-categoria-viaticos" class="font-bold">Filtrar por categoría</label>
+                        <select id="filtro-categoria-viaticos" name="categoria_viaticos">
+                            <option value="">Todas</option>
+                            {% for codigo, etiqueta in categorias_viaticos %}
+                                <option value="{{ codigo }}" {% if categoria_viaticos == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-black text-white">Filtrar</button>
+                </form>
+            </div>
+            <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Lista de viáticos">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-blue-50 text-slate-700">
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Fecha</th>
+                            <th scope="col" class="px-4 py-3">Ruta</th>
+                            <th scope="col" class="px-4 py-3">Categoría</th>
+                            <th scope="col" class="px-4 py-3">Concepto</th>
+                            <th scope="col" class="whitespace-nowrap px-4 py-3 text-right">Monto (MXN)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        {% for viatico in viaticos %}
+                            <tr>
+                                <td class="whitespace-nowrap px-4 py-3">{{ viatico.fecha|date:'d/m/Y' }}</td>
+                                <td class="px-4 py-3">
+                                    <span class="font-bold">{{ viatico.ruta.nombre }}</span>
+                                    <span class="block text-xs text-slate-600">{{ viatico.ruta.origen }} → {{ viatico.ruta.destino }}</span>
+                                </td>
+                                <td class="px-4 py-3"><span class="inline-flex whitespace-nowrap rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-blue-800">{{ viatico.get_categoria_display|default:'Sin clasificar' }}</span></td>
+                                <td class="px-4 py-3" style="overflow-wrap:anywhere">{{ viatico.concepto }}</td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-black text-emerald-800">${{ viatico.monto|floatformat:2 }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr><td colspan="5" class="p-5 text-slate-600">No hay viáticos para los filtros seleccionados.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if viaticos.has_other_pages %}
+                <nav class="flex flex-wrap items-center justify-end gap-4 border-t border-slate-200 px-4 py-3 text-sm font-bold text-blue-800" aria-label="Páginas de viáticos">
+                    {% if viaticos.has_previous %}<a href="?q={{ busqueda|urlencode }}&amp;categoria_viaticos={{ categoria_viaticos|urlencode }}&amp;pagina_viaticos={{ viaticos.previous_page_number }}#viaticos">Anterior</a>{% endif %}
+                    <span>Página {{ viaticos.number }} de {{ viaticos.paginator.num_pages }}</span>
+                    {% if viaticos.has_next %}<a href="?q={{ busqueda|urlencode }}&amp;categoria_viaticos={{ categoria_viaticos|urlencode }}&amp;pagina_viaticos={{ viaticos.next_page_number }}#viaticos">Siguiente</a>{% endif %}
+                </nav>
+            {% endif %}
+        </div>
     </section>
 </div>
 {% endblock %}

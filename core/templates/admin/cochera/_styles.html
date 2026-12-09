@@ -20,4 +20,16 @@
 .cochera-table,.cochera-table tbody{display:block;width:100%}.cochera-table thead{display:none}.cochera-table tr{display:block;padding:10px 12px;margin-top:14px;border:1px solid #93c5fd;border-radius:12px;background:rgba(255,255,255,.38)}.cochera-table td{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:start;gap:12px;padding:9px 0;font-size:13px;overflow-wrap:anywhere;border-bottom:1px solid rgba(147,197,253,.4)}.cochera-table td::before{content:attr(data-label);font-weight:800;font-size:11px;color:#64748b;text-transform:uppercase}.cochera-table td:last-child{border-bottom:0}.cochera-table td[colspan]{display:block}.cochera-table td[colspan]::before{display:none}.cochera-table td>span{justify-self:start}
 .cochera-delete-dialog{padding:20px}.cochera-delete-actions{flex-wrap:wrap}.cochera-delete-actions button{flex:1;min-height:46px}
 }
+.cochera-escala { margin: .75rem 0; padding: .75rem; border: 1px solid #93c5fd; border-radius: .75rem; background: #eff6ff; }
+.cochera-escala-barra { height: .65rem; overflow: hidden; border-radius: 999px; background: #cbd5e1; }
+.cochera-escala-barra > span { display: block; height: 100%; background: #059669; }
+.cochera-form .cochera-escala input[type=range], .cochera-return-form .cochera-escala input[type=range] { display: block; width: 100%; min-height: 2rem; border: 0; margin: .25rem 0; padding: 0; accent-color: #047857; }
+.cochera-escala output { display: block; margin: .25rem 0; color: #065f46; font-weight: 800; }
+.cochera-escala-marcas { position: relative; height: 1.4rem; margin-top: .25rem; color: #334155; font-size: .65rem; font-weight: 700; white-space: nowrap; }
+.cochera-escala-marcas span { position: absolute; transform: translateX(-50%); }
+.cochera-escala-marcas span::before { content: ''; display: block; height: .35rem; width: 1px; margin: 0 auto .15rem; background: #64748b; }
+.cochera-escala-marcas .marca-inicial { transform: none; }
+.cochera-escala-marcas .marca-final { transform: translateX(-100%); }
+.cochera-escala-marcas .marca-final::before { margin-right: 0; }
+.cochera-escala-marcas .marca-menor::before { height: .2rem; }
 </style>

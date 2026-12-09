@@ -2,7 +2,7 @@
 
 {% block content %}
 <div class="w-full px-3 py-5 sm:px-4">
-    <form data-saving-message="Actualizando servicio…" id="servicio-form" method="post" class="space-y-6">
+    <form data-saving-message="Actualizando servicio…" id="servicio-form" method="post" enctype="multipart/form-data" class="space-y-6">
         {% csrf_token %}
         {% include 'admin/servicios/_form.html' %}
     </form>

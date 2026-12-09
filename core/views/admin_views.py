@@ -1,7 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django import forms
 from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django.http import JsonResponse, HttpResponse, Http404, FileResponse, HttpResponseForbidden
 from django.utils import timezone
 from django.core.paginator import Paginator
@@ -14,7 +15,8 @@ from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 from django.core.exceptions import ValidationError
-from django.core.validators import URLValidator
+from django.core.validators import MinValueValidator, URLValidator
+from django.utils.http import content_disposition_header
 import os
 import secrets
 import requests
@@ -22,8 +24,8 @@ import hashlib
 import datetime
 from decimal import Decimal, InvalidOperation
 
-from ..models import OperacionVehicular, Empresa, Conductor, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina
-from ..constants import FUNCIONES_VEHICULARES
+from ..models import OperacionVehicular, Empresa, Conductor, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina, IncidenciaVehicular, IncidenciaVehicularFoto
+from ..constants import FUNCIONES_VEHICULARES, NIVELES_COMBUSTIBLE
 from ..services.service_pdf import service_pdf_response
 from ..services.driver_pdf import driver_pdf_response
 from ..services.vehicle_pdf import vehicle_pdf_response
@@ -33,15 +35,32 @@ from ..services.alerts import latest_services_by_vehicle, license_alerts, primar
 from ..services.verification_calendar import ensure_annual_verifications, ensure_vehicle_annual_verification, verification_schedule
 from ..services.facial_recognition import FacialRecognitionError, embedding_from_bytes
 from ..services.model_3d import save_vehicle_model
-from ..services.service_analysis_export import service_analysis_pdf_response, service_analysis_xlsx_response
+from ..services.service_analysis_export import bajas_autopartes_pdf_response, service_analysis_pdf_response, service_analysis_xlsx_response
+from ..services.incident_pdf import incident_pdf_response
+from ..services.pdf_layout import seleccionar_membrete
+from ..models import BajaAutoparte, CotizacionServicio, DerechoVehicularDocumento, IntentoVerificacionNoAprobado, ViaticoRuta
 
 ALLOWED_3D_MODEL_EXTENSIONS = {'.glb', '.gltf'}
 VEHICULO_INT_MAX = 2147483647
+CAPACIDAD_TANQUE_FIELD = forms.DecimalField(required=False, min_value=Decimal('0.01'), max_digits=6, decimal_places=2)
 VEHICLE_PHOTO_LIMIT = 4
 VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024
 VEHICLE_PHOTO_TYPES = {'image/jpeg', 'image/png'}
 DRIVER_PHOTO_MAX_BYTES = 5 * 1024 * 1024
 DRIVER_PHOTO_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+INCIDENT_PHOTO_LIMIT = 3
+INCIDENT_PHOTO_MAX_BYTES = 5 * 1024 * 1024
+INCIDENT_PHOTO_TYPES = {'image/jpeg', 'image/png', 'image/webp'}
+
+
+def _capacidad_tanque(request, actual=None):
+    valor = request.POST.get('capacidad_tanque_litros')
+    if valor is None:
+        return actual, None
+    try:
+        return CAPACIDAD_TANQUE_FIELD.clean(valor.strip().replace(',', '.')), None
+    except ValidationError:
+        return None, 'Captura una capacidad del tanque mayor a 0 en litros, con hasta dos decimales.'
 
 
 def validate_vehicle_photos(files, existing_count=0):
@@ -293,6 +312,7 @@ def empresa_detail(request, id):
     })
 
 @login_required
+@require_POST
 def empresa_delete(request, id):
     empresa = get_object_or_404(Empresa, pk=id)
     empresa.activo = not empresa.activo
@@ -644,6 +664,7 @@ def conductor_edit(request, id):
     return render(request, 'admin/conductores/edit.html', {'conductor': conductor, 'empresas': empresas, 'is_edit': True})
 
 @login_required
+@require_POST
 def conductor_delete(request, id):
     conductor = get_object_or_404(Conductor, pk=id)
     conductor.activo = not conductor.activo
@@ -656,6 +677,17 @@ def conductor_delete(request, id):
 @require_POST
 def conductor_destroy(request, id):
     conductor = get_object_or_404(Conductor, pk=id)
+    tiene_historial = (
+        OperacionVehicular.objects.filter(conductor_externo_id=str(conductor.pk)).exists()
+        or conductor.operaciones_como_acompanante.exists()
+    )
+    if tiene_historial:
+        messages.error(
+            request,
+            'No se puede eliminar este conductor porque tiene viajes registrados. '
+            'Puedes darle de baja para conservar su historial.',
+        )
+        return redirect('app_admin:conductores_list')
     archivos = {ruta for ruta in (conductor.foto_rostro, conductor.licencia_imagen) if ruta}
     conductor.delete()
     for ruta in archivos:
@@ -698,6 +730,7 @@ def vehiculo_list(request):
     marca = request.GET.get('marca', '').strip()
     
     vehiculos_qs = Vehiculo.objects.select_related('empresa_propietaria').prefetch_related(
+        'fotos',
         Prefetch('operaciones_vehiculares', queryset=OperacionVehicular.objects.filter(estado='ABIERTA').order_by('-id'), to_attr='_operaciones_abiertas')
     )
     
@@ -721,11 +754,7 @@ def vehiculo_list(request):
     if marca:
         vehiculos_qs = vehiculos_qs.filter(marca__iexact=marca)
         
-    vehiculos_qs = vehiculos_qs.order_by('-id')
-    
-    paginator = Paginator(vehiculos_qs, 9)
-    page_number = request.GET.get('page')
-    vehiculos = paginator.get_page(page_number)
+    vehiculos = vehiculos_qs.order_by('-id')
     
     empresas = Empresa.objects.filter(activo=True).order_by('nombre')
     estados = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'BAJA']
@@ -766,6 +795,174 @@ def recursos_viaje(request):
     })
 
 
+def _puede_gestionar_incidencias(request):
+    return request.user.puede_gestionar_incidencias
+
+
+def _validar_fotos_incidencia(files, total_existente=0):
+    if total_existente + len(files) > INCIDENT_PHOTO_LIMIT:
+        return f'Cada incidencia permite un máximo de {INCIDENT_PHOTO_LIMIT} fotografías.'
+    for photo in files:
+        if photo.content_type not in INCIDENT_PHOTO_TYPES:
+            return 'Las fotografías deben estar en formato JPG, PNG o WEBP.'
+        if photo.size > INCIDENT_PHOTO_MAX_BYTES:
+            return 'Cada fotografía debe pesar como máximo 5 MB.'
+    return None
+
+
+def _cantidad_nuevas_incidencias(request):
+    try:
+        return max(1, min(int(request.POST.get('new_count', '1')), 20))
+    except (TypeError, ValueError):
+        return 1
+
+
+@login_required
+def incidencia_list(request):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para consultar incidencias vehiculares.')
+    vehiculos = (
+        Vehiculo.objects
+        .select_related('empresa_propietaria')
+        .prefetch_related('incidencias_vehiculares')
+        .order_by('nombre_vehiculo', 'placas', 'id')
+    )
+    return render(request, 'admin/incidencias/list.html', {'vehiculos': vehiculos})
+
+
+@login_required
+def incidencia_create(request, vehiculo_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para registrar incidencias vehiculares.')
+    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    errores = []
+    if request.method == 'POST':
+        nuevos = []
+        for index in range(_cantidad_nuevas_incidencias(request)):
+            descripcion = request.POST.get(f'nueva_descripcion_{index}', '').strip()
+            fotos = request.FILES.getlist(f'nuevas_fotos_{index}')
+            if not descripcion and not fotos:
+                continue
+            if not descripcion:
+                errores.append(f'Escribe la descripción de la incidencia {index + 1}.')
+                continue
+            error_fotos = _validar_fotos_incidencia(fotos)
+            if error_fotos:
+                errores.append(f'Incidencia {index + 1}: {error_fotos}')
+            nuevos.append((descripcion, fotos))
+        if not nuevos and not errores:
+            errores.append('Agrega por lo menos una incidencia.')
+        if errores:
+            for error in errores:
+                messages.error(request, error)
+        else:
+            with transaction.atomic():
+                for descripcion, fotos in nuevos:
+                    incidencia = IncidenciaVehicular.objects.create(
+                        vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
+                    )
+                    for foto in fotos:
+                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
+            messages.success(request, f'Se registraron {len(nuevos)} incidencia(s) correctamente.')
+            return modal_saved_or_redirect(request, 'app_admin:incidencias_list')
+    return render(request, 'admin/incidencias/form.html', {
+        'vehiculo': vehiculo, 'incidencias': [], 'modo_edicion': False,
+        'errores_incidencia': errores,
+    })
+
+
+@login_required
+def incidencia_edit(request, vehiculo_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para editar incidencias vehiculares.')
+    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    incidencias = list(
+        vehiculo.incidencias_vehiculares.prefetch_related('fotos').order_by('-created_at', '-id')
+    )
+    errores = []
+    if request.method == 'POST':
+        actualizaciones = []
+        archivos_a_eliminar = []
+        for incidencia in incidencias:
+            descripcion = request.POST.get(f'descripcion_{incidencia.pk}', '').strip()
+            if not descripcion:
+                errores.append(f'La descripción de la incidencia #{incidencia.pk} es obligatoria.')
+            ids_eliminar = {
+                int(value) for value in request.POST.getlist(f'eliminar_fotos_{incidencia.pk}')
+                if str(value).isdigit()
+            }
+            fotos_actuales = list(incidencia.fotos.all())
+            fotos_eliminar = [foto for foto in fotos_actuales if foto.pk in ids_eliminar]
+            fotos_nuevas = request.FILES.getlist(f'fotos_{incidencia.pk}')
+            error_fotos = _validar_fotos_incidencia(
+                fotos_nuevas, len(fotos_actuales) - len(fotos_eliminar),
+            )
+            if error_fotos:
+                errores.append(f'Incidencia #{incidencia.pk}: {error_fotos}')
+            actualizaciones.append((incidencia, descripcion, fotos_eliminar, fotos_nuevas))
+
+        nuevas = []
+        for index in range(_cantidad_nuevas_incidencias(request)):
+            descripcion = request.POST.get(f'nueva_descripcion_{index}', '').strip()
+            fotos = request.FILES.getlist(f'nuevas_fotos_{index}')
+            if not descripcion and not fotos:
+                continue
+            if not descripcion:
+                errores.append(f'Escribe la descripción de la nueva incidencia {index + 1}.')
+                continue
+            error_fotos = _validar_fotos_incidencia(fotos)
+            if error_fotos:
+                errores.append(f'Nueva incidencia {index + 1}: {error_fotos}')
+            nuevas.append((descripcion, fotos))
+
+        if errores:
+            for error in errores:
+                messages.error(request, error)
+        else:
+            with transaction.atomic():
+                for incidencia, descripcion, fotos_eliminar, fotos_nuevas in actualizaciones:
+                    incidencia.descripcion = descripcion
+                    incidencia.save(update_fields=['descripcion', 'updated_at'])
+                    for foto in fotos_eliminar:
+                        archivos_a_eliminar.append(foto.archivo.name)
+                        foto.delete()
+                    for foto in fotos_nuevas:
+                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
+                for descripcion, fotos in nuevas:
+                    incidencia = IncidenciaVehicular.objects.create(
+                        vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
+                    )
+                    for foto in fotos:
+                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
+            for ruta in archivos_a_eliminar:
+                _delete_media_path(ruta)
+            messages.success(request, 'Las incidencias fueron actualizadas correctamente.')
+            return modal_saved_or_redirect(request, 'app_admin:incidencias_list')
+    return render(request, 'admin/incidencias/form.html', {
+        'vehiculo': vehiculo, 'incidencias': incidencias, 'modo_edicion': True,
+        'errores_incidencia': errores,
+    })
+
+
+@login_required
+@require_http_methods(['GET'])
+def incidencia_detail(request, vehiculo_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para consultar incidencias vehiculares.')
+    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    incidencias = vehiculo.incidencias_vehiculares.select_related('registrado_por').prefetch_related('fotos')
+    return render(request, 'admin/incidencias/detail.html', {'vehiculo': vehiculo, 'incidencias': incidencias})
+
+
+@login_required
+def incidencia_pdf(request, vehiculo_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para exportar incidencias vehiculares.')
+    vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    incidencias = vehiculo.incidencias_vehiculares.prefetch_related('fotos').order_by('created_at', 'id')
+    return incident_pdf_response(vehiculo, incidencias, membrete=seleccionar_membrete(request, vehiculo.empresa_propietaria))
+
+
 @login_required
 def tarjetas_gasolina(request):
     """Lista y registra tarjetas de gasolina; solo para administradores."""
@@ -773,9 +970,16 @@ def tarjetas_gasolina(request):
         return HttpResponseForbidden('Solo un administrador puede gestionar las tarjetas de gasolina.')
 
     if request.method == 'POST':
-        nombre = ' '.join(request.POST.get('nombre', '').strip().upper().split())
+        lineas_nombre = [
+            ' '.join(linea.split())
+            for linea in request.POST.get('nombre', '').strip().upper().splitlines()
+            if linea.strip()
+        ]
+        nombre = '\n'.join(lineas_nombre)
         if not nombre:
             messages.error(request, 'Escribe el nombre o número de la tarjeta.')
+        elif len(lineas_nombre) > 2:
+            messages.error(request, 'El nombre de la tarjeta puede tener máximo dos líneas.')
         elif len(nombre) > 80:
             messages.error(request, 'El nombre de la tarjeta no puede superar 80 caracteres.')
         elif TarjetaGasolina.objects.filter(nombre__iexact=nombre).exists():
@@ -864,9 +1068,10 @@ def vehiculo_create(request):
                 raise ValueError
         except (ValueError, TypeError):
             combustible_error = f'Captura un año entre 1886 y {timezone.localdate().year + 1}, y un número de cilindros entre 1 y 32.'
+        capacidad, capacidad_error = _capacidad_tanque(request)
         photos_error = validate_vehicle_photos(vehicle_photos)
-        if kilometraje_error or combustible_error or photos_error:
-            for error in (kilometraje_error, combustible_error, photos_error):
+        if kilometraje_error or combustible_error or capacidad_error or photos_error:
+            for error in (kilometraje_error, combustible_error, capacidad_error, photos_error):
                 if error:
                     messages.error(request, error)
             return render(request, 'admin/vehiculos/create.html', {
@@ -909,6 +1114,7 @@ def vehiculo_create(request):
             numero_serie=numero_serie or None,
             kilometraje_actual=kilometraje_actual,
             combustible_actual=combustible_actual,
+            capacidad_tanque_litros=capacidad,
             tipo_combustible=tipo_combustible,
             anio=anio_vehiculo,
             numero_cilindros=numero_cilindros,
@@ -998,10 +1204,11 @@ def vehiculo_edit(request, id):
                 raise ValueError
         except (ValueError, TypeError):
             combustible_error = f'Captura un año entre 1886 y {timezone.localdate().year + 1}, y un número de cilindros entre 1 y 32.'
+        capacidad, capacidad_error = _capacidad_tanque(request, vehiculo.capacidad_tanque_litros)
         remaining_photo_count = vehiculo.fotos.exclude(id__in=remove_photo_ids).count()
         photos_error = validate_vehicle_photos(vehicle_photos, remaining_photo_count)
-        if kilometraje_error or combustible_error or photos_error:
-            for error in (kilometraje_error, combustible_error, photos_error):
+        if kilometraje_error or combustible_error or capacidad_error or photos_error:
+            for error in (kilometraje_error, combustible_error, capacidad_error, photos_error):
                 if error:
                     messages.error(request, error)
             return render(request, 'admin/vehiculos/edit.html', {
@@ -1044,6 +1251,7 @@ def vehiculo_edit(request, id):
         vehiculo.numero_serie = numero_serie or None
         vehiculo.kilometraje_actual = kilometraje_actual
         vehiculo.combustible_actual = combustible_actual
+        vehiculo.capacidad_tanque_litros = capacidad
         vehiculo.tipo_combustible = tipo_combustible
         vehiculo.anio = anio_vehiculo
         vehiculo.numero_cilindros = numero_cilindros
@@ -1076,6 +1284,7 @@ def vehiculo_edit(request, id):
     })
 
 @login_required
+@require_POST
 def vehiculo_delete(request, id):
     vehiculo = get_object_or_404(Vehiculo, pk=id)
     vehiculo.estado = 'BAJA' if vehiculo.estado != 'BAJA' else 'DISPONIBLE'
@@ -1100,7 +1309,7 @@ def vehiculo_destroy(request, id):
     except ProtectedError:
         messages.error(
             request,
-            'No se puede eliminar el vehículo porque tiene movimientos registrados. Puedes dejarlo en Baja para conservar su historial.',
+            'No se puede eliminar el vehículo porque tiene movimientos o bajas de autopartes registradas. Puedes dejarlo en Baja para conservar su historial.',
         )
     else:
         for ruta in archivos:
@@ -1111,8 +1320,186 @@ def vehiculo_destroy(request, id):
 # =========================================================
 # CRUD Servicios Vehiculares
 # =========================================================
+class BajaAutoparteForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['vehiculo'].empty_label = 'Seleccionar vehículo'
+
+    class Meta:
+        model = BajaAutoparte
+        fields = ('vehiculo', 'autoparte', 'fecha', 'motivo')
+        labels = {'vehiculo': 'Vehículo', 'motivo': 'Motivo de la baja'}
+        help_texts = {
+            'autoparte': 'Identifica la pieza retirada. Ejemplo: espejo lateral derecho.',
+            'motivo': 'Explica por qué se retiró la pieza. Ejemplo: se rompió y se sustituyó.',
+        }
+        widgets = {
+            'fecha': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'motivo': forms.Textarea(attrs={'rows': 3}),
+        }
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def servicio_bajas_autopartes(request, crear=False, exportar=False):
+    if not request.user.tiene_modulo('BAJA_AUTOPARTES'):
+        return HttpResponseForbidden()
+    if exportar:
+        fecha_texto = request.GET.get('fecha', '')
+        campo_fecha = forms.DateField(required=False, input_formats=['%Y-%m-%d'])
+        try:
+            fecha = campo_fecha.clean(fecha_texto)
+        except ValidationError:
+            return HttpResponse('Selecciona una fecha válida para descargar el PDF.', status=400)
+        bajas = BajaAutoparte.objects.select_related('vehiculo', 'registrada_por')
+        if fecha:
+            bajas = bajas.filter(fecha=fecha)
+        return bajas_autopartes_pdf_response(bajas, fecha, membrete=seleccionar_membrete(request))
+    if crear or request.method == 'POST':
+        form = BajaAutoparteForm(request.POST if request.method == 'POST' else None)
+        if form.is_bound and form.is_valid():
+            baja = form.save(commit=False)
+            baja.registrada_por = request.user
+            baja.save()
+            messages.success(request, 'Baja de autoparte registrada.')
+            return modal_saved_or_redirect(request, 'app_admin:servicio_bajas_autopartes')
+        return render(request, 'admin/servicios/baja_autoparte_create.html', {'form': form})
+    bajas = BajaAutoparte.objects.select_related('vehiculo', 'registrada_por')
+    return render(request, 'admin/servicios/bajas_autopartes.html', {
+        'bajas': Paginator(bajas, 20).get_page(request.GET.get('page')),
+    })
+
+
+class DocumentoVehicularPDFForm(forms.ModelForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['vehiculo'].empty_label = 'Seleccionar vehículo'
+
+    def clean_archivo(self):
+        archivo = self.cleaned_data['archivo']
+        if archivo.size > 5 * 1024 * 1024:
+            raise forms.ValidationError('El PDF debe pesar 5 MB como máximo.')
+        encabezado = archivo.read(8)
+        archivo.seek(max(0, archivo.size - 1024))
+        final = archivo.read().rstrip()
+        archivo.seek(0)
+        if not archivo.name.lower().endswith('.pdf') or not encabezado.startswith(b'%PDF-') or not final.endswith(b'%%EOF'):
+            raise forms.ValidationError('Selecciona un archivo PDF válido.')
+        return archivo
+
+
+class CotizacionServicioForm(DocumentoVehicularPDFForm):
+    archivo = forms.FileField(
+        label='Cotización en PDF',
+        help_text='Adjunta el PDF que te entregó el taller o proveedor. Tamaño máximo: 5 MB.',
+        widget=forms.ClearableFileInput(attrs={'accept': '.pdf,application/pdf'}),
+    )
+
+    class Meta:
+        model = CotizacionServicio
+        fields = ('vehiculo', 'concepto', 'fecha')
+        labels = {'vehiculo': 'Vehículo'}
+        help_texts = {
+            'vehiculo': 'Selecciona la unidad para la que se solicitó la cotización.',
+            'concepto': 'Describe brevemente el trabajo cotizado. Ejemplo: cambio de balatas delanteras.',
+            'fecha': 'Indica la fecha de emisión que aparece en la cotización.',
+        }
+        widgets = {'fecha': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'})}
+
+
+class DerechoVehicularDocumentoForm(DocumentoVehicularPDFForm):
+    archivo = forms.FileField(
+        label='Comprobante en PDF',
+        help_text='Adjunta el comprobante del derecho vehicular. Tamaño máximo: 5 MB.',
+        widget=forms.ClearableFileInput(attrs={'accept': '.pdf,application/pdf'}),
+    )
+
+    class Meta:
+        model = DerechoVehicularDocumento
+        fields = ('vehiculo', 'fecha')
+        labels = {'vehiculo': 'Vehículo', 'fecha': 'Fecha del comprobante'}
+        help_texts = {'fecha': 'Captura la fecha que aparece en el comprobante.'}
+        widgets = {'fecha': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'})}
+
+
+def _documento_vehicular_pdf(documento, descargar):
+    response = HttpResponse(bytes(documento.contenido_pdf), content_type='application/pdf')
+    response['Content-Disposition'] = content_disposition_header(descargar, documento.nombre_archivo)
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def derecho_vehicular(request, crear=False, documento_id=None, descargar=True):
+    if not request.user.tiene_modulo('DERECHO_VEHICULAR'):
+        return HttpResponseForbidden()
+    if documento_id is not None:
+        return _documento_vehicular_pdf(get_object_or_404(DerechoVehicularDocumento, pk=documento_id), descargar)
+    if crear:
+        form = DerechoVehicularDocumentoForm(
+            request.POST if request.method == 'POST' else None,
+            request.FILES if request.method == 'POST' else None,
+        )
+        if form.is_bound and form.is_valid():
+            archivo = form.cleaned_data['archivo']
+            documento = form.save(commit=False)
+            documento.nombre_archivo = archivo.name
+            documento.contenido_pdf = archivo.read()
+            documento.save()
+            messages.success(request, 'Comprobante guardado.')
+            return modal_saved_or_redirect(request, 'app_admin:derecho_vehicular_list')
+        return render(request, 'admin/servicios/cotizacion_create.html', {'form': form, 'es_derecho_vehicular': True})
+
+    documentos = DerechoVehicularDocumento.objects.defer('contenido_pdf').select_related('vehiculo')
+    return render(request, 'admin/servicios/cotizaciones.html', {
+        'cotizaciones': Paginator(documentos, 20).get_page(request.GET.get('page')),
+        'es_derecho_vehicular': True,
+    })
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def servicio_cotizaciones(request, crear=False, cotizacion_id=None, descargar=True):
+    if not request.user.tiene_modulo('COTIZACIONES_SERVICIO'):
+        return HttpResponseForbidden()
+
+    if cotizacion_id is not None:
+        cotizacion = get_object_or_404(CotizacionServicio, pk=cotizacion_id)
+        return _documento_vehicular_pdf(cotizacion, descargar)
+
+    if crear:
+        form = CotizacionServicioForm(
+            request.POST if request.method == 'POST' else None,
+            request.FILES if request.method == 'POST' else None,
+        )
+        if form.is_bound and form.is_valid():
+            archivo = form.cleaned_data['archivo']
+            cotizacion = form.save(commit=False)
+            cotizacion.nombre_archivo = archivo.name
+            cotizacion.contenido_pdf = archivo.read()
+            cotizacion.registrada_por = request.user
+            cotizacion.save()
+            messages.success(request, 'Cotización guardada.')
+            return modal_saved_or_redirect(request, 'app_admin:servicio_cotizaciones')
+        return render(request, 'admin/servicios/cotizacion_create.html', {'form': form})
+
+    cotizaciones = CotizacionServicio.objects.defer('contenido_pdf').select_related('vehiculo')
+    return render(request, 'admin/servicios/cotizaciones.html', {
+        'cotizaciones': Paginator(cotizaciones, 20).get_page(request.GET.get('page')),
+    })
+
+
 def _es_capturista_servicios(request):
     return getattr(request.user, 'rol', None) == 'CAPTURA_SERVICIOS'
+
+
+NIVELES_COMBUSTIBLE_TALLER = [*NIVELES_COMBUSTIBLE, {'valor': 0, 'etiqueta': 'Vacío'}]
+COMBUSTIBLE_TALLER_FIELD = forms.TypedChoiceField(
+    choices=[(nivel['valor'], nivel['etiqueta']) for nivel in NIVELES_COMBUSTIBLE_TALLER],
+    coerce=int, empty_value=None, required=False,
+)
 
 
 def _servicio_form_context(request, servicio, vehiculos):
@@ -1121,12 +1508,32 @@ def _servicio_form_context(request, servicio, vehiculos):
         item for item in ServicioVehicular.CATEGORIAS
         if not restricted or item[0] != ServicioVehicular.CATEGORIA_MOTOR_AFINACION
     )
+    estado_seleccionado = request.POST.get('estado_operativo')
+    if estado_seleccionado is None:
+        estado_seleccionado = getattr(getattr(servicio, 'vehiculo', None), 'estado', '')
     return {
         'servicio': servicio,
         'vehiculos': vehiculos,
         'categoriasServicio': categories,
         'capturaServiciosRestringida': restricted,
+        'estadosVehiculo': Vehiculo.ESTADOS,
+        'estadoOperativoSeleccionado': estado_seleccionado,
+        'nivelesCombustibleTaller': NIVELES_COMBUSTIBLE_TALLER,
+        'combustibleTallerSeleccionado': request.POST.get('combustible_entrega_taller', servicio.combustible_entrega_taller),
     }
+
+
+def _validar_estado_operativo_servicio(vehiculo, estado_operativo):
+    estados_validos = dict(Vehiculo.ESTADOS)
+    if estado_operativo not in estados_validos:
+        return 'Selecciona un estado operativo válido.'
+    tiene_salida_abierta = vehiculo.operaciones_vehiculares.filter(estado='ABIERTA').exists()
+    if tiene_salida_abierta and estado_operativo != 'EN_USO':
+        return (
+            'No se puede cambiar el estado de este vehículo porque tiene una salida abierta. '
+            'Primero registra su entrada.'
+        )
+    return ''
 
 
 @login_required
@@ -1154,7 +1561,7 @@ def servicio_list(request):
 
     resumen_por_vehiculo = {
         item['vehiculo_id']: item
-        for item in servicios_qs.values('vehiculo_id').annotate(
+        for item in servicios_qs.order_by().values('vehiculo_id').annotate(
             total_servicios=Count('id'),
             total_gasto=Sum('costo_con_iva'),
         )
@@ -1255,7 +1662,7 @@ def servicio_historial(request, vehiculo_id):
 @login_required
 def servicio_pdf(request, id):
     servicio = get_object_or_404(ServicioVehicular.objects.select_related('vehiculo'), pk=id)
-    return service_pdf_response(servicio)
+    return service_pdf_response(servicio, membrete=seleccionar_membrete(request, servicio.vehiculo.empresa_propietaria))
 
 
 def _servicio_analisis_context(request, ignore_filters=False):
@@ -1349,12 +1756,39 @@ def servicio_analisis(request):
 
 @login_required
 def servicio_analisis_pdf(request):
-    return service_analysis_pdf_response(_servicio_analisis_context(request, ignore_filters=True))
+    return service_analysis_pdf_response(_servicio_analisis_context(request, ignore_filters=True), membrete=seleccionar_membrete(request))
 
 
 @login_required
 def servicio_analisis_excel(request):
     return service_analysis_xlsx_response(_servicio_analisis_context(request, ignore_filters=True))
+
+
+def _fotos_servicio(request):
+    fotos = {}
+    for campo, etiqueta in (('foto_antes', 'Antes'), ('foto_despues', 'Después')):
+        campos = (campo, f'{campo}_2')
+        archivos = request.FILES.getlist(campo) + request.FILES.getlist(f'{campo}_camara')
+        adicionales = request.FILES.getlist(campos[1]) + request.FILES.getlist(f'{campos[1]}_camara')
+        if len(archivos) + len(adicionales) > 2 or len(adicionales) > 1:
+            return {}, f'Elige como máximo dos fotos en {etiqueta}.'
+        if adicionales:
+            seleccion = zip(campos, [archivos[0] if archivos else None, adicionales[0]])
+        else:
+            seleccion = zip(campos, archivos)
+        for nombre, archivo in seleccion:
+            if archivo is None:
+                continue
+            if archivo.size > 5 * 1024 * 1024:
+                return {}, f'Cada foto de {etiqueta} puede pesar hasta 5 MB.'
+            try:
+                foto = forms.ImageField().clean(archivo)
+            except ValidationError:
+                return {}, f'Las fotos de {etiqueta} deben ser imágenes válidas en JPG, PNG o WEBP.'
+            if foto.image.format not in ('JPEG', 'PNG', 'WEBP'):
+                return {}, f'Las fotos de {etiqueta} deben estar en formato JPG, PNG o WEBP.'
+            fotos[nombre] = foto
+    return fotos, None
 
 
 @login_required
@@ -1377,12 +1811,18 @@ def servicio_create(request):
         observaciones_pendientes = request.POST.get('observaciones_pendientes', '').strip()
         costo_con_iva = request.POST.get('costo_con_iva') or None
         fecha_servicio_realizado = request.POST.get('fecha_servicio_realizado') or None
+        try:
+            fecha_entrega_taller = forms.DateField(required=False, input_formats=['%Y-%m-%d']).clean(request.POST.get('fecha_entrega_taller'))
+        except ValidationError:
+            messages.error(request, 'Ingresa una fecha de entrega del taller válida.')
+            return render(request, 'admin/servicios/create.html', _servicio_form_context(request, ServicioVehicular(), vehiculos))
         proximo_servicio_km = request.POST.get('proximo_servicio_km') or None
         proximo_servicio_fecha = request.POST.get('proximo_servicio_fecha') or None
         proximo_servicio_tiempo_notas = request.POST.get('proximo_servicio_tiempo_notas', '').strip()
         atiende_kilometraje = request.POST.get('atiende_kilometraje') in ('1', 'on', 'true')
         atiende_tiempo = request.POST.get('atiende_tiempo') in ('1', 'on', 'true')
         proveedor = request.POST.get('proveedor', '').strip()
+        estado_operativo = request.POST.get('estado_operativo', '').strip().upper()
         
         categoria_valida = categoria in dict(ServicioVehicular.CATEGORIAS)
         categoria_permitida = not (
@@ -1398,6 +1838,27 @@ def servicio_create(request):
         vehiculo = Vehiculo.objects.filter(pk=vehiculo_id).first()
         if not vehiculo:
             messages.error(request, 'Selecciona un vehiculo valido.')
+            return render(request, 'admin/servicios/create.html', _servicio_form_context(request, ServicioVehicular(), vehiculos))
+
+        fotos, error_fotos = _fotos_servicio(request)
+        if error_fotos:
+            messages.error(request, error_fotos)
+            servicio_error = ServicioVehicular(vehiculo=vehiculo, categoria=categoria)
+            return render(request, 'admin/servicios/create.html', _servicio_form_context(request, servicio_error, vehiculos))
+
+        estado_operativo = estado_operativo or vehiculo.estado
+        error_estado = _validar_estado_operativo_servicio(vehiculo, estado_operativo)
+        if error_estado:
+            messages.error(request, error_estado)
+            servicio_error = ServicioVehicular(vehiculo=vehiculo, categoria=categoria)
+            return render(request, 'admin/servicios/create.html', _servicio_form_context(request, servicio_error, vehiculos))
+
+        try:
+            combustible_entrega_taller = COMBUSTIBLE_TALLER_FIELD.clean(
+                request.POST.get('combustible_entrega_taller') if estado_operativo == 'EN_MANTENIMIENTO' else None
+            )
+        except ValidationError:
+            messages.error(request, 'Selecciona un nivel válido en la barra de combustible.')
             return render(request, 'admin/servicios/create.html', _servicio_form_context(request, ServicioVehicular(), vehiculos))
 
         es_afinacion = categoria == ServicioVehicular.CATEGORIA_MOTOR_AFINACION
@@ -1440,17 +1901,26 @@ def servicio_create(request):
             observaciones_pendientes=observaciones_pendientes or None,
             costo_con_iva=costo_con_iva,
             fecha_servicio_realizado=fecha_servicio_realizado,
+            fecha_entrega_taller=fecha_entrega_taller,
+            combustible_entrega_taller=combustible_entrega_taller,
             proximo_servicio_km=int(proximo_servicio_km) if proximo_servicio_km else None,
             proximo_servicio_fecha=proximo_servicio_fecha,
             proximo_servicio_tiempo_notas=proximo_servicio_tiempo_notas or None,
             atiende_kilometraje=atiende_kilometraje,
             atiende_tiempo=atiende_tiempo,
-            proveedor=proveedor
+            proveedor=proveedor,
+            **fotos,
         )
         kilometraje_registrado = int(kilometraje) if kilometraje is not None else None
+        campos_vehiculo_actualizados = []
         if kilometraje_registrado is not None and kilometraje_registrado > int(vehiculo.kilometraje_actual or 0):
             vehiculo.kilometraje_actual = kilometraje_registrado
-            vehiculo.save(update_fields=['kilometraje_actual', 'updated_at'])
+            campos_vehiculo_actualizados.append('kilometraje_actual')
+        if vehiculo.estado != estado_operativo:
+            vehiculo.estado = estado_operativo
+            campos_vehiculo_actualizados.append('estado')
+        if campos_vehiculo_actualizados:
+            vehiculo.save(update_fields=[*campos_vehiculo_actualizados, 'updated_at'])
         
         messages.success(request, 'Servicio vehicular registrado correctamente.')
         return modal_saved_or_redirect(request, 'app_admin:servicios_list')
@@ -1489,12 +1959,20 @@ def servicio_edit(request, id):
         observaciones_pendientes = request.POST.get('observaciones_pendientes', '').strip()
         costo_con_iva = request.POST.get('costo_con_iva') or None
         fecha_servicio_realizado = request.POST.get('fecha_servicio_realizado') or None
+        try:
+            fecha_entrega_taller = forms.DateField(required=False, input_formats=['%Y-%m-%d']).clean(
+                request.POST.get('fecha_entrega_taller', servicio.fecha_entrega_taller)
+            )
+        except ValidationError:
+            messages.error(request, 'Ingresa una fecha de entrega del taller válida.')
+            return render(request, 'admin/servicios/edit.html', _servicio_form_context(request, servicio, vehiculos))
         proximo_servicio_km = request.POST.get('proximo_servicio_km') or None
         proximo_servicio_fecha = request.POST.get('proximo_servicio_fecha') or None
         proximo_servicio_tiempo_notas = request.POST.get('proximo_servicio_tiempo_notas', '').strip()
         atiende_kilometraje = request.POST.get('atiende_kilometraje') in ('1', 'on', 'true')
         atiende_tiempo = request.POST.get('atiende_tiempo') in ('1', 'on', 'true')
         proveedor = request.POST.get('proveedor', '').strip()
+        estado_operativo = request.POST.get('estado_operativo', '').strip().upper()
         
         if not vehiculo_id or not fecha_servicio_realizado or categoria not in dict(ServicioVehicular.CATEGORIAS):
             messages.error(request, 'El vehículo, la categoría y la fecha de realización son obligatorios.')
@@ -1504,6 +1982,25 @@ def servicio_edit(request, id):
         if not vehiculo:
             messages.error(request, 'Selecciona un vehiculo valido.')
             return render(request, 'admin/servicios/edit.html', _servicio_form_context(request, servicio, vehiculos))
+
+        fotos, error_fotos = _fotos_servicio(request)
+        if error_fotos:
+            messages.error(request, error_fotos)
+            return render(request, 'admin/servicios/edit.html', _servicio_form_context(request, servicio, vehiculos))
+
+        estado_operativo = estado_operativo or vehiculo.estado
+        error_estado = _validar_estado_operativo_servicio(vehiculo, estado_operativo)
+        if error_estado:
+            messages.error(request, error_estado)
+            servicio.vehiculo = vehiculo
+            return render(request, 'admin/servicios/edit.html', _servicio_form_context(request, servicio, vehiculos))
+
+        if estado_operativo == 'EN_MANTENIMIENTO' and 'combustible_entrega_taller' in request.POST:
+            try:
+                servicio.combustible_entrega_taller = COMBUSTIBLE_TALLER_FIELD.clean(request.POST['combustible_entrega_taller'])
+            except ValidationError:
+                messages.error(request, 'Selecciona un nivel válido en la barra de combustible.')
+                return render(request, 'admin/servicios/edit.html', _servicio_form_context(request, servicio, vehiculos))
 
         if categoria != ServicioVehicular.CATEGORIA_MOTOR_AFINACION:
             proximo_servicio_km = None
@@ -1538,17 +2035,32 @@ def servicio_edit(request, id):
         servicio.observaciones_pendientes = observaciones_pendientes or None
         servicio.costo_con_iva = costo_con_iva
         servicio.fecha_servicio_realizado = fecha_servicio_realizado
+        servicio.fecha_entrega_taller = fecha_entrega_taller
         servicio.proximo_servicio_km = int(proximo_servicio_km) if proximo_servicio_km else None
         servicio.proximo_servicio_fecha = proximo_servicio_fecha
         servicio.proximo_servicio_tiempo_notas = proximo_servicio_tiempo_notas or None
         servicio.atiende_kilometraje = atiende_kilometraje
         servicio.atiende_tiempo = atiende_tiempo
         servicio.proveedor = proveedor
+        archivos_reemplazados = []
+        for campo, foto in fotos.items():
+            anterior = getattr(servicio, campo)
+            if anterior:
+                archivos_reemplazados.append((anterior.storage, anterior.name))
+            setattr(servicio, campo, foto)
         servicio.save()
+        for storage, nombre in archivos_reemplazados:
+            transaction.on_commit(lambda storage=storage, nombre=nombre: storage.delete(nombre), robust=True)
         kilometraje_registrado = int(kilometraje)
+        campos_vehiculo_actualizados = []
         if kilometraje_registrado > int(vehiculo.kilometraje_actual or 0):
             vehiculo.kilometraje_actual = kilometraje_registrado
-            vehiculo.save(update_fields=['kilometraje_actual', 'updated_at'])
+            campos_vehiculo_actualizados.append('kilometraje_actual')
+        if vehiculo.estado != estado_operativo:
+            vehiculo.estado = estado_operativo
+            campos_vehiculo_actualizados.append('estado')
+        if campos_vehiculo_actualizados:
+            vehiculo.save(update_fields=[*campos_vehiculo_actualizados, 'updated_at'])
         
         messages.success(request, 'Servicio vehicular actualizado correctamente.')
         return modal_saved_or_redirect(request, 'app_admin:servicios_list')
@@ -1568,13 +2080,20 @@ def servicio_detail(request, id):
         Q(fecha_servicio_realizado__gt=servicio.fecha_servicio_realizado) |
         Q(fecha_servicio_realizado=servicio.fecha_servicio_realizado, id__gt=servicio.id)
     ).order_by('fecha_servicio_realizado', 'id').first()
-    return render(request, 'admin/servicios/show.html', {'servicio': servicio})
+    return render(request, 'admin/servicios/show.html', {
+        'servicio': servicio,
+        'nivelesCombustibleTaller': NIVELES_COMBUSTIBLE_TALLER,
+    })
 
 @login_required
+@require_POST
 def servicio_delete(request, id):
     servicio = get_object_or_404(ServicioVehicular, pk=id)
-    servicio.delete()
-    messages.success(request, 'Servicio vehicular eliminado correctamente.')
+    messages.warning(
+        request,
+        'El servicio no se eliminó porque forma parte del historial del vehículo. '
+        'Puedes editarlo si necesitas corregir información.',
+    )
     return redirect('app_admin:servicios_list')
 
 @login_required
@@ -1747,8 +2266,56 @@ def _save_route_toll(request, route=None):
     return route
 
 
+class RutaViaticoField(forms.ModelChoiceField):
+    def label_from_instance(self, ruta):
+        return f'{ruta.nombre} · {ruta.origen} → {ruta.destino}'
+
+
+class ViaticoRutaForm(forms.ModelForm):
+    ruta = RutaViaticoField(queryset=RutaCaseta.objects.all(), empty_label='Selecciona una ruta')
+
+    class Meta:
+        model = ViaticoRuta
+        fields = ('ruta', 'fecha', 'categoria', 'monto', 'concepto')
+        labels = {'categoria': 'Categoría', 'monto': 'Monto (MXN)'}
+        help_texts = {
+            'concepto': 'Indica en qué se gastó durante el viaje. Ejemplo: Comida del conductor. Usa letras y espacios.',
+            'monto': 'Captura el importe pagado en pesos mexicanos.',
+        }
+        widgets = {
+            'fecha': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date'}),
+            'concepto': forms.TextInput(attrs={
+                'placeholder': 'Ej. Comida del conductor',
+                'oninput': r"if (!event.isComposing) this.value = this.value.normalize('NFC').replace(/[^\p{L} ]/gu, '')",
+                'oncompositionend': r"this.value = this.value.normalize('NFC').replace(/[^\p{L} ]/gu, '')",
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['categoria'].choices = [('', 'Selecciona una categoría'), *ViaticoRuta.Categoria.choices]
+
+    def clean_concepto(self):
+        concepto = self.cleaned_data['concepto']
+        if not all(caracter.isalpha() or caracter == ' ' for caracter in concepto):
+            raise forms.ValidationError('Escribe el concepto usando solo letras y espacios.')
+        return concepto
+
+    def clean_monto(self):
+        monto = self.cleaned_data['monto']
+        MinValueValidator(Decimal('0.01'))(monto)
+        return monto
+
+
 @login_required
 def ruta_caseta_list(request):
+    if not request.user.tiene_modulo('RUTAS_CASETAS'):
+        return HttpResponseForbidden()
+    viatico_form = ViaticoRutaForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and viatico_form.is_valid():
+        viatico_form.save()
+        messages.success(request, 'Viático registrado correctamente.')
+        return redirect(reverse('app_admin:rutas_casetas_list') + '#viaticos')
     search = request.GET.get('q', '').strip()
     routes = RutaCaseta.objects.prefetch_related('casetas')
     if search:
@@ -1756,10 +2323,24 @@ def ruta_caseta_list(request):
             Q(nombre__icontains=search) | Q(origen__icontains=search) | Q(destino__icontains=search)
         )
     puede_administrar_tags = request.user.is_superuser or getattr(request.user, 'rol', None) == 'ADMIN'
+    viaticos = ViaticoRuta.objects.select_related('ruta').filter(ruta__in=routes)
+    categorias_viaticos = [*ViaticoRuta.Categoria.choices, ('SIN_CLASIFICAR', 'Sin clasificar')]
+    categoria_viaticos = request.GET.get('categoria_viaticos', '')
+    if categoria_viaticos == 'SIN_CLASIFICAR':
+        viaticos = viaticos.filter(categoria__isnull=True)
+    elif categoria_viaticos in ViaticoRuta.Categoria.values:
+        viaticos = viaticos.filter(categoria=categoria_viaticos)
+    else:
+        categoria_viaticos = ''
     return render(request, 'admin/rutas_casetas/list.html', {
         'rutas': routes,
         'busqueda': search,
         'puede_administrar_tags': puede_administrar_tags,
+        'viatico_form': viatico_form,
+        'categorias_viaticos': categorias_viaticos,
+        'categoria_viaticos': categoria_viaticos,
+        'total_viaticos': viaticos.aggregate(total=Sum('monto', default=0))['total'],
+        'viaticos': Paginator(viaticos, 20).get_page(request.GET.get('pagina_viaticos')),
     })
 
 
@@ -1770,9 +2351,16 @@ def tags_vehiculares(request):
         return HttpResponseForbidden('Solo un administrador puede gestionar los TAG.')
 
     if request.method == 'POST':
-        nombre = ' '.join(request.POST.get('nombre', '').strip().upper().split())
+        lineas_nombre = [
+            ' '.join(linea.split())
+            for linea in request.POST.get('nombre', '').strip().upper().splitlines()
+            if linea.strip()
+        ]
+        nombre = '\n'.join(lineas_nombre)
         if not nombre:
             messages.error(request, 'Escribe el nombre o número del TAG.')
+        elif len(lineas_nombre) > 2:
+            messages.error(request, 'El nombre del TAG puede tener máximo dos líneas.')
         elif len(nombre) > 50:
             messages.error(request, 'El nombre del TAG no puede superar 50 caracteres.')
         elif TagVehicular.objects.filter(nombre__iexact=nombre).exists():
@@ -1796,15 +2384,24 @@ def tag_delete(request, id):
         with transaction.atomic():
             tag = get_object_or_404(TagVehicular.objects.select_for_update(), pk=id)
             if tag.estado != 'DISPONIBLE':
-                messages.error(request, 'No se puede eliminar un TAG en uso.')
+                messages.error(
+                    request,
+                    'No se puede eliminar este TAG porque está en uso. Registra primero su devolución.',
+                )
             elif tag.operaciones.exists():
-                messages.error(request, 'No se puede eliminar un TAG con operaciones registradas.')
+                messages.error(
+                    request,
+                    'No se puede eliminar este TAG porque tiene viajes registrados y debe conservarse en el historial.',
+                )
             else:
                 nombre = tag.nombre
                 tag.delete()
                 messages.success(request, f'{nombre} fue eliminado correctamente.')
     except ProtectedError:
-        messages.error(request, 'El TAG tiene operaciones registradas y no puede eliminarse.')
+        messages.error(
+            request,
+            'No se puede eliminar este TAG porque tiene viajes registrados y debe conservarse en el historial.',
+        )
     return redirect('app_admin:recursos_viaje')
 
 
@@ -1817,15 +2414,24 @@ def tarjeta_gasolina_delete(request, id):
         with transaction.atomic():
             tarjeta = get_object_or_404(TarjetaGasolina.objects.select_for_update(), pk=id)
             if tarjeta.estado != 'DISPONIBLE':
-                messages.error(request, 'No se puede eliminar una tarjeta de gasolina en uso.')
+                messages.error(
+                    request,
+                    'No se puede eliminar esta tarjeta porque está en uso. Registra primero su devolución.',
+                )
             elif tarjeta.operaciones.exists():
-                messages.error(request, 'No se puede eliminar una tarjeta con operaciones registradas.')
+                messages.error(
+                    request,
+                    'No se puede eliminar esta tarjeta porque tiene viajes registrados y debe conservarse en el historial.',
+                )
             else:
                 nombre = tarjeta.nombre
                 tarjeta.delete()
                 messages.success(request, f'{nombre} fue eliminada correctamente.')
     except ProtectedError:
-        messages.error(request, 'La tarjeta tiene operaciones registradas y no puede eliminarse.')
+        messages.error(
+            request,
+            'No se puede eliminar esta tarjeta porque tiene viajes registrados y debe conservarse en el historial.',
+        )
     return redirect('app_admin:recursos_viaje')
 
 
@@ -1912,7 +2518,11 @@ def ruta_caseta_edit(request, id):
 @require_POST
 def ruta_caseta_delete(request, id):
     route = get_object_or_404(RutaCaseta, pk=id)
-    route.delete()
+    try:
+        route.delete()
+    except ProtectedError:
+        messages.error(request, 'No se puede eliminar la ruta porque tiene viáticos registrados.')
+        return modal_saved_or_redirect(request, 'app_admin:rutas_casetas_list')
     messages.success(request, 'Ruta eliminada correctamente.')
     return modal_saved_or_redirect(request, 'app_admin:rutas_casetas_list')
 
@@ -1920,7 +2530,7 @@ def ruta_caseta_delete(request, id):
 @login_required
 def ruta_caseta_pdf(request, id):
     route = get_object_or_404(RutaCaseta.objects.prefetch_related('casetas'), pk=id)
-    return route_toll_pdf_response(route)
+    return route_toll_pdf_response(route, membrete=seleccionar_membrete(request))
 
 
 @login_required
@@ -2126,13 +2736,13 @@ def verificacion_historial_completo_pdf(request, id):
         .filter(vehiculo=verificacion.vehiculo, eliminada=False)
         .order_by('-anio', '-id')
     )
-    return verification_history_pdf_response(verificacion.vehiculo, registros)
+    return verification_history_pdf_response(verificacion.vehiculo, registros, membrete=seleccionar_membrete(request, verificacion.vehiculo.empresa_propietaria))
 
 
 @login_required
 def verificacion_historial_pdf(request, id):
     verificacion = get_object_or_404(VerificacionVehicular.objects.select_related('vehiculo'), pk=id, eliminada=False)
-    return verification_pdf_response(verificacion)
+    return verification_pdf_response(verificacion, membrete=seleccionar_membrete(request, verificacion.vehiculo.empresa_propietaria))
 
 
 @login_required
@@ -2165,6 +2775,8 @@ def verificacion_periodo_realizado(request, id, periodo):
     except ValueError:
         pass
     error = None
+    resultado = request.POST.get('resultado', 'aprobada')
+    motivo = request.POST.get('motivo', '').strip()
     try:
         fecha_realizada = parse_date(request.POST.get('fecha_realizada', ''))
     except (ValueError, TypeError):
@@ -2182,10 +2794,21 @@ def verificacion_periodo_realizado(request, id, periodo):
         error = 'Captura una fecha real de realización válida; no puede ser futura.'
     elif fecha_realizada < periodo_actual['fecha_inicio']:
         error = f"La fecha de realización no puede ser anterior al {periodo_actual['fecha_inicio']:%d/%m/%Y}."
-    elif importe_realizado is None or importe_realizado <= 0:
+    elif resultado not in ('aprobada', 'no_aprobada'):
+        error = 'Selecciona un resultado válido.'
+    elif resultado == 'no_aprobada' and (not motivo or len(motivo) > 500):
+        error = 'Captura el motivo del rechazo en un máximo de 500 caracteres.'
+    elif resultado == 'aprobada' and (importe_realizado is None or not importe_realizado.is_finite() or importe_realizado <= 0):
         error = 'Captura un importe mayor a cero para confirmar la verificación.'
     if error:
         messages.error(request, error)
+        return redirect(destino)
+
+    if resultado == 'no_aprobada':
+        IntentoVerificacionNoAprobado.objects.create(
+            verificacion=verificacion, periodo=periodo_numero, fecha=fecha_realizada, motivo=motivo,
+        )
+        messages.success(request, 'Intento no aprobado registrado. El periodo sigue pendiente de aprobación.')
         return redirect(destino)
 
     now = timezone.now()
@@ -2421,10 +3044,10 @@ def poliza_seguro_delete(request, id):
 @login_required
 def vehiculo_pdf(request, id):
     vehiculo = get_object_or_404(Vehiculo.objects.select_related('empresa_propietaria'), pk=id)
-    return vehicle_pdf_response(vehiculo)
+    return vehicle_pdf_response(vehiculo, membrete=seleccionar_membrete(request, vehiculo.empresa_propietaria))
 
 
 @login_required
 def conductor_pdf(request, id):
     conductor = get_object_or_404(Conductor.objects.select_related('empresa'), pk=id)
-    return driver_pdf_response(conductor)
+    return driver_pdf_response(conductor, membrete=seleccionar_membrete(request, conductor.empresa))

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <meta name="referrer" content="same-origin">
+    <title>Cargas de combustible en ruta</title>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="mx-auto max-w-lg px-4 py-8">
+        <section class="space-y-5 rounded-3xl border border-blue-200 bg-white p-6 shadow-xl">
+            <h1 class="text-2xl font-black">Cargas de combustible en ruta</h1>
+            <p class="text-slate-600">{{ operacion.vehiculo.placas }} · Viaje #{{ operacion.id }}</p>
+            {% for message in messages %}<p role="status" class="rounded-xl bg-emerald-50 p-3 text-emerald-800">{{ message }}</p>{% endfor %}
+            <form method="post" id="form-carga" data-csrf-url="{% url 'login_csrf_token' %}" class="space-y-3">
+                {% csrf_token %}
+                {{ form.referencia }}
+                {{ form.referencia.errors }}
+                {{ form.monto.label_tag }}
+                <div class="[&_input]:w-full [&_input]:rounded-xl [&_input]:border [&_input]:p-3">{{ form.monto }}</div>
+                {{ form.monto.errors }}
+                <div id="confirmar-carga" {% if not confirmar_coincidencia %}hidden{% endif %}>
+                    <label class="flex items-center gap-2 text-sm font-bold text-amber-900">{{ form.confirmar_distinta }} {{ form.confirmar_distinta.label }}</label>
+                </div>
+                <p id="error-carga" role="alert" class="text-sm font-semibold text-rose-800" hidden></p>
+                <button type="submit" class="min-h-12 w-full rounded-xl bg-blue-600 p-3 font-black text-white">Agregar carga</button>
+            </form>
+            <h2 class="text-lg font-black">Total del viaje · ${{ total|floatformat:2 }} MXN</h2>
+            <ul class="divide-y divide-slate-200">
+                {% for carga in cargas %}
+                    <li class="flex justify-between gap-3 py-2"><span>{{ carga.registrada_en|date:'d/m/Y H:i' }}</span><strong>${{ carga.monto|floatformat:2 }}</strong></li>
+                {% empty %}
+                    <li class="text-slate-600">Todavía no hay cargas registradas.</li>
+                {% endfor %}
+            </ul>
+            <a id="volver-viaje" class="inline-block py-2 font-bold text-blue-700" href="{% url 'mobile:completado' token=operacion.mobile_checklist_token %}">Volver al viaje</a>
+        </section>
+    </main>
+    <script>
+        const formCarga = document.getElementById('form-carga');
+        const errorCarga = document.getElementById('error-carga');
+        const confirmarCarga = document.getElementById('confirmar-carga');
+        document.getElementById('volver-viaje').addEventListener('click', (event) => {
+            if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            window.location.replace(event.currentTarget.href);
+        });
+        const botonCarga = formCarga.querySelector('button[type="submit"]');
+
+        formCarga.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (botonCarga.disabled) return;
+            botonCarga.disabled = true;
+            errorCarga.hidden = true;
+            try {
+                const respuesta = await fetch(formCarga.dataset.csrfUrl, {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: {Accept: 'application/json'},
+                });
+                if (!respuesta.ok) throw new Error('No se pudo renovar el token');
+                const datos = await respuesta.json();
+                if (!datos.csrfToken) throw new Error('No se recibió el token');
+                formCarga.elements.namedItem('csrfmiddlewaretoken').value = datos.csrfToken;
+                const guardado = await fetch(formCarga.action, {
+                    method: 'POST',
+                    body: new FormData(formCarga),
+                    credentials: 'same-origin',
+                    headers: {Accept: 'application/json'},
+                });
+                const resultado = await guardado.json();
+                if (guardado.ok && resultado.destino) {
+                    window.location.replace(resultado.destino);
+                    return;
+                }
+                if (guardado.status !== 422) throw new Error('No se pudo guardar la carga');
+                errorCarga.textContent = resultado.errores.join(' ');
+                errorCarga.hidden = false;
+                confirmarCarga.hidden = !resultado.confirmar_coincidencia;
+                formCarga.elements.namedItem('confirmar_distinta').checked = false;
+                botonCarga.disabled = false;
+            } catch {
+                errorCarga.textContent = 'No se pudo confirmar el registro. Revisa tu conexión e intenta de nuevo.';
+                errorCarga.hidden = false;
+                botonCarga.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

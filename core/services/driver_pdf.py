@@ -2,7 +2,7 @@ from .pdf_layout import section, pdf_response
 from django.utils import timezone
 
 
-def driver_pdf_response(c):
+def driver_pdf_response(c, *, membrete='gds'):
     story = []
     section(story, '01  Datos generales', [
         ('Registro', c.pk), ('Nombre completo', c.nombre), ('Empresa', c.empresa.nombre)])
@@ -19,4 +19,4 @@ def driver_pdf_response(c):
         return timezone.localtime(raw).strftime('%d/%m/%Y %H:%M') if raw else None
     section(story, '04  Control del registro', [
         ('Fecha de alta', stamp(c.created_at)), ('Última actualización', stamp(c.updated_at))])
-    return pdf_response('Ficha del conductor', f'Registro #{c.pk}', f'conductor_{c.pk}.pdf', story)
+    return pdf_response('Ficha del conductor', f'Registro #{c.pk}', f'conductor_{c.pk}.pdf', story, membrete=membrete)

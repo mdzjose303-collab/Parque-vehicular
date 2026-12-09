@@ -26,6 +26,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 COPY docker/supervisord.conf /etc/supervisor/conf.d/parque-vehicular.conf
 
+# Preparar los recursos públicos que WhiteNoise servirá con DEBUG desactivado.
+RUN DJANGO_SECRET_KEY=static-build-key APP_DEBUG=false python manage.py collectstatic --noinput
+
 # Puerto interno del servidor Django
 EXPOSE 8000
 

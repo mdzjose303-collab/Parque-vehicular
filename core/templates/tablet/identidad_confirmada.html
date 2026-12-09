@@ -14,7 +14,7 @@
                         <svg class="h-12 w-12" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="m6 12 4 4 8-8"/><circle cx="12" cy="12" r="10"/></svg>
                     </div>
                     <div>
-                        <p class="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">Identidad confirmada · Simulación</p>
+                        <p class="text-xs font-black uppercase tracking-[0.2em] text-emerald-600">Identidad confirmada</p>
                         <h1 class="mt-2 text-4xl font-black">{{ conductor.nombre }}</h1>
                         <p class="mt-2 text-lg font-semibold text-slate-500">{{ conductor.empresa|default:"Sin empresa" }}</p>
                     </div>
@@ -27,9 +27,8 @@
                         <p class="mt-1 font-semibold text-slate-500">{{ vehiculo.marca|default:"" }} {{ vehiculo.nombre_vehiculo|default:vehiculo.tipo_vehiculo }}</p>
                     </div>
                     <div class="rounded-2xl bg-slate-50 p-5">
-                        <p class="text-xs font-black uppercase tracking-widest text-slate-400">Identificador ERP</p>
+                        <p class="text-xs font-black uppercase tracking-widest text-slate-400">Identificador</p>
                         <p class="mt-2 text-2xl font-black">{{ conductor.id }}</p>
-                        <p class="mt-1 font-semibold text-slate-500">Pendiente de conectar con API real</p>
                     </div>
                 </div>
 

@@ -248,7 +248,7 @@
                             {% csrf_token %}
                             <button class="rounded-lg px-4 py-2 text-sm font-black ring-1 transition {% if conductor.activo %}bg-red-50 text-red-700 ring-red-200 hover:bg-red-100{% else %}bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100{% endif %}">{% if conductor.activo %}Baja{% else %}Activar{% endif %}</button>
                         </form>
-                        <form method="post" action="{% url 'app_admin:conductor_destroy' conductor.id %}" onsubmit="return confirm('¿Eliminar definitivamente este conductor? Esta acción no se puede deshacer.')">
+                        <form method="post" action="{% url 'app_admin:conductor_destroy' conductor.id %}" onsubmit="return confirm('¿Eliminar definitivamente este conductor? Si tiene viajes registrados no podrá eliminarse; en ese caso debes usar Baja para conservar el historial.')">
                             {% csrf_token %}
                             <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar</button>
                         </form>

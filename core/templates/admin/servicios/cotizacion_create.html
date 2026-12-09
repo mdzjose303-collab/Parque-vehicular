@@ -1,0 +1,40 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-6xl px-3 py-5 sm:px-4">
+    <form method="post" enctype="multipart/form-data" class="cotizacion-formulario" data-saving-message="Guardando…">
+        {% csrf_token %}
+        <section>
+            <h1 class="mb-4 text-xl font-black text-slate-950">{% if es_derecho_vehicular %}Comprobante de derecho vehicular{% else %}Datos de la cotización{% endif %}</h1>
+            {{ form.non_field_errors }}
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {% for campo in form %}
+                <div class="min-w-0">
+                    <div class="mb-1 text-sm font-bold text-slate-700">{{ campo.label_tag }}</div>
+                    <div class="cotizacion-campo">{{ campo }}</div>
+                    {% if campo.help_text %}<p id="{{ campo.auto_id }}_helptext" class="mt-1 text-xs text-slate-600">{{ campo.help_text }}</p>{% endif %}
+                    <div class="text-sm text-rose-800">{{ campo.errors }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        <div class="cotizacion-acciones flex flex-wrap justify-end gap-3">
+            <a href="{% if es_derecho_vehicular %}{% url 'app_admin:derecho_vehicular_list' %}{% else %}{% url 'app_admin:servicio_cotizaciones' %}{% endif %}" onclick="event.preventDefault(); window.smartBack(this.href)"
+               class="rounded-lg bg-slate-100 px-4 py-3 text-sm font-black text-slate-700">Cancelar</a>
+            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-black text-white hover:bg-blue-700">
+                <span data-submit-label role="status" aria-live="polite">{% if es_derecho_vehicular %}Guardar comprobante{% else %}Guardar cotización{% endif %}</span>
+            </button>
+        </div>
+    </form>
+</div>
+<style>
+    .modal-mode main > div:has(.cotizacion-formulario) { padding-bottom: 0 !important; }
+    .cotizacion-acciones {
+        margin-top: 1.25rem;
+        padding-top: 1rem;
+        border-top: 1px solid #cbd5e1;
+    }
+    .cotizacion-acciones > * { display: inline-flex; align-items: center; min-height: 44px; }
+    .cotizacion-campo > * { width: 100%; min-height: 2.75rem; padding: .65rem .9rem; border: 1px solid #cbd5e1; border-radius: .75rem; }
+</style>
+{% include 'admin/_saving.html' %}
+{% endblock %}

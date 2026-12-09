@@ -43,6 +43,7 @@
     </section>
 
     <section class="phone-metrics grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        {% if 'RECURSOS_VIAJE' in user.modulos_asignados %}
         <a href="{% url 'app_admin:recursos_viaje' %}" class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
             <div class="flex items-start justify-between gap-4">
                 <div>
@@ -55,6 +56,7 @@
                 </span>
             </div>
         </a>
+        {% endif %}
 
         <a href="{% url 'app_admin:conductores_list' %}" class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
             <div class="flex items-start justify-between gap-4">
@@ -69,6 +71,7 @@
             </div>
         </a>
 
+        {% if 'SERVICIOS' in user.modulos_asignados %}
         <a href="{% url 'app_admin:servicios_list' %}" class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
             <div class="flex items-start justify-between gap-4">
                 <div>
@@ -81,7 +84,9 @@
                 </span>
             </div>
         </a>
+        {% endif %}
 
+        {% if 'RECURSOS_VIAJE' in user.modulos_asignados %}
         <a href="{% url 'app_admin:recursos_viaje' %}" class="group overflow-hidden rounded-xl border border-slate-300/85 p-5 shadow-md shadow-slate-900/10 backdrop-blur-xl transition hover:-translate-y-0.5 hover:shadow-lg" style="background: rgba(255, 255, 255, 0.34);">
             <div class="flex items-start justify-between gap-4">
                 <div>
@@ -94,6 +99,7 @@
                 </span>
             </div>
         </a>
+        {% endif %}
     </section>
 
     <section>
@@ -180,7 +186,9 @@
                         {% for op in ultimas_operaciones %}
                             <tr class="text-slate-600 hover:bg-slate-50">
                                 <td class="px-5 py-4 font-black text-neutral-950">{{ op.vehiculo.nombre_vehiculo|default:op.vehiculo.placas }}</td>
-                                <td class="px-5 py-4 font-semibold">{{ op.conductor_nombre|default:'-' }}</td>
+                                <td class="px-5 py-4 font-semibold">{{ op.conductor_nombre|default:'-' }}
+                                    {% if op.total_combustible %}<div class="mt-1 text-xs text-slate-600">Combustible del viaje: ${{ op.total_combustible|floatformat:2 }}</div>{% endif %}
+                                </td>
                                 <td class="px-5 py-4">
                                     <span class="rounded-md bg-blue-100 px-2 py-1 text-xs font-black text-blue-800">{{ op.tipo_movimiento }}</span>
                                 </td>

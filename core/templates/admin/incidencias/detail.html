@@ -1,0 +1,28 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+<div class="mx-auto max-w-4xl space-y-4 px-4 py-5">
+    <header>
+        <h1 class="text-2xl font-black">Incidencias de {{ vehiculo.nombre_vehiculo|default:vehiculo.marca }}</h1>
+        <p class="text-sm text-slate-600">{{ vehiculo.placas }}</p>
+    </header>
+    {% for incidencia in incidencias %}
+        <article class="space-y-3 rounded-xl border border-blue-200 bg-white p-4 shadow-sm">
+            <h2 class="font-black">Incidencia #{{ incidencia.pk }}</h2>
+            <p class="text-sm text-slate-600">{{ incidencia.created_at|date:'d/m/Y H:i' }}</p>
+            <p class="text-sm text-slate-700">Reportado por <strong>{% if incidencia.registrado_por %}{{ incidencia.registrado_por.get_full_name|default:incidencia.registrado_por.username }}{% else %}Sin usuario registrado{% endif %}</strong></p>
+            <p class="break-words">{{ incidencia.descripcion|linebreaksbr }}</p>
+            {% if incidencia.fotos.all %}
+                <div class="flex flex-wrap gap-3">
+                    {% for foto in incidencia.fotos.all %}
+                        <a href="{{ foto.archivo.url }}" target="_blank" rel="noopener" aria-label="Ver fotografía {{ forloop.counter }}">
+                            <img src="{{ foto.archivo.url }}" alt="Fotografía {{ forloop.counter }} de la incidencia" loading="lazy" class="h-20 w-24 rounded-lg object-cover">
+                        </a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </article>
+    {% empty %}
+        <p class="rounded-xl border border-blue-200 bg-white p-4 text-slate-600">Este vehículo aún no tiene incidencias registradas.</p>
+    {% endfor %}
+</div>
+{% endblock %}

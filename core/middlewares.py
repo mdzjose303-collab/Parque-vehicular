@@ -9,9 +9,16 @@ class RoleAccessMiddleware:
         ('/dashboard/', 'DASHBOARD'),
         ('/admin/empresas/', 'EMPRESAS'),
         ('/admin/conductores/', 'CONDUCTORES'),
+        ('/admin/servicios-vehiculares/cotizaciones/', 'COTIZACIONES_SERVICIO'),
+        ('/admin/servicios-vehiculares/baja-autopartes/', 'BAJA_AUTOPARTES'),
+        ('/admin/servicios-vehiculares/analisis/', 'ANALISIS_SERVICIOS'),
         ('/admin/servicios-vehiculares/', 'SERVICIOS'),
+        ('/admin/derecho-vehicular/', 'DERECHO_VEHICULAR'),
+        ('/admin/polizas-seguro/', 'POLIZAS_SEGURO'),
+        ('/admin/incidencias/', 'INCIDENCIAS'),
+        ('/admin/analisis-combustible/', 'ANALISIS_COMBUSTIBLE'),
+        ('/admin/vehiculos/tarjetas-gasolina/', 'RECURSOS_VIAJE'),
         ('/admin/verificaciones-vehiculares/', 'VERIFICACIONES'),
-        ('/admin/rutas-casetas/', 'RUTAS_CASETAS'),
         ('/admin/recursos-viaje/', 'RECURSOS_VIAJE'),
         ('/admin/jaula-cochera/', 'JAULA_COCHERA'),
         ('/admin/vehiculos/', 'VEHICULOS'),
@@ -26,20 +33,14 @@ class RoleAccessMiddleware:
     def __call__(self, request):
         user = getattr(request, 'user', None)
         if user and user.is_authenticated and not user.is_superuser:
-            if getattr(user, 'rol', None) == 'CAPTURA_SERVICIOS' and request.path.startswith('/admin/servicios-vehiculares/'):
-                allowed_paths = {
-                    '/admin/servicios-vehiculares/',
-                    '/admin/servicios-vehiculares/create/',
-                }
-                if request.path not in allowed_paths:
-                    return render(request, 'errors/403.html', status=403)
-            for prefix, module in self.RULES:
-                viewing_own_user = (
-                    module == 'USUARIOS'
-                    and request.path == f'/usuarios/{user.pk}/'
-                )
-                if request.path.startswith(prefix) and not viewing_own_user and not user.tiene_modulo(module):
-                    return render(request, 'errors/403.html', status=403)
+            module = next((module for prefix, module in self.RULES if request.path.startswith(prefix)), None)
+            viewing_own_user = module == 'USUARIOS' and request.path == f'/usuarios/{user.pk}/'
+            if module and not viewing_own_user and not user.tiene_modulo(module):
+                return render(request, 'errors/403.html', status=403)
+            if module == 'SERVICIOS' and user.rol == user.ROL_CAPTURA_SERVICIOS and request.path not in {
+                '/admin/servicios-vehiculares/', '/admin/servicios-vehiculares/create/',
+            }:
+                return render(request, 'errors/403.html', status=403)
         return self.get_response(request)
 
 

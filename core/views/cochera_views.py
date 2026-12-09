@@ -26,7 +26,8 @@ class ArticuloForm(forms.ModelForm):
             }),
         }
         help_texts = {
-            'unidad': 'Para consumibles líquidos usa litros o ml.',
+            'unidad': 'Indica cómo se mide el artículo, por ejemplo, piezas, litros o mililitros.',
+            'existencias': 'Captura la cantidad total en esa unidad. Las herramientas se registran en piezas completas.',
         }
 
     def clean_nombre(self):
@@ -34,6 +35,14 @@ class ArticuloForm(forms.ModelForm):
         if not value:
             raise forms.ValidationError('Escribe el nombre del artículo.')
         return value
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('tipo') == 'HERRAMIENTA':
+            stock = cleaned.get('existencias')
+            if stock is not None and stock != stock.to_integral_value():
+                self.add_error('existencias', 'Las herramientas deben registrarse en piezas completas.')
+        return cleaned
 
 
 def _imagen_movimiento(request, campo, etiqueta):
@@ -69,6 +78,67 @@ def _cantidad_decimal(raw_value):
         return whole + (Decimal(numerator) / denominator_value)
     except (InvalidOperation, ValueError, ZeroDivisionError):
         raise ValueError('Usa una cantidad válida, por ejemplo 0.5, 1/2 o 1 1/2.')
+
+
+def _opciones_cantidad_consumible(disponibles):
+    fracciones = ('1/4', '1/2', '3/4', '1', '1 1/4', '1 1/2', '1 3/4', '2')
+    opciones = [valor for valor in fracciones if _cantidad_decimal(valor) <= disponibles]
+    if disponibles > 0 and not any(_cantidad_decimal(valor) == disponibles for valor in opciones):
+        opciones.append(format(disponibles, 'f'))
+    return opciones
+
+
+def _factor_mililitros(articulo):
+    if articulo.tipo != 'CONSUMIBLE':
+        return None
+    unidad = articulo.unidad_mostrada.strip().lower()
+    if unidad in ('ml', 'mililitro', 'mililitros'):
+        return 1
+    if unidad in ('l', 'lt', 'lts', 'litro', 'litros') or unidad.startswith('l '):
+        return 1000
+    return None
+
+
+def _cantidad_movimiento(post, articulo, campo):
+    factor = _factor_mililitros(articulo)
+    if not factor or 'cantidad_ml' not in post:
+        return _cantidad_decimal(post.get(campo))
+    cantidad = _cantidad_decimal(post.get('cantidad_ml')) / factor
+    if not cantidad.is_finite() or cantidad.adjusted() > 7 or cantidad != cantidad.quantize(Decimal('0.01')):
+        raise ValueError('Selecciona una cantidad válida en la barra.')
+    return cantidad
+
+
+def _volumen_visible(mililitros):
+    valor, unidad = (mililitros / 1000, 'L') if mililitros >= 1000 else (mililitros, 'ml')
+    return f'{valor.normalize():f} {unidad}'
+
+
+def _escala_liquido(articulo, capacidad, cantidad=0):
+    factor = _factor_mililitros(articulo)
+    if not factor or capacidad <= 0:
+        return None
+    maximo = capacidad * factor
+    paso = Decimal('0.01') * factor
+    objetivo = max(maximo / 6, paso)
+    magnitud = Decimal(10) ** objetivo.adjusted()
+    intervalo = next(magnitud * multiplo for multiplo in (1, 2, 5, 10) if magnitud * multiplo >= objetivo)
+    marcas = []
+    division = max(intervalo / 5, paso)
+    for indice in range(1, int(maximo / division) + 1):
+        marca = division * indice
+        if marca >= maximo:
+            break
+        principal = marca % intervalo == 0
+        etiqueta = _volumen_visible(marca) if principal and maximo - marca >= intervalo * Decimal('0.65') else ''
+        marcas.append((float(marca * 100 / maximo), etiqueta, principal))
+    return {
+        'maximo': maximo, 'paso': paso,
+        'maximo_visible': _volumen_visible(maximo),
+        'cantidad_visible': _volumen_visible(Decimal(cantidad) * factor),
+        'porcentaje': cantidad * 100 / capacidad,
+        'marcas': marcas,
+    }
 
 
 @login_required
@@ -120,11 +190,13 @@ def inventario(request):
                 elif action == 'usar' and article:
                     vehicle_id = request.POST.get('vehiculo', '')
                     try:
-                        quantity = _cantidad_decimal(request.POST.get('cantidad'))
+                        quantity = _cantidad_movimiento(request.POST, article, 'cantidad')
                     except ValueError:
                         quantity = Decimal('0')
                     if not vehicle_id.isdigit() or quantity <= 0:
                         raise ValueError('Selecciona un vehículo y una cantidad válida.')
+                    if article.tipo == 'HERRAMIENTA' and quantity != quantity.to_integral_value():
+                        raise ValueError('Las herramientas solo pueden salir en cantidades completas, por ejemplo 1 o 2 piezas.')
                     vehicle = Vehiculo.objects.filter(pk=int(vehicle_id)).exclude(estado='BAJA').first()
                     if not vehicle or not article.activo:
                         raise ValueError('El vehículo o el artículo no están disponibles.')
@@ -143,10 +215,7 @@ def inventario(request):
                     messages.success(request, 'Uso registrado para el vehículo seleccionado.')
                 elif action == 'devolver_consumible' and article:
                     use_id = request.POST.get('uso_id', '')
-                    try:
-                        returned = _cantidad_decimal(request.POST.get('cantidad_devuelta'))
-                    except ValueError as error:
-                        raise error
+                    returned = _cantidad_movimiento(request.POST, article, 'cantidad_devuelta')
                     if not use_id.isdigit() or article.tipo != 'CONSUMIBLE':
                         raise ValueError('Selecciona un consumo válido.')
                     use = get_object_or_404(
@@ -187,6 +256,14 @@ def inventario(request):
         article.prestamos = [use for use in article.usos.all() if use.devuelto_en is None] if article.tipo == 'HERRAMIENTA' else []
         article.ocupadas = sum(use.cantidad for use in article.prestamos)
         article.disponibles = article.existencias - article.ocupadas
+        if article.tipo == 'CONSUMIBLE':
+            article.opciones_cantidad = _opciones_cantidad_consumible(article.disponibles)
+            article.escala_liquido = _escala_liquido(article, article.existencias, article.disponibles)
+    historial = list(UsoCochera.objects.select_related('articulo', 'vehiculo', 'usuario').order_by('-id')[:15])
+    for uso in historial:
+        if uso.articulo.tipo == 'CONSUMIBLE' and uso.devuelto_en is None:
+            uso.opciones_sobrante = ['0', *_opciones_cantidad_consumible(uso.cantidad)]
+            uso.escala_liquido = _escala_liquido(uso.articulo, uso.cantidad)
     return render(request, 'admin/cochera/index.html', {'articulos': articles, 'form': form,
         'editando': editing, 'vehiculos': Vehiculo.objects.exclude(estado='BAJA').order_by('placas'),
-        'historial': UsoCochera.objects.select_related('articulo', 'vehiculo', 'usuario').order_by('-id')[:15]})
+        'historial': historial})

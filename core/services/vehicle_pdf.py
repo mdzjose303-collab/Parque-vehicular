@@ -40,7 +40,7 @@ def vehicle_photos(story, photos):
     story.extend([table, Spacer(1, 5)])
 
 
-def vehicle_pdf_response(v):
+def vehicle_pdf_response(v, *, membrete='gds'):
     story = []
     section(story, '01  Identificación', [
         ('Registro', v.pk), ('Nombre del vehículo', v.nombre_vehiculo),
@@ -51,6 +51,7 @@ def vehicle_pdf_response(v):
         ('Funciones asignadas', v.funciones_vehiculares_texto()),
         ('Número de cilindros', v.numero_cilindros),
         ('Tipo de combustible', v.get_tipo_combustible_display()),
+        ('Capacidad del tanque', f'{v.capacidad_tanque_litros:.2f} L' if v.capacidad_tanque_litros is not None else 'Sin especificar'),
         ('Kilometraje actual', f'{v.kilometraje_actual:,} km'),
         ('Derecho vehicular anual', money(v.derecho_vehicular_anual))])
     section(story, '03  Caja', [
@@ -62,4 +63,4 @@ def vehicle_pdf_response(v):
     vehicle_photos(story, list(v.fotos.all()))
     section(story, '06  Control del registro', [
         ('Fecha de alta', stamp(v.created_at)), ('Última actualización', stamp(v.updated_at))])
-    return pdf_response('Ficha del vehículo', f'Registro #{v.pk}  |  Placas: {v.placas}', f'vehiculo_{v.pk}.pdf', story)
+    return pdf_response('Ficha del vehículo', f'Registro #{v.pk}  |  Placas: {v.placas}', f'vehiculo_{v.pk}.pdf', story, membrete=membrete)

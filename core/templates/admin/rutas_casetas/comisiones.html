@@ -1,0 +1,43 @@
+{% extends 'layouts/app.html' %}
+{% block content %}
+{% include 'admin/rutas_casetas/_comision_estilos.html' %}
+<div class="comprobacion-viajes mx-auto max-w-7xl space-y-5">
+    <header class="comision-hero rounded-xl p-6 shadow-sm sm:p-8">
+        <h1 class="text-3xl font-black">Comprobación de viajes</h1>
+        <p class="mt-2 text-sm text-slate-700">Consulta y comprueba los gastos reales de cada viaje.</p>
+    </header>
+    <form method="post" class="space-y-3 rounded-xl border border-blue-200 bg-white p-5">
+        {% csrf_token %}
+        <h2 class="text-lg font-black">Nueva comprobación</h2>
+        {% include 'admin/rutas_casetas/_comision_campos.html' %}
+        <button type="submit" class="rounded-lg bg-blue-600 px-5 py-3 font-bold text-white">Abrir comprobación</button>
+    </form>
+    <section class="overflow-x-auto rounded-xl border border-blue-200 bg-white">
+        <h2 class="p-4 text-lg font-black">Historial de comprobaciones</h2>
+        <table class="w-full text-left text-sm">
+            <thead class="bg-blue-50"><tr><th class="p-3">Salida</th><th class="p-3">Vehículo</th><th class="p-3">Conductor</th><th class="p-3">Destino</th><th class="p-3">Acciones</th></tr></thead>
+            <tbody class="divide-y divide-slate-200">
+            {% for item in historial %}
+                <tr>
+                    <td class="p-3">{{ item.operacion.hora_salida|date:'d/m/Y H:i'|default:'Sin fecha' }}</td>
+                    <td class="p-3">{{ item.operacion.vehiculo.placas }}</td>
+                    <td class="p-3">{{ item.operacion.conductor_nombre }}</td>
+                    <td class="p-3">{{ item.operacion.destino }}</td>
+                    <td class="p-3"><div class="flex flex-wrap gap-2">
+                        <a data-admin-full-page target="_top" class="rounded-lg bg-blue-50 px-3 py-2 font-bold text-blue-800" href="{% url 'app_admin:comision_detail' item.pk %}">Ver comprobación</a>
+                        <a class="rounded-lg bg-blue-100 px-3 py-2 font-bold text-blue-800" data-membrete-pdf="{{ item.operacion.vehiculo.empresa_propietaria.nombre }}" href="{% url 'app_admin:comision_pdf' item.pk %}">Descargar PDF</a>
+                    </div></td>
+                </tr>
+            {% empty %}<tr><td colspan="5" class="p-4 text-slate-600">Aún no hay comprobaciones guardadas.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% if historial.has_other_pages %}
+        <nav class="flex flex-wrap justify-end gap-3 p-4 text-sm font-bold text-blue-800" aria-label="Páginas del historial">
+            {% if historial.has_previous %}<a href="?page={{ historial.previous_page_number }}">Anterior</a>{% endif %}
+            <span>Página {{ historial.number }} de {{ historial.paginator.num_pages }}</span>
+            {% if historial.has_next %}<a href="?page={{ historial.next_page_number }}">Siguiente</a>{% endif %}
+        </nav>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

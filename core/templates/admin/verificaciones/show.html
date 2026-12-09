@@ -32,7 +32,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="{% url 'app_admin:verificacion_historial' verificacion.id %}{% if request.GET.modal == '1' %}?modal=1{% endif %}" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">Historial de verificaciones</a>
-                <a href="{% url 'app_admin:verificacion_historial_pdf' verificacion.id %}" class="rounded-lg bg-blue-100 px-4 py-2 text-sm font-black text-blue-800 ring-1 ring-blue-300 transition hover:bg-blue-200">Exportar PDF</a>
+                <a data-membrete-pdf="{{ verificacion.vehiculo.empresa_propietaria.nombre }}" href="{% url 'app_admin:verificacion_historial_pdf' verificacion.id %}" class="rounded-lg bg-blue-100 px-4 py-2 text-sm font-black text-blue-800 ring-1 ring-blue-300 transition hover:bg-blue-200">Exportar PDF</a>
                 <span class="w-fit rounded-lg bg-blue-100 px-3 py-2 text-xs font-black text-blue-800 ring-1 ring-blue-300">
                     Registro anual
                 </span>

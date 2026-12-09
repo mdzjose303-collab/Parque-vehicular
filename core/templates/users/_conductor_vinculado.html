@@ -1,0 +1,9 @@
+<label class="block text-sm font-black text-slate-700">Conductor vinculado
+    <select name="conductor" class="mt-2 w-full rounded-lg border border-slate-300 p-3 font-semibold">
+        <option value="">Sin conductor vinculado</option>
+        {% for conductor in conductores %}
+        <option value="{{ conductor.pk }}" {% if conductor_seleccionado == conductor.pk|stringformat:'s' %}selected{% endif %}>{{ conductor.nombre }} · {{ conductor.empresa.nombre }}{% if conductor.numero_identificacion %} · {{ conductor.numero_identificacion }}{% endif %}</option>
+        {% endfor %}
+    </select>
+    <span class="mt-1 block text-xs font-normal text-slate-600">Vincula el registro de Tablet para que esta cuenta pueda continuar y cerrar sus propios viajes en Mobile.</span>
+</label>

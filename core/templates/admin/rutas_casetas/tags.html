@@ -15,7 +15,7 @@
         <div class="grid gap-3 p-5 sm:grid-cols-3">
             {% for tag in tags %}
                 <article class="rounded-xl border p-4 {% if tag.estado == 'DISPONIBLE' %}border-emerald-200 bg-emerald-50{% else %}border-amber-200 bg-amber-50{% endif %}">
-                    <p class="text-lg font-black text-slate-950">{{ tag.nombre }}</p>
+                    <p class="text-lg font-black text-slate-950" style="white-space:pre-line;">{{ tag.nombre }}</p>
                     <span class="mt-2 inline-flex rounded-lg bg-white px-3 py-1.5 text-xs font-black {% if tag.estado == 'DISPONIBLE' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ tag.get_estado_display }}</span>
                 </article>
             {% empty %}
@@ -28,10 +28,11 @@
         {% csrf_token %}
         <label class="block">
             <span class="text-xs font-black uppercase tracking-[.16em] text-slate-600">Nombre o número del nuevo TAG</span>
-            <input name="nombre" maxlength="50" placeholder="Ej. TAG 4" required class="mt-2 min-h-14 w-full rounded-xl border-2 border-slate-300 bg-white px-4 text-base font-black focus:border-blue-600 focus:ring-blue-600">
+            <textarea name="nombre" maxlength="50" rows="2" placeholder="Ej.&#10;TAG 4 · VERSA NOTE" required class="mt-2 w-full resize-y rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base font-black focus:border-blue-600 focus:ring-blue-600"></textarea>
+            <span class="mt-1 block text-xs font-semibold normal-case tracking-normal text-slate-500">Puedes usar Enter para separar el nombre en máximo dos líneas.</span>
         </label>
         <div class="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <a href="{% url 'app_admin:rutas_casetas_list' %}" onclick="event.preventDefault(); window.smartBack(this.href)" class="flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-black text-slate-700">Cancelar</a>
+            <a href="{% url 'app_admin:recursos_viaje' %}" onclick="event.preventDefault(); window.smartBack(this.href)" class="flex min-h-12 items-center justify-center rounded-xl bg-slate-100 px-5 text-sm font-black text-slate-700">Cancelar</a>
             <button class="min-h-12 rounded-xl bg-blue-600 px-6 text-sm font-black text-white shadow-sm transition hover:bg-blue-700">Agregar TAG</button>
         </div>
     </form>

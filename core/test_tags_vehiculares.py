@@ -2,7 +2,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Checklist, Empresa, OperacionVehicular, TagVehicular, Vehiculo
+from .models import Checklist, Empresa, OperacionVehicular, TagVehicular, Vehiculo, Conductor, User
 
 
 class TagVehicularFlowTests(TestCase):
@@ -22,16 +22,18 @@ class TagVehicularFlowTests(TestCase):
             tipo='REGRESO', nombre='Regreso', version='1', activo=True, items_json=[]
         )
         self.checklist_salida = Checklist.objects.create(
-            tipo='SALIDA', nombre='Salida', version='1', activo=True, items_json=[]
+            tipo='SALIDA', nombre='Salida', version='99', activo=True, items_json=[]
         )
 
     def crear_operacion(self, con_tag=True):
+        conductor = Conductor.objects.create(empresa=self.empresa, nombre='Conductor')
+        self.client.force_login(User.objects.create_user(username='conductor_tag', conductor=conductor))
         operacion = OperacionVehicular.objects.create(
             vehiculo=self.vehiculo,
             tag=self.tag if con_tag else None,
             tipo_movimiento='MANUAL',
             estado='ABIERTA',
-            conductor_nombre='Conductor',
+            conductor_nombre='Conductor', conductor_externo_id=str(conductor.pk),
             motivo='Viaje',
             destino='Destino',
             hora_salida=timezone.now(),

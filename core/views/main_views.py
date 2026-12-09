@@ -1,16 +1,109 @@
+from collections import defaultdict
+from datetime import datetime, time, timedelta
+from decimal import Decimal
+from uuid import uuid4
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django import forms
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
 from django.utils import timezone
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
+from django.db.models.deletion import ProtectedError
+from django.http import HttpResponseNotAllowed
 from django.views.decorators.http import require_POST
-from ..models import Vehiculo, Conductor, Empresa, OperacionVehicular, TagVehicular, TarjetaGasolina, User
+from ..models import CargaCombustible, Vehiculo, Conductor, Empresa, OperacionVehicular, TagVehicular, TarjetaGasolina, User
 from ..services.alerts import service_alerts
+from ..services.fuel_analysis_export import export_fuel_analysis
+from ..services.pdf_layout import seleccionar_membrete
+from ..services.fuel_capture import CargaCombustiblePanelForm, MENSAJE_DUPLICADA
 
 def welcome(request):
     if request.user.is_authenticated:
         return redirect(request.user.pagina_inicial())
     return redirect('login')
+
+
+class FiltrosCombustible(forms.Form):
+    desde = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
+    hasta = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
+    vehiculo = forms.ModelChoiceField(queryset=Vehiculo.objects.order_by('placas'), required=False, empty_label='Todos')
+    conductor = forms.ChoiceField(required=False, choices=())
+
+
+@login_required
+def analisis_combustible(request, formato=None):
+    if not request.user.tiene_modulo('ANALISIS_COMBUSTIBLE'):
+        raise PermissionDenied
+    if request.method not in (('GET', 'HEAD') if formato else ('GET', 'HEAD', 'POST')):
+        return HttpResponseNotAllowed(['GET', 'HEAD'] if formato else ['GET', 'HEAD', 'POST'])
+    parametros = request.GET.copy()
+    parametros.pop('pagina', None)
+    parametros = parametros.urlencode()
+    captura = None
+    resultado = None
+    if not formato:
+        captura = CargaCombustiblePanelForm(
+            request.POST if request.method == 'POST' else None, initial={'referencia': uuid4()},
+        )
+        if request.method == 'POST' and captura.is_valid():
+            viajes = captura.fields['viaje'].queryset.select_related(None)
+            resultado = captura.registrar(viajes.filter(pk=captura.cleaned_data['viaje'].pk))
+            if resultado in ('registrada', 'repetida'):
+                if resultado == 'registrada':
+                    messages.success(request, 'Carga de combustible registrada.')
+                else:
+                    messages.warning(request, MENSAJE_DUPLICADA)
+                destino = request.path + ('?' + parametros if parametros else '')
+                return redirect(destino)
+    cargas = CargaCombustible.objects.exclude(operacion__estado='CANCELADA')
+    conductores = cargas.order_by('operacion__conductor_nombre', 'operacion__conductor_externo_id').values_list(
+        'operacion__conductor_externo_id', 'operacion__conductor_nombre',
+    ).distinct()
+    filtros = FiltrosCombustible(request.GET)
+    filtros.fields['conductor'].choices = [('', 'Todos'), *conductores]
+    if filtros.is_valid():
+        datos = filtros.cleaned_data
+        if datos['desde'] and datos['hasta'] and datos['desde'] > datos['hasta']:
+            filtros.add_error('hasta', 'La fecha final debe ser igual o posterior a la inicial.')
+        if datos['desde']:
+            inicio = timezone.make_aware(datetime.combine(datos['desde'], time.min))
+            cargas = cargas.filter(registrada_en__gte=inicio)
+        if datos['hasta'] and datos['hasta'] < datetime.max.date():
+            fin = timezone.make_aware(datetime.combine(datos['hasta'] + timedelta(days=1), time.min))
+            cargas = cargas.filter(registrada_en__lt=fin)
+        if datos['vehiculo']:
+            cargas = cargas.filter(operacion__vehiculo=datos['vehiculo'])
+        if datos['conductor']:
+            cargas = cargas.filter(operacion__conductor_externo_id=datos['conductor'])
+    if filtros.errors:
+        cargas = cargas.none()
+    totales_mensuales = defaultdict(Decimal)
+    for fecha, monto in cargas.values_list('registrada_en', 'monto').iterator():
+        totales_mensuales[timezone.localdate(fecha).replace(day=1)] += monto
+    detalle = cargas.select_related('operacion__vehiculo').order_by('-registrada_en', '-id')
+    vehiculo_filtrado = filtros.cleaned_data.get('vehiculo')
+    empresa_membrete = vehiculo_filtrado.empresa_propietaria if vehiculo_filtrado else None
+    contexto = {
+        'filtros': filtros,
+        'resumen': cargas.aggregate(total=Sum('monto', default=0), cantidad=Count('pk')),
+        'por_vehiculo': cargas.values('operacion__vehiculo_id', 'operacion__vehiculo__placas',
+                                     'operacion__vehiculo__nombre_vehiculo').annotate(total=Sum('monto')).order_by('-total'),
+        'por_mes': [{'mes': mes, 'total': total} for mes, total in sorted(totales_mensuales.items())],
+        'parametros': parametros,
+        'empresa_membrete': empresa_membrete.nombre if empresa_membrete else '',
+        'captura': captura,
+        'confirmar_coincidencia': resultado == 'coincidencia',
+    }
+    if formato and not filtros.errors:
+        return export_fuel_analysis(
+            formato, contexto, detalle,
+            membrete=seleccionar_membrete(request, empresa_membrete),
+        )
+    contexto['detalle'] = Paginator(detalle, 25).get_page(request.GET.get('pagina'))
+    return render(request, 'admin/analisis_combustible.html', contexto, status=400 if formato else 200)
+
 
 @login_required
 def dashboard(request):
@@ -51,7 +144,9 @@ def dashboard(request):
     ).count()
     
     # Últimas operaciones realizadas
-    ultimas_operaciones = OperacionVehicular.objects.select_related('vehiculo').order_by('-id')[:15]
+    ultimas_operaciones = OperacionVehicular.objects.select_related('vehiculo').annotate(
+        total_combustible=Sum('cargas_combustible__monto'),
+    ).order_by('-id')[:15]
     vehiculos_en_operacion = (
         OperacionVehicular.objects
         .filter(estado='ABIERTA')
@@ -129,7 +224,7 @@ def operacion_observaciones_update(request, id):
 
 @login_required
 def profile_view(request):
-    return render(request, 'profile/edit.html')
+    return render(request, 'users/profile.html')
 
 
 def _solo_admin(request):
@@ -144,23 +239,39 @@ def usuario_list(request):
     return render(request, 'users/list.html', {'usuarios': usuarios})
 
 
+def _campo_conductor_usuario(usuario=None):
+    disponibles = Q(activo=True, cuenta_usuario__isnull=True)
+    if usuario and usuario.conductor_id:
+        disponibles |= Q(pk=usuario.conductor_id)
+    return forms.ModelChoiceField(
+        queryset=Conductor.objects.filter(disponibles).select_related('empresa').order_by('nombre', 'pk'),
+        required=False,
+    )
+
+
 @login_required
 def usuario_create(request):
     if not _solo_admin(request):
         return render(request, 'errors/403.html', status=403)
+    campo_conductor = _campo_conductor_usuario()
+    conductor_form = forms.Form(request.POST or None)
+    conductor_form.fields['conductor'] = campo_conductor
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
         email = request.POST.get('email', '').strip()
         password = request.POST.get('password', '')
         password_confirmation = request.POST.get('password_confirmation', '')
         rol = request.POST.get('rol', '').strip()
-        privilegios = request.POST.getlist('privilegios')
-        if rol == User.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in privilegios:
-            privilegios.insert(0, 'SERVICIOS')
+        privilegios = User.completar_privilegios(rol, request.POST.getlist('privilegios'))
         modulos_validos = dict(User.MODULOS)
         empresa_id = request.POST.get('empresa', '').strip()
+        empresa_valida = empresa_id.isascii() and empresa_id.isdecimal() and len(empresa_id) <= 20
         if not username or not email or not password or rol not in dict(User.ROLES):
             messages.error(request, 'Nombre de usuario, correo, contraseña y rol son obligatorios.')
+        elif not conductor_form.is_valid():
+            messages.error(request, 'Selecciona un conductor válido que no esté vinculado a otra cuenta.')
+        elif not empresa_valida or not Empresa.objects.filter(pk=empresa_id, activo=True).exists():
+            messages.error(request, 'Selecciona una empresa válida.')
         elif not privilegios or any(modulo not in modulos_validos for modulo in privilegios):
             messages.error(request, 'Selecciona al menos un módulo válido para el usuario.')
         elif password != password_confirmation:
@@ -176,7 +287,8 @@ def usuario_create(request):
                 name=' '.join(part for part in (first_name, last_name) if part) or username,
                 rol=rol,
                 privilegios=privilegios,
-                empresa_id=empresa_id or None,
+                empresa_id=empresa_id,
+                conductor=conductor_form.cleaned_data['conductor'],
             )
             messages.success(request, 'Usuario creado correctamente.')
             return redirect('usuario_detail', id=usuario.id)
@@ -184,8 +296,11 @@ def usuario_create(request):
     return render(request, 'users/create.html', {
         'roles': User.ROLES,
         'empresas': Empresa.objects.filter(activo=True).order_by('nombre'),
-        'modulos': User.MODULOS,
+        'conductores': campo_conductor.queryset,
+        'conductor_seleccionado': request.POST.get('conductor', ''),
+        'grupos_privilegios': User.grupos_privilegios(),
         'modulos_roles': User.MODULOS_POR_ROL,
+        'reglas_privilegios': User.reglas_privilegios_por_rol(),
         'privilegios_seleccionados': seleccionados,
     })
 
@@ -196,6 +311,11 @@ def usuario_edit(request, id):
         return render(request, 'errors/403.html', status=403)
 
     usuario = get_object_or_404(User.objects.select_related('empresa'), pk=id)
+    empresas = Empresa.objects.filter(Q(activo=True) | Q(pk=usuario.empresa_id)).order_by('nombre')
+    campo_conductor = _campo_conductor_usuario(usuario)
+    conductor_seleccionado = request.POST.get('conductor', str(usuario.conductor_id or ''))
+    conductor_form = forms.Form({'conductor': conductor_seleccionado})
+    conductor_form.fields['conductor'] = campo_conductor
     modulos_validos = dict(User.MODULOS)
     if request.method == 'POST':
         username = request.POST.get('username', '').strip()
@@ -207,15 +327,15 @@ def usuario_edit(request, id):
         is_active = request.POST.get('is_active') == 'on'
         password = request.POST.get('password', '')
         password_confirmation = request.POST.get('password_confirmation', '')
-        privilegios = request.POST.getlist('privilegios')
-        if rol == User.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in privilegios:
-            privilegios.insert(0, 'SERVICIOS')
+        privilegios = User.completar_privilegios(rol, request.POST.getlist('privilegios'))
 
         error = None
         if not username or not email or rol not in dict(User.ROLES):
             error = 'Nombre de usuario, correo y perfil administrativo son obligatorios.'
-        elif not privilegios or any(modulo not in modulos_validos for modulo in privilegios):
-            error = 'Selecciona al menos un módulo válido para el usuario.'
+        elif not empresa_id.isascii() or not empresa_id.isdecimal() or len(empresa_id) > 20 or not empresas.filter(pk=empresa_id).exists():
+            error = 'Selecciona una empresa válida.'
+        elif any(modulo not in modulos_validos for modulo in privilegios):
+            error = 'Selecciona únicamente módulos válidos para el usuario.'
         elif User.objects.filter(username__iexact=username).exclude(pk=usuario.pk).exists():
             error = 'El nombre de usuario ya está registrado.'
         elif User.objects.filter(email__iexact=email).exclude(pk=usuario.pk).exists():
@@ -234,6 +354,8 @@ def usuario_edit(request, id):
         elif password and len(password) < 8:
             error = 'La contraseña debe tener al menos 8 caracteres.'
 
+        if not error and not conductor_form.is_valid():
+            error = 'Selecciona un conductor válido que no esté vinculado a otra cuenta.'
         if error:
             messages.error(request, error)
         else:
@@ -242,7 +364,8 @@ def usuario_edit(request, id):
             usuario.username = username
             usuario.email = email
             usuario.name = ' '.join(part for part in (first_name, last_name) if part) or username
-            usuario.empresa_id = empresa_id or None
+            usuario.empresa_id = empresa_id
+            usuario.conductor = conductor_form.cleaned_data['conductor']
             usuario.rol = rol
             usuario.privilegios = privilegios
             usuario.is_active = is_active
@@ -256,9 +379,12 @@ def usuario_edit(request, id):
     return render(request, 'users/edit.html', {
         'usuario_consultado': usuario,
         'roles': User.ROLES,
-        'empresas': Empresa.objects.filter(Q(activo=True) | Q(pk=usuario.empresa_id)).distinct().order_by('nombre'),
-        'modulos': User.MODULOS,
+        'empresas': empresas,
+        'conductores': campo_conductor.queryset,
+        'conductor_seleccionado': conductor_seleccionado,
+        'grupos_privilegios': User.grupos_privilegios(),
         'modulos_roles': User.MODULOS_POR_ROL,
+        'reglas_privilegios': User.reglas_privilegios_por_rol(),
         'privilegios_seleccionados': seleccionados,
     })
 
@@ -277,8 +403,16 @@ def usuario_delete(request, id):
         messages.error(request, 'No puedes eliminar al último administrador activo del sistema.')
     else:
         nombre = usuario.get_full_name() or usuario.username
-        usuario.delete()
-        messages.success(request, f'El usuario {nombre} fue eliminado correctamente.')
+        try:
+            usuario.delete()
+        except ProtectedError:
+            messages.error(
+                request,
+                f'No se puede eliminar al usuario {nombre} porque tiene movimientos registrados '
+                'en el historial de cochera. Desactiva su cuenta para conservar esos registros.',
+            )
+        else:
+            messages.success(request, f'El usuario {nombre} fue eliminado correctamente.')
     return redirect('usuarios_list')
 
 
@@ -291,11 +425,9 @@ def usuario_privilegios_edit(request, id):
     modulos_validos = dict(User.MODULOS)
 
     if request.method == 'POST':
-        privilegios = request.POST.getlist('privilegios')
-        if usuario.rol == User.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in privilegios:
-            privilegios.insert(0, 'SERVICIOS')
-        if not privilegios or any(modulo not in modulos_validos for modulo in privilegios):
-            messages.error(request, 'Selecciona al menos un módulo válido para el usuario.')
+        privilegios = User.completar_privilegios(usuario.rol, request.POST.getlist('privilegios'))
+        if any(modulo not in modulos_validos for modulo in privilegios):
+            messages.error(request, 'Selecciona únicamente módulos válidos para el usuario.')
         elif usuario.pk == request.user.pk and 'USUARIOS' not in privilegios:
             messages.error(request, 'No puedes quitarte el privilegio de Administración de usuarios.')
         else:
@@ -311,7 +443,8 @@ def usuario_privilegios_edit(request, id):
     )
     return render(request, 'users/privileges.html', {
         'usuario_consultado': usuario,
-        'modulos': User.MODULOS,
+        'grupos_privilegios': User.grupos_privilegios(),
+        'reglas_privilegios': User.reglas_privilegios_por_rol(),
         'privilegios_seleccionados': seleccionados,
     })
 

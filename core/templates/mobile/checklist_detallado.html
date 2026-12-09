@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    {% include 'mobile/_head.html' %}
+    <title>Checklist detallado</title>
+    <style>
+        .inspection-field > select, .inspection-field > textarea {
+            display: block; width: 100%; min-height: 48px; margin-top: .5rem;
+            padding: .75rem; border: 1px solid #cbd5e1; border-radius: .75rem;
+            background: white; color: #0f172a; font-size: 1rem;
+        }
+        .inspection-header {
+            background: linear-gradient(135deg, #1d4ed8, #5078cf);
+            color: white;
+        }
+        .inspection-header a, .inspection-header h1, .inspection-header p { color: inherit; }
+        .inspection-add {
+            width: 48px; height: 48px; flex-shrink: 0; border-radius: 1rem;
+            background: white; color: #1d4ed8; font-size: 1.75rem; font-weight: 900;
+        }
+        .inspection-dialog { width: min(30rem, calc(100% - 2rem)); margin: auto; }
+        .inspection-dialog::backdrop { background: rgb(15 23 42 / .55); }
+        .inspection-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: .5rem .75rem;
+            min-width: 0;
+            padding: .75rem;
+        }
+        .inspection-item { overflow-wrap: anywhere; }
+        .inspection-options { display: flex; gap: .375rem; }
+        .inspection-option {
+            display: grid; place-items: center; width: 44px; height: 44px;
+            border: 1px solid #cbd5e1; border-radius: .625rem;
+            background: white; color: #047857; cursor: pointer; font-size: 1.25rem;
+        }
+        .inspection-option.is-attention { color: #be123c; }
+        .inspection-option input {
+            position: absolute; width: 1px; height: 1px; padding: 0;
+            overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+        }
+        .inspection-option:focus-within { outline: 2px solid #2563eb; outline-offset: 2px; }
+        .inspection-option:has(input:checked) { border-color: currentColor; background: #ecfdf5; box-shadow: inset 0 0 0 1px currentColor; }
+        .inspection-option.is-attention:has(input:checked) { background: #fff1f2; }
+        .inspection-form .errorlist { grid-column: 1 / -1; margin-top: .5rem; color: #9f1239; font-weight: 600; }
+    </style>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-950" style="color-scheme: light;">
+    <main class="mx-auto max-w-3xl px-3 py-4 sm:px-5 sm:py-8">
+        <section class="overflow-hidden rounded-3xl border border-blue-200 bg-white shadow-xl">
+            <header class="inspection-header p-5 sm:p-7">
+                <a class="inline-flex min-h-12 items-center font-bold text-white" href="{% url 'mobile:codigo' %}">‹ Volver al checklist móvil</a>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-black sm:text-3xl">Checklist detallado</h1>
+                        <p class="mt-2 font-semibold">Selecciona un vehículo y responde todos los puntos de la revisión.</p>
+                    </div>
+                    {% if user.puede_agregar_puntos_mobile %}
+                    <div class="flex shrink-0 flex-wrap justify-end gap-2">
+                    <button type="button" class="inspection-add shadow-lg" aria-label="Agregar punto de revisión"
+                            onclick="document.getElementById('agregar-punto').showModal()">+</button>
+                    {% if opciones_eliminar %}
+                    <button type="button" class="inspection-add shadow-lg" style="color:#be123c" aria-label="Eliminar punto de revisión" onclick="document.getElementById('eliminar-elemento').showModal()"><span aria-hidden="true" style="display:block;width:16px;height:3px;margin:auto;border-radius:2px;background:#be123c"></span></button>
+                    {% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+            </header>
+            {% for message in messages %}
+                <p role="status" class="mx-4 mt-4 rounded-xl bg-blue-50 p-3 font-semibold text-blue-900">{{ message }}</p>
+            {% endfor %}
+            <form method="post" data-membrete-pdf="" class="inspection-form space-y-6 p-4 sm:p-6">
+                {% csrf_token %}
+                {% if form.errors %}<p role="alert" class="rounded-xl bg-rose-50 p-3 font-semibold text-rose-800">Revisa los campos marcados antes de exportar.</p>{% endif %}
+                <div class="inspection-field font-bold">
+                    {{ form.vehiculo.label_tag }}
+                    {{ form.vehiculo }}
+                    {{ form.vehiculo.errors }}
+                </div>
+                {% for titulo, campos in secciones %}
+                    <section class="space-y-3">
+                        <h2 class="text-lg font-black text-blue-900">{{ titulo }}</h2>
+                        {% for campo in campos %}
+                            <div role="group" aria-labelledby="punto-{{ campo.html_name }}" class="inspection-row rounded-2xl border border-slate-200 bg-slate-50 shadow-sm">
+                                <p id="punto-{{ campo.html_name }}" class="inspection-item text-sm font-bold leading-5">{{ campo.label }}</p>
+                                <div class="inspection-options font-black">
+                                    <label class="inspection-option" title="Conforme">
+                                        <input type="radio" aria-label="Conforme" name="{{ campo.html_name }}" value="conforme" required {% if campo.value == 'conforme' %}checked{% endif %}>
+                                        <span aria-hidden="true">✓</span>
+                                    </label>
+                                    <label class="inspection-option is-attention" title="Requiere atención">
+                                        <input type="radio" aria-label="Requiere atención" name="{{ campo.html_name }}" value="atencion" required {% if campo.value == 'atencion' %}checked{% endif %}>
+                                        <span aria-hidden="true">✕</span>
+                                    </label>
+                                </div>
+                                {{ campo.errors }}
+                            </div>
+                        {% endfor %}
+                    </section>
+                {% endfor %}
+                <div class="inspection-field">
+                    <label class="font-black" for="{{ form.observaciones.id_for_label }}">Observaciones <span class="font-normal text-slate-500">(opcional)</span></label>
+                    {{ form.observaciones }}
+                    <p class="mt-1 text-xs font-normal text-slate-600">Si marcaste una equis, describe qué encontraste y en qué parte del vehículo.</p>
+                    {{ form.observaciones.errors }}
+                </div>
+                {{ form.membrete.as_hidden }}
+                {{ form.membrete.errors }}
+                <button class="min-h-12 w-full rounded-xl bg-blue-600 px-4 py-3 font-black text-white hover:bg-blue-700">Exportar checklist en PDF</button>
+            </form>
+            {% if user.puede_agregar_puntos_mobile %}
+            <dialog id="agregar-punto" class="inspection-dialog rounded-2xl bg-white p-5 shadow-xl" aria-labelledby="agregar-punto-titulo">
+                <form method="post" class="space-y-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="accion" value="agregar">
+                    <h2 id="agregar-punto-titulo" class="text-xl font-black">Agregar punto de revisión</h2>
+                    <div class="inspection-field">
+                        <label for="descripcion-punto" class="font-bold">Descripción</label>
+                        <textarea id="descripcion-punto" name="descripcion" rows="3" maxlength="160" required autofocus></textarea>
+                    </div>
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <button type="button" class="min-h-12 rounded-xl bg-slate-100 px-4 font-bold" onclick="this.closest('dialog').close()">Cancelar</button>
+                        <button class="min-h-12 rounded-xl bg-blue-600 px-4 font-bold text-white">Agregar punto</button>
+                    </div>
+                </form>
+            </dialog>
+            {% if opciones_eliminar %}
+                {% url 'mobile:checklist_detallado' as destino_eliminar %}
+                {% include 'mobile/_eliminar_elemento.html' with destino=destino_eliminar titulo='Eliminar punto de revisión' %}
+            {% endif %}
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{% if form.non_field_errors %}<div class="font-bold text-rose-700">{{ form.non_field_errors }}</div>{% endif %}
+{% for oculto in form.hidden_fields %}{{ oculto }}{{ oculto.errors }}{% endfor %}
+{% for campo in form.visible_fields %}
+    <div class="comision-campo">
+        {{ campo.label_tag }}{{ campo }}
+        {% if campo.help_text %}<p class="mt-1 text-xs text-slate-600">{{ campo.help_text }}</p>{% endif %}
+        <div class="text-sm text-rose-700">{{ campo.errors }}</div>
+    </div>
+{% endfor %}

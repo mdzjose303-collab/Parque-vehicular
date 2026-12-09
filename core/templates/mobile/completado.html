@@ -13,6 +13,9 @@
                 <h1 class="mt-2 text-3xl font-black">Listo, buen viaje</h1>
             </div>
             <div class="p-6">
+                {% for message in messages %}
+                    <p role="status" class="mb-4 rounded-xl p-3 text-sm font-semibold {% if message.tags == 'success' %}bg-emerald-50 text-emerald-800{% else %}bg-amber-50 text-amber-900{% endif %}">{{ message }}</p>
+                {% endfor %}
                 <p class="font-semibold text-slate-500">
                     La revision de <strong class="text-slate-950">{{ operacion.vehiculo.placas }}</strong> quedo guardada.
                 </p>
@@ -21,6 +24,12 @@
                     <p class="mt-1 text-xl font-black">{{ evidencias_salida_count }} fotografia(s)</p>
                 </div>
                 {% if operacion.estado == 'ABIERTA' and operacion.mobile_regreso_token %}
+                    {% if operacion.mobile_checklist_completed_at %}
+                    <a href="{% url 'mobile:cargas_combustible' token=operacion.mobile_checklist_token %}"
+                       class="mt-5 flex min-h-14 items-center justify-center rounded-2xl border border-blue-200 bg-blue-50 px-6 font-black text-blue-800">
+                        Cargas de combustible en ruta
+                    </a>
+                    {% endif %}
                     <a href="{% url 'mobile:regreso' token=operacion.mobile_regreso_token %}"
                        class="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-blue-600 px-6 font-black text-white shadow-lg shadow-blue-600/25">
                         Registrar regreso

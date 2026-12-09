@@ -122,9 +122,9 @@
         <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div><p class="text-xs font-black uppercase tracking-[.22em] text-blue-700">Análisis de mantenimiento</p><h1 class="mt-2 text-3xl font-black">Gastos por categoría y vehículo</h1><p class="mt-2 font-semibold text-slate-600">Compara qué unidad gasta más y cómo cambia el gasto cada mes.</p></div>
             <div class="flex flex-wrap gap-2 lg:ml-auto lg:self-start">
-                <a href="{% url 'app_admin:servicio_analisis_pdf' %}" class="rounded-lg bg-rose-50 px-4 py-3 text-sm font-black text-rose-700 ring-1 ring-rose-200">Exportar todo en PDF</a>
+                <a data-membrete-pdf="" href="{% url 'app_admin:servicio_analisis_pdf' %}" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-black text-white ring-1 ring-blue-600 transition hover:bg-blue-700">Exportar todo en PDF</a>
                 <a href="{% url 'app_admin:servicio_analisis_excel' %}" class="rounded-lg bg-emerald-50 px-4 py-3 text-sm font-black text-emerald-700 ring-1 ring-emerald-200">Exportar todo en Excel</a>
-                <a href="{% url 'app_admin:servicios_list' %}" target="_top" class="rounded-lg bg-white px-5 py-3 text-sm font-black text-blue-700 ring-1 ring-blue-300">Volver a servicios</a>
+                {% if 'SERVICIOS' in user.modulos_asignados %}<a href="{% url 'app_admin:servicios_list' %}" target="_top" class="rounded-lg bg-white px-5 py-3 text-sm font-black text-blue-700 ring-1 ring-blue-300">Volver a servicios</a>{% endif %}
             </div>
         </div>
         <form method="get" target="_top" data-topbar-ignore class="mt-6 grid gap-4 rounded-xl border border-white/80 bg-white/75 p-5 shadow-sm backdrop-blur-sm sm:grid-cols-2 xl:grid-cols-4">
