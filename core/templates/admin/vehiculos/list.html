@@ -191,11 +191,13 @@
                                 <button class="rounded-lg bg-red-50 px-4 py-2 text-sm font-black text-red-700 ring-1 ring-red-200 transition hover:bg-red-100">Baja</button>
                             {% endif %}
                         </form>
+                        {% if vehiculo.estado == 'BAJA' %}
                         <form method="post" action="{% url 'app_admin:vehiculo_destroy' vehiculo.id %}"
-                              onsubmit="return confirm('¿Eliminar definitivamente este vehículo? Esta acción también eliminará sus servicios y verificaciones, y no se puede deshacer.')">
+                              onsubmit="return confirm('¿Eliminar definitivamente este vehículo? Se borrarán sus viajes, gastos, servicios, documentos, fotos y demás historial. Esta acción no se puede deshacer.')">
                             {% csrf_token %}
-                            <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar</button>
+                            <button class="rounded-lg px-4 py-2 text-sm font-black transition" style="background:#fff1f2;color:#be123c;border:1px solid #fecdd3;">Eliminar definitivamente</button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
             </article>

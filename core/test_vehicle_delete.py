@@ -1,8 +1,11 @@
+from uuid import uuid4
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import Empresa, OperacionVehicular, Vehiculo
+from core.models import CargaCombustible, ComisionViaje, Empresa, GastoComprobacion, OperacionVehicular, Vehiculo
 
 
 class VehicleDeleteTests(TestCase):
@@ -16,44 +19,45 @@ class VehicleDeleteTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def test_list_shows_low_and_permanent_delete_actions(self):
-        vehicle = Vehiculo.objects.create(
-            empresa_propietaria=self.company, placas='DEL-001', nombre_vehiculo='Unidad uno'
+    def test_delete_action_appears_only_after_retirement(self):
+        vehicle = Vehiculo.objects.create(empresa_propietaria=self.company, placas='DEL-001')
+        listado = reverse('app_admin:vehiculos_list')
+        eliminar = reverse('app_admin:vehiculo_destroy', args=[vehicle.pk])
+
+        self.assertNotContains(self.client.get(listado), eliminar)
+        self.client.post(reverse('app_admin:vehiculo_delete', args=[vehicle.pk]))
+        self.assertContains(self.client.get(listado), eliminar)
+
+    def test_direct_post_cannot_delete_a_vehicle_that_is_not_retired(self):
+        vehicle = Vehiculo.objects.create(empresa_propietaria=self.company, placas='DEL-002')
+        response = self.client.post(reverse('app_admin:vehiculo_destroy', args=[vehicle.pk]), follow=True)
+        self.assertContains(response, 'Da de baja el vehículo')
+        self.assertTrue(Vehiculo.objects.filter(pk=vehicle.pk).exists())
+
+    def test_retired_vehicle_and_its_closed_history_are_deleted(self):
+        vehicle = Vehiculo.objects.create(empresa_propietaria=self.company, placas='DEL-003', estado='BAJA')
+        otro = Vehiculo.objects.create(empresa_propietaria=self.company, placas='DEL-004', estado='BAJA')
+        operacion = OperacionVehicular.objects.create(vehiculo=vehicle, tipo_movimiento='MANUAL', estado='CERRADA')
+        operacion_ajena = OperacionVehicular.objects.create(vehiculo=otro, tipo_movimiento='MANUAL', estado='CERRADA')
+        comision = ComisionViaje.objects.create(operacion=operacion)
+        carga = CargaCombustible.objects.create(operacion=operacion, monto='200.00', referencia=uuid4())
+        gasto = GastoComprobacion.objects.create(
+            comision=comision, fecha=timezone.localdate(), categoria='CASETA', concepto='Peaje',
+            pago='TAG', monto='100.00',
         )
 
-        response = self.client.get(reverse('app_admin:vehiculos_list'))
-
-        self.assertContains(response, 'Baja')
-        self.assertContains(response, reverse('app_admin:vehiculo_destroy', args=[vehicle.id]))
-        self.assertContains(response, '>Eliminar<', html=False)
-
-    def test_vehicle_without_operations_can_be_deleted(self):
-        vehicle = Vehiculo.objects.create(
-            empresa_propietaria=self.company, placas='DEL-002', nombre_vehiculo='Unidad dos'
-        )
-
-        response = self.client.post(reverse('app_admin:vehiculo_destroy', args=[vehicle.id]))
+        response = self.client.post(reverse('app_admin:vehiculo_destroy', args=[vehicle.pk]))
 
         self.assertRedirects(response, reverse('app_admin:vehiculos_list'))
-        self.assertFalse(Vehiculo.objects.filter(pk=vehicle.id).exists())
+        for objeto in (vehicle, operacion, comision, carga, gasto):
+            self.assertFalse(type(objeto).objects.filter(pk=objeto.pk).exists())
+        self.assertTrue(OperacionVehicular.objects.filter(pk=operacion_ajena.pk).exists())
 
-    def test_vehicle_with_operations_is_not_deleted(self):
-        vehicle = Vehiculo.objects.create(
-            empresa_propietaria=self.company, placas='DEL-003', nombre_vehiculo='Unidad tres'
-        )
-        OperacionVehicular.objects.create(
-            vehiculo=vehicle,
-            tipo_movimiento='MANUAL',
-            estado='CERRADA',
-            conductor_externo_id='CON-1',
-            conductor_nombre='Conductor histórico',
-            motivo='Prueba',
-            destino='Destino',
-            km_inicial=0,
-            combustible_inicial=100,
-        )
+    def test_retired_vehicle_with_open_trip_keeps_its_history(self):
+        vehicle = Vehiculo.objects.create(empresa_propietaria=self.company, placas='DEL-005', estado='BAJA')
+        operacion = OperacionVehicular.objects.create(vehiculo=vehicle, tipo_movimiento='MANUAL', estado='ABIERTA')
 
-        response = self.client.post(reverse('app_admin:vehiculo_destroy', args=[vehicle.id]), follow=True)
+        response = self.client.post(reverse('app_admin:vehiculo_destroy', args=[vehicle.pk]), follow=True)
 
-        self.assertTrue(Vehiculo.objects.filter(pk=vehicle.id).exists())
-        self.assertContains(response, 'No se puede eliminar el vehículo porque tiene movimientos registrados.')
+        self.assertContains(response, 'Cierra las salidas')
+        self.assertTrue(OperacionVehicular.objects.filter(pk=operacion.pk).exists())

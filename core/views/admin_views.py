@@ -15,6 +15,7 @@ from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.urls import reverse
 from django.core.exceptions import ValidationError
+from django.core.files.storage import default_storage
 from django.core.validators import MinValueValidator, URLValidator
 from django.utils.http import content_disposition_header
 import os
@@ -38,7 +39,7 @@ from ..services.model_3d import save_vehicle_model
 from ..services.service_analysis_export import bajas_autopartes_pdf_response, service_analysis_pdf_response, service_analysis_xlsx_response
 from ..services.incident_pdf import incident_pdf_response
 from ..services.pdf_layout import seleccionar_membrete
-from ..models import BajaAutoparte, CotizacionServicio, DerechoVehicularDocumento, IntentoVerificacionNoAprobado, ViaticoRuta
+from ..models import BajaAutoparte, CargaCombustible, ComisionViaje, CotizacionServicio, CruceCasetaComision, DerechoVehicularDocumento, GastoComprobacion, IntentoVerificacionNoAprobado, ViaticoRuta
 
 ALLOWED_3D_MODEL_EXTENSIONS = {'.glb', '.gltf'}
 VEHICULO_INT_MAX = 2147483647
@@ -1296,26 +1297,60 @@ def vehiculo_delete(request, id):
 @login_required
 @require_POST
 def vehiculo_destroy(request, id):
-    vehiculo = get_object_or_404(Vehiculo.objects.prefetch_related('fotos'), pk=id)
-    archivos = {
-        ruta for ruta in (
-            vehiculo.modelo_3d,
-            vehiculo.modelo_3d_tablet,
-            *(foto.archivo.name for foto in vehiculo.fotos.all()),
-        ) if ruta
-    }
     try:
-        vehiculo.delete()
+        with transaction.atomic():
+            vehiculo = get_object_or_404(Vehiculo.objects.select_for_update(), pk=id)
+            if vehiculo.estado != 'BAJA':
+                messages.error(request, 'Da de baja el vehículo antes de eliminarlo definitivamente.')
+                return redirect('app_admin:vehiculos_list')
+
+            operaciones = vehiculo.operaciones_vehiculares.all()
+            usos = vehiculo.usos_cochera.all()
+            if operaciones.filter(estado='ABIERTA').exists() or usos.filter(devuelto_en__isnull=True).exists():
+                messages.error(request, 'Cierra las salidas y los préstamos de cochera pendientes antes de eliminar el vehículo.')
+                return redirect('app_admin:vehiculos_list')
+
+            archivos = set(vehiculo.fotos.values_list('archivo', flat=True))
+            archivos.update(IncidenciaVehicularFoto.objects.filter(
+                incidencia__vehiculo=vehiculo,
+            ).values_list('archivo', flat=True))
+            archivos.update(OperacionEvidencia.objects.filter(
+                operacion_vehicular__in=operaciones, path__startswith='operaciones/',
+            ).values_list('path', flat=True))
+            for fotos in vehiculo.servicios_vehiculares.values_list(
+                'foto_antes', 'foto_antes_2', 'foto_despues', 'foto_despues_2',
+            ):
+                archivos.update(fotos)
+            for fotos in usos.values_list('imagen_salida', 'imagen_entrada'):
+                archivos.update(fotos)
+            for ruta in {vehiculo.modelo_3d, vehiculo.modelo_3d_tablet} - {None, ''}:
+                if not Vehiculo.objects.exclude(pk=id).filter(Q(modelo_3d=ruta) | Q(modelo_3d_tablet=ruta)).exists():
+                    archivos.add(ruta)
+
+            comisiones = ComisionViaje.objects.filter(operacion__in=operaciones)
+            CruceCasetaComision.objects.filter(comision__in=comisiones).delete()
+            GastoComprobacion.objects.filter(comision__in=comisiones).delete()
+            ViaticoRuta.objects.filter(comision__in=comisiones).delete()
+            comisiones.delete()
+            CargaCombustible.objects.filter(operacion__in=operaciones).delete()
+            operaciones.delete()
+
+            vehiculo.bajas_autopartes.all().delete()
+            vehiculo.cotizaciones_servicio.all().delete()
+            vehiculo.documentos_derecho_vehicular.all().delete()
+            usos.delete()
+            vehiculo.delete()
+
+            for ruta in filter(None, archivos):
+                transaction.on_commit(lambda ruta=ruta: default_storage.delete(ruta), robust=True)
     except ProtectedError:
-        messages.error(
-            request,
-            'No se puede eliminar el vehículo porque tiene movimientos o bajas de autopartes registradas. Puedes dejarlo en Baja para conservar su historial.',
-        )
+        messages.error(request, 'Hay registros relacionados que impidieron eliminar el vehículo. No se borró su historial.')
     else:
-        for ruta in archivos:
-            _delete_media_path(ruta)
-        messages.success(request, 'Vehículo eliminado definitivamente.')
+        messages.success(request, 'Vehículo y su historial eliminados definitivamente.')
     return redirect('app_admin:vehiculos_list')
+
+
+
 
 # =========================================================
 # CRUD Servicios Vehiculares
