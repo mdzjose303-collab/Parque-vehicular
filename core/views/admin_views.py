@@ -1155,6 +1155,16 @@ def vehiculo_create(request):
     })
 
 @login_required
+def vehiculo_foto(request, foto_id):
+    foto = get_object_or_404(VehiculoFoto, pk=foto_id)
+    try:
+        archivo = foto.archivo.open('rb')
+    except FileNotFoundError as exc:
+        raise Http404("La foto del vehiculo no existe.") from exc
+    return FileResponse(archivo)
+
+
+@login_required
 def vehiculo_detail(request, id):
     vehiculo = get_object_or_404(Vehiculo.objects.select_related('empresa_propietaria').prefetch_related('fotos'), pk=id)
     incidencias_atendidas = (

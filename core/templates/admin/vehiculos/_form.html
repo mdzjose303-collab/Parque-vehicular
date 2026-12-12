@@ -367,7 +367,7 @@
                 <div class="mt-4 grid grid-cols-2 gap-3">
                     {% for foto in vehiculo.fotos.all %}
                         <label class="overflow-hidden rounded-lg border border-slate-200 bg-white p-2 text-xs font-bold text-slate-600">
-                            <img src="{{ foto.archivo.url }}" alt="Foto actual del vehículo" class="h-24 w-full rounded-md object-cover">
+                            <img src="{% url 'app_admin:vehiculo_foto' foto.pk %}" alt="Foto actual del vehículo" class="h-24 w-full rounded-md object-cover">
                             <span class="mt-2 flex items-center gap-2"><input type="checkbox" name="eliminar_fotos" value="{{ foto.id }}"> Eliminar</span>
                         </label>
                     {% endfor %}

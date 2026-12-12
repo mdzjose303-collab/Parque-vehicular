@@ -109,8 +109,8 @@
             </div>
             <div class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
                 {% for foto in vehiculo.fotos.all %}
-                    <button type="button" data-vehicle-photo="{{ foto.archivo.url }}" class="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-sm">
-                        <img src="{{ foto.archivo.url }}" alt="Fotografía {{ forloop.counter }} de {{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}" class="h-36 w-full object-cover transition duration-200 group-hover:scale-105 sm:h-44">
+                    <button type="button" data-vehicle-photo="{% url 'app_admin:vehiculo_foto' foto.pk %}" class="group overflow-hidden rounded-xl border border-slate-200 bg-slate-50 shadow-sm">
+                        <img src="{% url 'app_admin:vehiculo_foto' foto.pk %}" alt="Fotografía {{ forloop.counter }} de {{ vehiculo.nombre_vehiculo|default:vehiculo.placas }}" class="h-36 w-full object-cover transition duration-200 group-hover:scale-105 sm:h-44">
                     </button>
                 {% endfor %}
             </div>
