@@ -2879,6 +2879,15 @@ def verificacion_periodo_realizado(request, id, periodo):
         error = 'Captura el motivo del rechazo en un máximo de 500 caracteres.'
     elif resultado == 'aprobada' and (importe_realizado is None or not importe_realizado.is_finite() or importe_realizado <= 0):
         error = 'Captura un importe mayor a cero para confirmar la verificación.'
+    comision = None
+    if not error and resultado == 'aprobada':
+        campo_comision = forms.DecimalField(
+            required=False, min_value=Decimal('0'), max_digits=10, decimal_places=2,
+        )
+        try:
+            comision = campo_comision.clean(request.POST.get('comision', '').strip())
+        except forms.ValidationError:
+            error = 'Captura una comisión válida, mayor o igual a cero y con hasta dos decimales.'
     if error:
         messages.error(request, error)
         return redirect(destino)
@@ -2897,11 +2906,15 @@ def verificacion_periodo_realizado(request, id, periodo):
         verificacion.realizado_1er_periodo_at = now
         verificacion.fecha_verificacion = fecha_realizada
         verificacion.importe_1er_periodo = importe_realizado
+        verificacion.comision_1er_periodo = comision
+        update_fields.append("comision_1er_periodo")
         update_fields.extend(['realizado_1er_periodo_at', 'fecha_verificacion', 'importe_1er_periodo'])
     else:
         verificacion.realizado_2do_periodo_at = now
         verificacion.fecha_verificacion_2do_periodo = fecha_realizada
         verificacion.importe_2do_periodo = importe_realizado
+        verificacion.comision_2do_periodo = comision
+        update_fields.append("comision_2do_periodo")
         update_fields.extend(['realizado_2do_periodo_at', 'fecha_verificacion_2do_periodo', 'importe_2do_periodo'])
 
     primero_realizado = periodo_numero == 1 or bool(verificacion.realizado_1er_periodo_at)

@@ -213,6 +213,7 @@
                                     <div class="rounded-lg border border-blue-200 bg-white/60 p-3 ring-1 ring-white/70">
                                         <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Importe</p>
                                         <p class="mt-1 font-black text-neutral-950">${{ periodo.importe|default:'0.00' }}</p>
+                                        {% if periodo.comision != None %}<p class="mt-1 text-xs font-semibold">Comisión ${{ periodo.comision|floatformat:2 }}</p>{% endif %}
                                     </div>
                                     <div class="rounded-lg border border-blue-200 bg-white/60 p-3 ring-1 ring-white/70">
                                         <p class="text-[10px] font-black uppercase tracking-[0.18em] text-blue-700">Fecha de verificacion</p>

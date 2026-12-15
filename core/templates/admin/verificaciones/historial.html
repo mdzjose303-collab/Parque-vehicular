@@ -62,6 +62,7 @@
                             <div class="rounded-lg border border-slate-200 bg-white p-3 sm:col-span-2">
                                 <p class="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Importe</p>
                                 <p class="mt-1 font-black text-neutral-950">${{ periodo.importe|default:'0.00' }}</p>
+                                {% if periodo.comision != None %}<p class="mt-1 text-xs font-semibold">Comisión ${{ periodo.comision|floatformat:2 }}</p>{% endif %}
                             </div>
                         </div>
                         {% for intento in periodo.intentos_no_aprobados %}
