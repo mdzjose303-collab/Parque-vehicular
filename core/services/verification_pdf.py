@@ -3,6 +3,13 @@ from reportlab.platypus import PageBreak
 from .pdf_layout import section, pdf_response, money
 from .alerts import verification_period_items
 
+def _payment_rows(period):
+    rows = [('Importe', money(period['importe']))]
+    if period['comision'] is not None:
+        rows.append(('Comisión', money(period['comision'])))
+    return rows
+
+
 def verification_pdf_response(v, *, membrete='gds'):
     story = []
     periods = sorted(verification_period_items([v]), key=lambda p: p['periodo_numero'])
@@ -13,7 +20,7 @@ def verification_pdf_response(v, *, membrete='gds'):
     for p in periods:
         section(story, f'0{p["periodo_numero"] + 1}  {p["periodo_nombre"]}', [
             ('Rango de fechas', p['rango_fechas']), ('Fecha de verificación', p['fecha_verificacion']),
-            ('Importe', money(p['importe'])), ('Estado actual', p['etiqueta']),
+            *_payment_rows(p), ('Estado actual', p['etiqueta']),
             ('Inicio de advertencia', p['fecha_inicio']), ('Fecha límite', p['fecha_limite']),
             ('Detalle', p['detalle_alerta']), ('Realización registrada', p['realizado_at'])])
     section(story, '04  Observaciones generales', [('Observaciones', v.observaciones)])
@@ -46,7 +53,7 @@ def verification_history_pdf_response(vehicle, records, *, membrete='gds'):
             section(story, period['periodo_nombre'], [
                 ('Rango de fechas', period['rango_fechas']),
                 ('Fecha de verificación', period['fecha_verificacion']),
-                ('Importe', money(period['importe'])),
+                *_payment_rows(period),
                 ('Estado', period['etiqueta']),
                 ('Fecha límite', period['fecha_limite']),
                 ('Detalle', period['detalle_alerta']),
