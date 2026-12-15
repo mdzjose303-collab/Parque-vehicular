@@ -13,7 +13,7 @@
     {% endif %}
     <form data-saving-message="Actualizando verificación…" method="post" class="space-y-6">
         {% csrf_token %}
-        {% include 'admin/verificaciones/_form.html' %}
+        {% include 'admin/verificaciones/_form.html' with editar_comision=True %}
         <div class="flex justify-end gap-3 border-t border-slate-100 pt-5">
             <a href="{% url 'app_admin:verificaciones_list' %}"
                onclick="event.preventDefault(); window.smartBack(this.href)"

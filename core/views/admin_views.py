@@ -43,6 +43,9 @@ from ..models import BajaAutoparte, CargaCombustible, ComisionViaje, CotizacionS
 
 ALLOWED_3D_MODEL_EXTENSIONS = {'.glb', '.gltf'}
 VEHICULO_INT_MAX = 2147483647
+COMISION_VERIFICACION_FIELD = forms.DecimalField(
+    required=False, min_value=Decimal('0'), max_digits=10, decimal_places=2,
+)
 CAPACIDAD_TANQUE_FIELD = forms.DecimalField(required=False, min_value=Decimal('0.01'), max_digits=6, decimal_places=2)
 VEHICLE_PHOTO_LIMIT = 4
 VEHICLE_PHOTO_MAX_BYTES = 5 * 1024 * 1024
@@ -2737,6 +2740,20 @@ def verificacion_edit(request, id):
                 'errores_vigencia': ['Este vehículo ya tiene un registro de verificación para el año seleccionado.'],
             })
 
+        comisiones = {}
+        for campo in ('comision_1er_periodo', 'comision_2do_periodo'):
+            if campo in request.POST:
+                try:
+                    comisiones[campo] = COMISION_VERIFICACION_FIELD.clean(request.POST[campo].strip())
+                except forms.ValidationError:
+                    return render(request, 'admin/verificaciones/edit.html', {
+                        'verificacion': verificacion, 'vehiculos': vehiculos,
+                        'errores_vigencia': ['Captura una comisión válida, mayor o igual a cero y con hasta dos decimales.'],
+                    })
+
+        for campo, valor in comisiones.items():
+            setattr(verificacion, campo, valor)
+
         cambia_calendario = verificacion.vehiculo_id != vehiculo.id or verificacion.anio != anio_nuevo
 
         verificacion.vehiculo = vehiculo
@@ -2881,11 +2898,8 @@ def verificacion_periodo_realizado(request, id, periodo):
         error = 'Captura un importe mayor a cero para confirmar la verificación.'
     comision = None
     if not error and resultado == 'aprobada':
-        campo_comision = forms.DecimalField(
-            required=False, min_value=Decimal('0'), max_digits=10, decimal_places=2,
-        )
         try:
-            comision = campo_comision.clean(request.POST.get('comision', '').strip())
+            comision = COMISION_VERIFICACION_FIELD.clean(request.POST.get('comision', '').strip())
         except forms.ValidationError:
             error = 'Captura una comisión válida, mayor o igual a cero y con hasta dos decimales.'
     if error:
