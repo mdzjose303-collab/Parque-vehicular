@@ -17,9 +17,10 @@ class DriverDeleteTests(TestCase):
     def setUp(self):
         self.client.force_login(self.user)
 
-    def create_driver(self):
+    def create_driver(self, activo=False):
         return Conductor.objects.create(
             empresa=self.company,
+            activo=activo,
             nombre='Conductor eliminable',
             numero_identificacion='DEL-CON-1',
             pin_hash=make_password('1234'),
@@ -41,6 +42,16 @@ class DriverDeleteTests(TestCase):
 
         self.assertRedirects(response, reverse('app_admin:conductores_list'))
         self.assertFalse(Conductor.objects.filter(pk=driver.id).exists())
+
+    def test_active_driver_cannot_be_deleted(self):
+        driver = self.create_driver(activo=True)
+        url = reverse('app_admin:conductor_destroy', args=[driver.id])
+
+        self.assertNotContains(self.client.get(reverse('app_admin:conductores_list')), url)
+        response = self.client.post(url, follow=True)
+
+        self.assertContains(response, 'Da de baja al conductor')
+        self.assertTrue(Conductor.objects.filter(pk=driver.id).exists())
 
     def test_permanent_delete_requires_post(self):
         driver = self.create_driver()

@@ -676,23 +676,25 @@ def conductor_delete(request, id):
 
 @login_required
 @require_POST
+@transaction.atomic
 def conductor_destroy(request, id):
-    conductor = get_object_or_404(Conductor, pk=id)
-    tiene_historial = (
-        OperacionVehicular.objects.filter(conductor_externo_id=str(conductor.pk)).exists()
-        or conductor.operaciones_como_acompanante.exists()
-    )
-    if tiene_historial:
-        messages.error(
-            request,
-            'No se puede eliminar este conductor porque tiene viajes registrados. '
-            'Puedes darle de baja para conservar su historial.',
-        )
+    conductor = get_object_or_404(Conductor.objects.select_for_update(), pk=id)
+    if conductor.activo:
+        messages.error(request, 'Da de baja al conductor antes de eliminarlo definitivamente.')
         return redirect('app_admin:conductores_list')
+
+    tiene_salida_pendiente = OperacionVehicular.objects.filter(
+        Q(conductor_externo_id=str(conductor.pk)) | Q(acompanantes=conductor),
+        estado__in=('BORRADOR', 'ABIERTA'),
+    ).exists()
+    if tiene_salida_pendiente:
+        messages.error(request, 'Cierra o cancela las salidas pendientes del conductor antes de eliminarlo.')
+        return redirect('app_admin:conductores_list')
+
     archivos = {ruta for ruta in (conductor.foto_rostro, conductor.licencia_imagen) if ruta}
     conductor.delete()
     for ruta in archivos:
-        _delete_media_path(ruta)
+        transaction.on_commit(lambda ruta=ruta: _delete_media_path(ruta))
     messages.success(request, 'Conductor eliminado definitivamente.')
     return redirect('app_admin:conductores_list')
 

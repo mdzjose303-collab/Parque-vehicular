@@ -42,17 +42,18 @@ class HistoryDeleteProtectionTests(TestCase):
             405,
         )
 
-    def test_driver_with_trip_is_preserved_with_reason(self):
+    def test_driver_with_open_trip_is_preserved_with_reason(self):
         driver = Conductor.objects.create(
             empresa=self.company,
             nombre='Conductor histórico',
+            activo=False,
             numero_identificacion='HIST-1',
             pin_hash=make_password('1234'),
         )
         OperacionVehicular.objects.create(
             vehiculo=self.vehicle,
             tipo_movimiento='MANUAL',
-            estado='CERRADA',
+            estado='ABIERTA',
             conductor_externo_id=str(driver.pk),
             conductor_nombre=driver.nombre,
         )
@@ -62,7 +63,7 @@ class HistoryDeleteProtectionTests(TestCase):
         )
 
         self.assertTrue(Conductor.objects.filter(pk=driver.pk).exists())
-        self.assertContains(response, 'tiene viajes registrados')
+        self.assertContains(response, 'salidas pendientes del conductor')
 
     def test_user_with_garage_history_is_preserved_with_reason(self):
         operator = User.objects.create_user(
