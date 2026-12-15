@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.http import content_disposition_header
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from ..models import (
     ComisionViaje, ComprobanteViaje, GastoComprobacion, OperacionVehicular, PagoComision,
@@ -382,6 +382,21 @@ def comisiones(request):
     return render(request, 'admin/rutas_casetas/comisiones.html', {
         'form': form, 'historial': Paginator(historial, 25).get_page(request.GET.get('page')),
     })
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def comision_delete(request, id):
+    if not request.user.tiene_modulo(PERMISO):
+        return HttpResponseForbidden()
+
+    comision = get_object_or_404(ComisionViaje.objects.select_for_update(), pk=id)
+    comision.cruces.all().delete()
+    comision.gastos.all().delete()
+    comision.delete()
+    messages.success(request, 'Comprobación eliminada correctamente.')
+    return redirect('app_admin:comision_list')
 
 
 @login_required

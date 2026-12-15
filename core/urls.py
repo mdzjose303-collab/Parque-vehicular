@@ -108,6 +108,7 @@ urlpatterns = [
         path('jaula-cochera/', cochera_views.inventario, name='cochera'),
         path('comprobacion-viajes/', comision_views.comisiones, name='comision_list'),
         path('comprobacion-viajes/<int:id>/', comision_views.comision_detail, name='comision_detail'),
+        path('comprobacion-viajes/<int:id>/eliminar/', comision_views.comision_delete, name='comision_delete'),
         path('comprobacion-viajes/<int:id>/pdf/', comision_views.comision_detail, {'pdf': True}, name='comision_pdf'),
         path('comprobacion-viajes/comprobantes/<int:id>/', comision_views.descargar_comprobante, name='comision_comprobante'),
         path('recursos-viaje/', admin_views.recursos_viaje, name='recursos_viaje'),
