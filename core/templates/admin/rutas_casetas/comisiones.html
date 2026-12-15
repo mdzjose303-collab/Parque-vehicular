@@ -28,7 +28,7 @@
                         <a class="rounded-lg bg-blue-100 px-3 py-2 font-bold text-blue-800" data-membrete-pdf="{{ item.operacion.vehiculo.empresa_propietaria.nombre }}" href="{% url 'app_admin:comision_pdf' item.pk %}">Descargar PDF</a>
                         <form method="post" action="{% url 'app_admin:comision_delete' item.pk %}" onsubmit="return confirm('¿Eliminar esta comprobación y sus gastos y comprobantes? El viaje y sus recargas se conservarán.')">
                             {% csrf_token %}
-                            <button type="submit" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 font-bold text-rose-800 hover:bg-rose-100">Eliminar comprobación</button>
+                            <button type="submit" class="rounded-lg border px-3 py-2 font-bold transition hover:brightness-90" style="background-color:#b91c1c;color:#fff;border-color:#991b1b;">Eliminar comprobación</button>
                         </form>
                     </div></td>
                 </tr>
