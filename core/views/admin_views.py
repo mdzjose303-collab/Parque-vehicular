@@ -1090,8 +1090,15 @@ def vehiculo_create(request):
             return render(request, 'admin/vehiculos/create.html', {
                 'vehiculo': Vehiculo(), 'empresas': empresas, 'estados': estados, 'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo
             })
-        if Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exists():
-            messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+        placa_duplicada = Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exists()
+        serie_duplicada = numero_serie and Vehiculo.objects.filter(
+            numero_serie__iexact=numero_serie,
+        ).exists()
+        if placa_duplicada or serie_duplicada:
+            if placa_duplicada:
+                messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+            if serie_duplicada:
+                messages.error(request, 'Este número de serie ya pertenece a un vehículo.')
             return render(request, 'admin/vehiculos/create.html', {
                 'vehiculo': Vehiculo(placas=placas, empresa_propietaria_id=empresa_id),
                 'empresas': empresas,
@@ -1246,8 +1253,15 @@ def vehiculo_edit(request, id):
             return render(request, 'admin/vehiculos/edit.html', {
                 'vehiculo': vehiculo, 'empresas': empresas, 'estados': estados, 'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo
             })
-        if Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exclude(pk=vehiculo.pk).exists():
-            messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+        placa_duplicada = Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exclude(pk=vehiculo.pk).exists()
+        serie_duplicada = numero_serie and Vehiculo.objects.filter(
+            numero_serie__iexact=numero_serie,
+        ).exclude(pk=vehiculo.pk).exists()
+        if placa_duplicada or serie_duplicada:
+            if placa_duplicada:
+                messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+            if serie_duplicada:
+                messages.error(request, 'Este número de serie ya pertenece a un vehículo.')
             return render(request, 'admin/vehiculos/edit.html', {
                 'vehiculo': vehiculo,
                 'empresas': empresas,
