@@ -1090,6 +1090,15 @@ def vehiculo_create(request):
             return render(request, 'admin/vehiculos/create.html', {
                 'vehiculo': Vehiculo(), 'empresas': empresas, 'estados': estados, 'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo
             })
+        if Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exists():
+            messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+            return render(request, 'admin/vehiculos/create.html', {
+                'vehiculo': Vehiculo(placas=placas, empresa_propietaria_id=empresa_id),
+                'empresas': empresas,
+                'estados': estados,
+                'funcionesVehiculares': funciones_vehiculares,
+                'selectedFunciones': funciones_vehiculo,
+            })
         modelo_3d_file = request.FILES.get('modelo_3d')
         modelo_3d_path = None
         modelo_3d_tablet_path = None
@@ -1236,6 +1245,15 @@ def vehiculo_edit(request, id):
             messages.error(request, 'Las placas, la empresa propietaria y al menos una funcion vehicular son obligatorias.')
             return render(request, 'admin/vehiculos/edit.html', {
                 'vehiculo': vehiculo, 'empresas': empresas, 'estados': estados, 'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo
+            })
+        if Vehiculo.objects.filter(empresa_propietaria_id=empresa_id, placas__iexact=placas).exclude(pk=vehiculo.pk).exists():
+            messages.error(request, 'Esta placa ya pertenece a un vehículo.')
+            return render(request, 'admin/vehiculos/edit.html', {
+                'vehiculo': vehiculo,
+                'empresas': empresas,
+                'estados': estados,
+                'funcionesVehiculares': funciones_vehiculares,
+                'selectedFunciones': funciones_vehiculo,
             })
         modelo_3d_file = request.FILES.get('modelo_3d')
         if modelo_3d_file:
