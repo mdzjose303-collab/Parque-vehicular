@@ -25,6 +25,17 @@ def welcome(request):
     return redirect('login')
 
 
+@login_required
+def panel_operativo(request):
+    destinos = request.user.destinos_autorizados()
+    modulos = [
+        (nombre, destinos[codigo])
+        for codigo, nombre in User.MODULOS
+        if codigo in destinos
+    ]
+    return render(request, 'panel_operativo.html', {'modulos': modulos})
+
+
 class FiltrosCombustible(forms.Form):
     desde = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
     hasta = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))

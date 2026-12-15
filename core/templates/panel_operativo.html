@@ -1,0 +1,17 @@
+{% extends 'layouts/app.html' %}
+
+{% block content %}
+<section class="space-y-6">
+    <header class="rounded-xl border border-blue-200 bg-blue-50 p-6">
+        <h1 class="text-3xl font-black text-slate-900">Panel principal</h1>
+        <p class="mt-2 text-slate-700">Selecciona el módulo que deseas abrir.</p>
+    </header>
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {% for nombre, destino in modulos %}
+            <a href="{% url destino %}" class="rounded-xl border border-blue-200 bg-white p-5 font-bold text-blue-800 shadow-sm hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-blue-600">{{ nombre }}</a>
+        {% empty %}
+            <p class="text-slate-700">Tu cuenta todavía no tiene módulos asignados.</p>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

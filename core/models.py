@@ -186,9 +186,7 @@ class User(AbstractUser):
     def puede_administrar_usuarios(self):
         return self.tiene_modulo('USUARIOS')
 
-    def pagina_inicial(self):
-        if self.rol in self.ROLES_OPERATIVOS_MOBILE:
-            return 'tablet:vehiculos' if self.tiene_modulo('TABLET') else 'mobile:codigo'
+    def destinos_autorizados(self):
         destinos = (
             ('DASHBOARD', 'dashboard'),
             ('EMPRESAS', 'app_admin:empresas_list'),
@@ -210,7 +208,12 @@ class User(AbstractUser):
             ('TABLET', 'tablet:vehiculos'),
             ('USUARIOS', 'usuarios_list'),
         )
-        return next((url for modulo, url in destinos if self.tiene_modulo(modulo)), 'profile')
+        return {modulo: url for modulo, url in destinos if self.tiene_modulo(modulo)}
+
+    def pagina_inicial(self):
+        if self.rol in self.ROLES_OPERATIVOS_MOBILE or self.rol == self.ROL_CONDUCTOR:
+            return 'panel_operativo'
+        return next(iter(self.destinos_autorizados().values()), 'profile')
 
 
 # ---------------------------------------------------------
