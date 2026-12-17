@@ -26,6 +26,7 @@ urlpatterns = [
     path('notificaciones/suscripcion/', push_views.subscription, name='push_subscription'),
     path('push-worker.js', push_views.service_worker, name='push_worker'),
     path('manifest.webmanifest', push_views.manifest, name='push_manifest'),
+    path('tablet/manifest.webmanifest', push_views.manifest, {'tablet': True}, name='tablet_manifest'),
     path('usuarios/', main_views.usuario_list, name='usuarios_list'),
     path('usuarios/agregar/', main_views.usuario_create, name='usuario_create'),
     path('usuarios/<int:id>/editar/', main_views.usuario_edit, name='usuario_edit'),

@@ -105,10 +105,14 @@ def service_worker(request):
 
 
 @require_GET
-def manifest(request):
+def manifest(request, tablet=False):
     return JsonResponse({
-        'id': '/', 'name': 'Parque Vehicular', 'short_name': 'Vehículos',
-        'start_url': '/notificaciones/', 'scope': '/', 'display': 'standalone',
+        'id': '/tablet/' if tablet else '/',
+        'name': 'Parque Vehicular - PC Oficina' if tablet else 'Parque Vehicular',
+        'short_name': 'PC Oficina' if tablet else 'Vehículos',
+        'start_url': '/tablet/' if tablet else '/notificaciones/',
+        'scope': '/tablet/' if tablet else '/',
+        'display': 'standalone',
         'background_color': '#f8fafc', 'theme_color': '#2563eb',
         'icons': [
             {'src': '/static/images/push-192.png', 'sizes': '192x192', 'type': 'image/png'},
