@@ -8,6 +8,7 @@ from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from ..models import PushSubscription
 from ..services.webpush import public_key, validate_subscription
@@ -19,7 +20,16 @@ from ..services.webpush import public_key, validate_subscription
 def preferences(request):
     if not request.user.is_active or not request.user.tiene_acceso_panel:
         return HttpResponse(status=403)
-    return render(request, 'notifications/preferences.html')
+    recent_scan = False
+    try:
+        status = json.loads((settings.BASE_DIR / 'private' / 'push-status.json').read_text(encoding='utf-8'))
+        checked = parse_datetime(status.get('checked_at', ''))
+        recent_scan = bool(checked and 0 <= (timezone.now() - checked).total_seconds() < 180)
+    except (OSError, ValueError, TypeError):
+        pass
+    return render(request, 'notifications/preferences.html', {
+        'push_public_key': public_key(), 'push_recent_scan': recent_scan,
+    })
 
 
 @login_required
