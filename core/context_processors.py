@@ -14,6 +14,8 @@ def ui_flags(request):
             licencias=request.user.tiene_modulo('CONDUCTORES'),
             servicios=request.user.tiene_modulo('SERVICIOS'),
             verificaciones=request.user.tiene_modulo('VERIFICACIONES'),
+            polizas=request.user.tiene_modulo('POLIZAS_SEGURO'),
+            completo=getattr(request.resolver_match, 'url_name', None) == 'push_preferences',
         )
 
     return {

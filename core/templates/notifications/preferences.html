@@ -1,98 +1,21 @@
 {% extends 'layouts/app.html' %}
-{% block title %}Notificaciones del dispositivo{% endblock %}
+{% block title %}Notificaciones{% endblock %}
 {% block content %}
-<section class="mx-auto max-w-2xl rounded-2xl bg-white p-6 shadow-sm" style="margin:1.5rem auto;max-width:42rem;padding:1.5rem;background:white;border:1px solid #dbeafe;border-radius:1rem;">
-    <h1 class="text-2xl font-bold text-blue-900">Notificaciones del dispositivo</h1>
-    <p class="mt-3">Recibe las advertencias de tus módulos aunque tengas cerrada esta página.</p>
-    <ul class="mt-4 list-disc pl-5">
-        <li>Servicios próximos o vencidos por kilometraje y por tiempo.</li>
-        <li>Verificaciones vehiculares pendientes o vencidas.</li>
-        <li>Licencias y pólizas próximas a vencer o vencidas.</li>
+<section class="mx-auto max-w-3xl space-y-4 rounded-xl border border-blue-200 bg-white p-6 shadow-sm">
+    <h1 class="text-2xl font-black text-blue-900">Notificaciones</h1>
+    <p class="text-slate-700">Consulta las alertas vigentes de tus módulos. Se actualizan al abrir o recargar la página.</p>
+    <ul class="space-y-3">
+        {% for alerta in alertas_globales.items %}
+            <li>
+                <a href="{{ alerta.url }}" class="block rounded-lg border p-4 {% if alerta.nivel == 'danger' %}border-red-300 bg-red-50 text-red-900{% else %}border-amber-300 bg-amber-50 text-amber-900{% endif %}">
+                    <span class="block text-sm">{{ alerta.tipo }}</span>
+                    <strong class="block">{{ alerta.titulo }}</strong>
+                    <span class="block">{{ alerta.detalle }}</span>
+                </a>
+            </li>
+        {% empty %}
+            <li class="rounded-lg bg-slate-50 p-4">No tienes alertas activas.</li>
+        {% endfor %}
     </ul>
-    <p class="mt-4">Cada advertencia se envía una vez a este dispositivo. También recibirás las que ya estén activas. Si pasa a vencida, recibirás una nueva notificación.</p>
-    <p class="mt-4">En iPhone o iPad, añade primero este sistema a la pantalla de inicio y ábrelo desde su icono. Se requiere iOS/iPadOS 16.4 o posterior.</p>
-    <p class="mt-3">Las notificaciones requieren conexión a internet, permiso del dispositivo y que el servidor esté encendido. Al cerrar sesión aquí, se desactivan para este dispositivo.</p>
-    {% if push_recent_scan %}
-        <p class="mt-3">El servidor está revisando las advertencias automáticamente.</p>
-    {% else %}
-        <p class="mt-3" role="status">La revisión automática del servidor no está activa en este momento. Contacta al administrador.</p>
-    {% endif %}
-    <p id="push-status" role="status" aria-live="polite" class="mt-4">Comprobando este dispositivo…</p>
-    <div class="mt-4 flex flex-wrap gap-3">
-        <button id="push-enable" type="button" disabled style="padding:.75rem 1rem;border-radius:.6rem;background:#1d4ed8;color:white;">Activar en este dispositivo</button>
-        <button id="push-disable" type="button" disabled style="padding:.75rem 1rem;border:1px solid #94a3b8;border-radius:.6rem;">Desactivar</button>
-        <button id="push-test" type="button" disabled style="padding:.75rem 1rem;border:1px solid #2563eb;border-radius:.6rem;color:#1d4ed8;">Verificar notificaciones</button>
-    </div>
-    <div id="push-config" data-key="{{ push_public_key }}" data-worker="{% url 'push_worker' %}" data-subscribe="{% url 'push_subscription' %}"></div>
 </section>
-<script>
-(() => {
-    const config = document.getElementById('push-config').dataset;
-    const status = document.getElementById('push-status');
-    const enable = document.getElementById('push-enable');
-    const disable = document.getElementById('push-disable');
-    const test = document.getElementById('push-test');
-    let registration;
-    const show = (active) => {
-        enable.disabled = active; disable.disabled = !active;
-        test.disabled = !active;
-        status.textContent = active ? 'Notificaciones activadas en este dispositivo.' : 'Notificaciones desactivadas en este dispositivo.';
-    };
-    async function save(action, subscription) {
-        const csrf = document.querySelector('meta[name="csrf-token"]').content;
-        const response = await fetch(config.subscribe, {
-            method: 'POST', credentials: 'same-origin',
-            headers: {'Content-Type': 'application/json', 'X-CSRFToken': csrf},
-            body: JSON.stringify({action, subscription: subscription.toJSON()}),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || response.redirected) throw new Error(result.error || 'No se pudo guardar. Recarga la página y vuelve a iniciar sesión si es necesario.');
-        return result;
-    }
-    async function initialize() {
-        if (!window.isSecureContext) throw new Error('Abre el sistema desde su dirección HTTPS para activar las notificaciones.');
-        if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-            throw new Error('Este navegador no admite notificaciones. En iPhone, abre el sistema desde su icono en la pantalla de inicio.');
-        }
-        if (!config.key) throw new Error('El servidor todavía no tiene configurado el envío de notificaciones.');
-        registration = await navigator.serviceWorker.register(config.worker, {scope: '/'});
-        await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
-        show(subscription ? (await save('status', subscription)).active : false);
-        if (Notification.permission === 'denied') status.textContent = 'Las notificaciones están bloqueadas. Permítelas en la configuración del navegador o dispositivo.';
-    }
-    enable.addEventListener('click', async () => {
-        enable.disabled = true;
-        try {
-            // Invocar el permiso directamente desde el clic, necesario en iOS.
-            const permission = await Notification.requestPermission();
-            if (permission !== 'granted') throw new Error('Permite las notificaciones para recibir las advertencias.');
-            const padding = '='.repeat((4 - config.key.length % 4) % 4);
-            const raw = atob((config.key + padding).replace(/-/g, '+').replace(/_/g, '/'));
-            const key = Uint8Array.from(raw, c => c.charCodeAt(0));
-            const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: key});
-            show((await save('enable', subscription)).active);
-        } catch (error) { status.textContent = error.message; enable.disabled = false; }
-    });
-    disable.addEventListener('click', async () => {
-        disable.disabled = true;
-        try {
-            const subscription = await registration.pushManager.getSubscription();
-            if (subscription) { await save('disable', subscription); await subscription.unsubscribe(); }
-            show(false);
-        } catch (error) { status.textContent = error.message; disable.disabled = false; }
-    });
-    test.addEventListener('click', async () => {
-        test.disabled = true;
-        status.textContent = 'Verificando el envío de notificaciones…';
-        try {
-            const subscription = await registration.pushManager.getSubscription();
-            if (!subscription) throw new Error('Vuelve a activar las notificaciones en este dispositivo.');
-            status.textContent = (await save('test', subscription)).message;
-        } catch (error) { status.textContent = error.message; }
-        finally { test.disabled = false; }
-    });
-    initialize().catch(error => { status.textContent = error.message; });
-})();
-</script>
 {% endblock %}

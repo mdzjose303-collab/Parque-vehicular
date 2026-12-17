@@ -4,7 +4,7 @@ from django.db.models import OuterRef, Subquery, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Conductor, ServicioVehicular, VerificacionVehicular
+from ..models import Conductor, PolizaSeguro, ServicioVehicular, VerificacionVehicular
 from .verification_calendar import ensure_annual_verifications, verification_schedule
 
 
@@ -202,21 +202,24 @@ def verification_alerts():
     return primary_verification_alerts(periods)
 
 
-def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True):
+def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True, polizas=False, completo=False):
+    limite = None if completo else 5
+    hoy = timezone.localdate()
+    polizas_qs = PolizaSeguro.objects.filter(fecha_fin__lte=hoy + datetime.timedelta(days=60)) if polizas else PolizaSeguro.objects.none()
     licencias_qs = license_alerts() if licencias else Conductor.objects.none()
     licencias_total = licencias_qs.count()
     servicios_alerta = service_alerts() if servicios else []
     verificaciones_alerta = verification_alerts() if verificaciones else []
 
     alertas = {
-        "total": licencias_total + len(servicios_alerta) + len(verificaciones_alerta),
+        "total": licencias_total + len(servicios_alerta) + len(verificaciones_alerta) + polizas_qs.count(),
         "licencias": licencias_total,
         "servicios": len(servicios_alerta),
         "verificaciones": len(verificaciones_alerta),
         "items": [],
     }
 
-    for conductor in licencias_qs[:5]:
+    for conductor in licencias_qs[:limite]:
         alertas["items"].append({
             "tipo": "Licencia",
             "titulo": conductor.nombre,
@@ -225,7 +228,7 @@ def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True)
             "nivel": "danger" if conductor.licencia_vencida() else "warning",
         })
 
-    for servicio in servicios_alerta[:5]:
+    for servicio in servicios_alerta[:limite]:
         alertas["items"].append({
             "tipo": "Servicio",
             "titulo": servicio.vehiculo.placas if servicio.vehiculo_id else "Vehiculo",
@@ -234,7 +237,7 @@ def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True)
             "nivel": "warning",
         })
 
-    for periodo in verificaciones_alerta[:5]:
+    for periodo in verificaciones_alerta[:limite]:
         vehicle = periodo["vehiculo"]
         vehicle_name = vehicle.nombre_vehiculo or vehicle.marca or "Vehículo sin nombre"
         alertas["items"].append({
@@ -245,7 +248,17 @@ def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True)
             "nivel": periodo["nivel"],
         })
 
-    alertas["items"] = alertas["items"][:8]
+    for poliza in polizas_qs[:limite]:
+        vencida = poliza.fecha_fin < hoy
+        alertas["items"].append({
+            "tipo": "Póliza",
+            "titulo": poliza.numero_poliza,
+            "detalle": f"{'Venció' if vencida else 'Vence'} el {poliza.fecha_fin:%d/%m/%Y}",
+            "url": reverse("app_admin:polizas_seguro_list"),
+            "nivel": "danger" if vencida else "warning",
+        })
+    if not completo:
+        alertas["items"] = alertas["items"][:8]
     return alertas
 
 
