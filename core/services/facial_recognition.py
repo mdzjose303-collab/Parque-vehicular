@@ -110,6 +110,16 @@ def embedding_from_image(image) -> tuple[list[float] | None, float | None]:
 def embedding_from_bytes(content: bytes) -> tuple[list[float] | None, str | None]:
     image = decode_image_bytes(content)
     embedding, _confidence = embedding_from_image(image)
+    if embedding is None and max(image.shape[:2]) > 1280:
+        import cv2
+
+        height, width = image.shape[:2]
+        scale = 1280 / max(height, width)
+        resized = cv2.resize(
+            image, (max(1, round(width * scale)), max(1, round(height * scale))),
+            interpolation=cv2.INTER_AREA,
+        )
+        embedding, _confidence = embedding_from_image(resized)
     image_hash = hashlib.md5(content).hexdigest()
     return embedding, image_hash
 
