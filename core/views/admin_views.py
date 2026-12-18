@@ -244,12 +244,8 @@ def empresa_list(request):
     if q:
         empresas_qs = empresas_qs.filter(nombre__icontains=q)
         
-    empresas_qs = empresas_qs.order_by('-id')
-    
-    paginator = Paginator(empresas_qs, 9)
-    page_number = request.GET.get('page')
-    empresas = paginator.get_page(page_number)
-    
+    empresas = empresas_qs.order_by('-id')
+
     metricas = Empresa.objects.aggregate(
         total=Count('id', distinct=True),
         activas=Count('id', filter=Q(activo=True), distinct=True),
@@ -1650,18 +1646,15 @@ def servicio_list(request):
         servicio.resumen_total_gasto = resumen.get('total_gasto') or Decimal('0')
         servicio.estado_motor_afinacion = afinacion_por_vehiculo.get(servicio.vehiculo_id, 'sin_afinacion')
     
-    vigentes = list(ultimos_por_vehiculo.values())
-    paginator = Paginator(vigentes, 15)
-    servicios = paginator.get_page(request.GET.get('page'))
+    servicios = list(ultimos_por_vehiculo.values())
     for servicio in servicios:
         servicio.es_referencia_vigente = True
-    servicios_vigentes = list(servicios)
-    servicios_vigentes_total = len(ultimos_por_vehiculo)
+    servicios_vigentes_total = len(servicios)
     servicios_historial_total = servicios_qs.count()
     
     return render(request, 'admin/servicios/list.html', {
         'servicios': servicios,
-        'serviciosVigentes': servicios_vigentes,
+        'serviciosVigentes': servicios,
         'alertasServicio': alertas_servicio,
         'metricas': {
             'alertas_servicio': len(alertas_servicio),
@@ -2646,12 +2639,8 @@ def verificacion_list(request):
             'color_nombre': periodos[0]['color_nombre'] if periodos else '',
         })
     
-    paginator = Paginator(grupos_verificacion, 15)
-    page_number = request.GET.get('page')
-    verificaciones = paginator.get_page(page_number)
-    
     return render(request, 'admin/verificaciones/list.html', {
-        'verificaciones': verificaciones,
+        'verificaciones': grupos_verificacion,
         'alertasVerificacion': alertas_verificacion,
         'metricas': {
             'alertas_verificacion': len(alertas_verificacion),
