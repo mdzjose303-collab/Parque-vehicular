@@ -347,12 +347,8 @@ def conductor_list(request):
     if empresa_id:
         conductores_qs = conductores_qs.filter(empresa_id=empresa_id)
         
-    conductores_qs = conductores_qs.order_by('-id')
-    
-    paginator = Paginator(conductores_qs, 9)
-    page_number = request.GET.get('page')
-    conductores = paginator.get_page(page_number)
-    
+    conductores = conductores_qs.order_by('-id')
+
     empresas = Empresa.objects.filter(activo=True).order_by('nombre')
     
     alertas_licencia = license_alerts()
