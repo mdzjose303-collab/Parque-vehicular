@@ -26,6 +26,10 @@
     </div>
     {% if is_edit and conductor.licencia_imagen %}<img data-license-current src="/media/{{ conductor.licencia_imagen }}" alt="Licencia actual de {{ conductor.nombre }}" style="max-width:320px;max-height:220px;margin-top:12px;border-radius:12px;object-fit:contain;border:1px solid #cbd5e1">{% endif %}
     <img data-license-preview hidden alt="Imagen seleccionada de la licencia" style="max-width:320px;max-height:220px;margin-top:12px;border-radius:12px;object-fit:contain;border:1px solid #cbd5e1">
+    <div data-license-save hidden class="mt-3">
+        <button type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 font-black text-white hover:bg-blue-800">Guardar foto de licencia</button>
+        <p class="mt-1 text-xs text-slate-600">{% if is_public_registration %}Este botón envía tu registro completo y usa el enlace de registro.{% else %}Este botón guarda la foto junto con los datos del conductor.{% endif %}</p>
+    </div>
 </div>
 <script>
 (() => {
@@ -38,6 +42,7 @@
     const preview = root.querySelector('[data-license-preview]');
     const current = root.querySelector('[data-license-current]');
     const status = root.querySelector('[data-license-status]');
+    const save = root.querySelector('[data-license-save]');
     const form = root.closest('form');
     let stream = null;
     let previewURL = null;
@@ -54,6 +59,7 @@
         if (previewURL) URL.revokeObjectURL(previewURL);
         const file = input.files[0];
         preview.hidden = !file;
+        save.hidden = !file;
         if (!file) { status.textContent = ''; return; }
         previewURL = URL.createObjectURL(file);
         preview.src = previewURL;
@@ -114,7 +120,7 @@
     });
     form.addEventListener('change', event => {
         if (event.target.name === 'quitar_licencia_imagen' && event.target.checked) {
-            stop(); input.value = ''; preview.hidden = true; if (current) current.hidden = true;
+            stop(); input.value = ''; showSelection(); if (current) current.hidden = true;
         }
     });
     window.addEventListener('pagehide', () => { stop(); if (previewURL) URL.revokeObjectURL(previewURL); });

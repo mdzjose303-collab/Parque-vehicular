@@ -24,7 +24,7 @@
         {% if error %}<div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 font-bold text-rose-800">{{ error }}</div>{% endif %}
 
         <form method="post" enctype="multipart/form-data" class="space-y-5">{% csrf_token %}
-            {% include 'admin/conductores/_form.html' %}
+            {% include 'admin/conductores/_form.html' with is_public_registration=True %}
             <div class="sticky bottom-0 -mx-3 border-t border-slate-200 bg-white/95 px-3 py-3 shadow-[0_-12px_30px_-20px_rgba(15,23,42,.5)] backdrop-blur sm:static sm:mx-0 sm:rounded-xl sm:border sm:p-4">
                 <button type="submit" class="min-h-12 w-full rounded-xl bg-blue-600 px-5 py-3 text-base font-black text-white shadow-lg shadow-blue-900/20 transition active:scale-[.99]">Guardar mi registro</button>
             </div>
