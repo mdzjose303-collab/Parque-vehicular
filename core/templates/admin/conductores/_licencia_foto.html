@@ -19,7 +19,7 @@
             </div>
         </div>
         <div class="flex flex-col gap-2 sm:flex-row">
-            <button type="button" data-license-capture disabled class="min-h-11 rounded-lg bg-amber-600 px-4 py-2 font-black text-white">Capturar licencia</button>
+            <button type="button" data-license-capture disabled class="min-h-11 rounded-lg bg-amber-600 px-4 py-2 font-black text-white" style="background:#1d4ed8;color:#fff;border:1px solid #1e40af;">Capturar licencia</button>
             <button type="button" data-license-switch class="min-h-11 rounded-lg bg-white px-4 py-2 font-black text-amber-800 ring-1 ring-amber-300">Cambiar cámara</button>
             <button type="button" data-license-cancel class="min-h-11 rounded-lg bg-slate-100 px-4 py-2 font-black text-slate-700">Cancelar cámara</button>
         </div>
@@ -27,7 +27,7 @@
     {% if is_edit and conductor.licencia_imagen %}<img data-license-current src="/media/{{ conductor.licencia_imagen }}" alt="Licencia actual de {{ conductor.nombre }}" style="max-width:320px;max-height:220px;margin-top:12px;border-radius:12px;object-fit:contain;border:1px solid #cbd5e1">{% endif %}
     <img data-license-preview hidden alt="Imagen seleccionada de la licencia" style="max-width:320px;max-height:220px;margin-top:12px;border-radius:12px;object-fit:contain;border:1px solid #cbd5e1">
     <div data-license-save hidden class="mt-3">
-        <button type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 font-black text-white hover:bg-blue-800">Guardar foto de licencia</button>
+        <button type="submit" class="min-h-11 rounded-lg bg-blue-700 px-4 py-2 font-black text-white hover:bg-blue-800" style="background:#1d4ed8;color:#fff;border:1px solid #1e40af;">Guardar foto de licencia</button>
         <p class="mt-1 text-xs text-slate-600">{% if is_public_registration %}Este botón envía tu registro completo y usa el enlace de registro.{% else %}Este botón guarda la foto junto con los datos del conductor.{% endif %}</p>
     </div>
 </div>
