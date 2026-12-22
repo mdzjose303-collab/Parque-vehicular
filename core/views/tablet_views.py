@@ -1517,18 +1517,27 @@ def cancelar(request):
 @require_POST
 def cancelar_salida(request, operacion_id):
     """Cancela la reserva pendiente desde la misma tablet que la creó."""
-    from django.db import transaction
     if request.session.get('tablet_salida_cancelable') != operacion_id:
         from django.http import HttpResponseForbidden
         return HttpResponseForbidden('Esta salida no pertenece a esta sesión de tablet.')
+    if not cancelar_salida_pendiente(operacion_id):
+        messages.error(request, 'La salida ya no tiene un checklist pendiente.')
+        return redirect('tablet:vehiculos')
+    request.session.pop('tablet_salida_cancelable', None)
+    messages.success(request, 'Salida cancelada. El vehículo y sus recursos quedaron disponibles.')
+    return redirect('tablet:vehiculos')
+
+
+def cancelar_salida_pendiente(operacion_id):
+    from django.db import transaction
+
     with transaction.atomic():
         referencia = get_object_or_404(OperacionVehicular, pk=operacion_id)
         unidad = Vehiculo.objects.select_for_update().get(pk=referencia.vehiculo_id)
         operacion = OperacionVehicular.objects.select_for_update().get(pk=operacion_id)
         if (operacion.estado != 'ABIERTA' or operacion.mobile_checklist_completed_at
-                or operacion.checklist_salida_id):
-            messages.error(request, 'La salida ya no está pendiente y no se puede cancelar desde esta pantalla.')
-            return redirect('tablet:vehiculos')
+                or operacion.checklist_salida_id or not operacion.mobile_checklist_token):
+            return False
         operacion.estado = 'CANCELADA'
         operacion.mobile_checklist_token = None
         operacion.mobile_checklist_code = None
@@ -1546,6 +1555,4 @@ def cancelar_salida(request, operacion_id):
                 if resource.estado == 'EN_USO' and not resource.operaciones.filter(estado='ABIERTA').exists():
                     resource.estado = 'DISPONIBLE'
                     resource.save(update_fields=['estado'])
-    request.session.pop('tablet_salida_cancelable', None)
-    messages.success(request, 'Salida cancelada. El vehículo y sus recursos quedaron disponibles.')
-    return redirect('tablet:vehiculos')
+    return True

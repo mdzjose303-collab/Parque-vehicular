@@ -116,6 +116,25 @@ def analisis_combustible(request, formato=None):
     return render(request, 'admin/analisis_combustible.html', contexto, status=400 if formato else 200)
 
 
+def _puede_liberar_vehiculo(user):
+    return user.is_superuser or user.rol in (User.ROL_ADMIN, User.ROL_ADMIN_RUTAS)
+
+
+@login_required
+@require_POST
+def operacion_liberar(request, id):
+    if not _puede_liberar_vehiculo(request.user):
+        raise PermissionDenied
+
+    from .tablet_views import cancelar_salida_pendiente
+
+    if cancelar_salida_pendiente(id):
+        messages.success(request, 'Salida pendiente cancelada. Se liberaron los recursos que ya no están asignados.')
+    else:
+        messages.error(request, 'Esta salida ya no tiene un checklist pendiente.')
+    return redirect('dashboard')
+
+
 @login_required
 def dashboard(request):
     # Estadísticas básicas
@@ -212,6 +231,7 @@ def dashboard(request):
         'operaciones_mes': operaciones_mes,
         'ultimas_operaciones': ultimas_operaciones,
         'vehiculos_en_operacion': vehiculos_en_operacion,
+        'puede_liberar_vehiculo': _puede_liberar_vehiculo(request.user),
         'fleet_status': fleet_status,
     }
     

@@ -15,6 +15,7 @@ urlpatterns = [
     path('api/v1/comprobaciones-viaje/', comision_views.comprobaciones_api, name='comprobaciones_api'),
     path('dashboard/', main_views.dashboard, name='dashboard'),
     path('panel-operativo/', main_views.panel_operativo, name='panel_operativo'),
+    path('dashboard/operaciones/<int:id>/liberar/', main_views.operacion_liberar, name='operacion_liberar'),
     path('dashboard/operaciones/<int:id>/observaciones/', main_views.operacion_observaciones_update, name='operacion_observaciones_update'),
 
     path('login/', auth_views.login_view, name='login'),
