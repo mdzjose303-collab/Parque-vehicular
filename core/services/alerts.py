@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import Conductor, PolizaSeguro, ServicioVehicular, VerificacionVehicular
+from ..push_models import PushAlert
 from .verification_calendar import ensure_annual_verifications, verification_schedule
 
 
@@ -202,7 +203,7 @@ def verification_alerts():
     return primary_verification_alerts(periods)
 
 
-def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True, polizas=False, completo=False):
+def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True, polizas=False, recursos=False, completo=False):
     limite = None if completo else 5
     hoy = timezone.localdate()
     polizas_qs = PolizaSeguro.objects.filter(fecha_fin__lte=hoy + datetime.timedelta(days=60)) if polizas else PolizaSeguro.objects.none()
@@ -257,6 +258,22 @@ def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True,
             "url": reverse("app_admin:polizas_seguro_list"),
             "nivel": "danger" if vencida else "warning",
         })
+    if recursos:
+        entregas = PushAlert.objects.filter(
+            module='RECURSOS_VIAJE', active=True,
+            created_at__gte=timezone.now() - datetime.timedelta(days=1),
+        ).order_by('-created_at', '-pk')
+        alertas["total"] += entregas.count()
+        alertas["items"][:0] = [
+            {
+                "tipo": "Recursos de viaje",
+                "titulo": entrega.title,
+                "detalle": entrega.body,
+                "url": entrega.url,
+                "nivel": "info",
+            }
+            for entrega in entregas[:limite]
+        ]
     if not completo:
         alertas["items"] = alertas["items"][:8]
     return alertas
