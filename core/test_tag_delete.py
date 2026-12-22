@@ -14,18 +14,20 @@ class TagDeleteTests(TestCase):
         self.assertEqual(self.client.post(self.url).status_code, 302)
         self.assertFalse(TagVehicular.objects.filter(pk=self.tag.pk).exists())
 
-    def test_tag_in_use_is_preserved(self):
+    def test_tag_in_use_can_be_deleted(self):
         self.tag.estado = 'EN_USO'
         self.tag.save()
         self.client.post(self.url)
-        self.assertTrue(TagVehicular.objects.filter(pk=self.tag.pk).exists())
+        self.assertFalse(TagVehicular.objects.filter(pk=self.tag.pk).exists())
 
-    def test_historical_operation_prevents_deletion(self):
+    def test_historical_operation_survives_tag_deletion(self):
         company = Empresa.objects.create(nombre='Empresa')
         vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='TEST-1')
-        OperacionVehicular.objects.create(vehiculo=vehicle, tag=self.tag, tipo_movimiento='MANUAL', estado='CERRADA')
+        operation = OperacionVehicular.objects.create(vehiculo=vehicle, tag=self.tag, tipo_movimiento='MANUAL', estado='CERRADA')
         self.client.post(self.url)
-        self.assertTrue(TagVehicular.objects.filter(pk=self.tag.pk).exists())
+        self.assertFalse(TagVehicular.objects.filter(pk=self.tag.pk).exists())
+        operation.refresh_from_db()
+        self.assertIsNone(operation.tag_id)
 
     def test_get_cannot_delete(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)
@@ -55,21 +57,23 @@ class FuelCardDeleteTests(TestCase):
         self.assertEqual(self.client.post(self.url).status_code, 302)
         self.assertFalse(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
 
-    def test_card_in_use_is_preserved(self):
+    def test_card_in_use_can_be_deleted(self):
         self.card.estado = 'EN_USO'
         self.card.save(update_fields=['estado'])
         self.client.post(self.url)
-        self.assertTrue(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+        self.assertFalse(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
 
-    def test_historical_operation_prevents_card_deletion(self):
+    def test_historical_operation_survives_card_deletion(self):
         company = Empresa.objects.create(nombre='Empresa tarjeta')
         vehicle = Vehiculo.objects.create(empresa_propietaria=company, placas='CARD-1')
-        OperacionVehicular.objects.create(
+        operation = OperacionVehicular.objects.create(
             vehiculo=vehicle, tarjeta_gasolina=self.card,
             tipo_movimiento='MANUAL', estado='CERRADA',
         )
         self.client.post(self.url)
-        self.assertTrue(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+        self.assertFalse(TarjetaGasolina.objects.filter(pk=self.card.pk).exists())
+        operation.refresh_from_db()
+        self.assertIsNone(operation.tarjeta_gasolina_id)
 
     def test_get_cannot_delete_card(self):
         self.assertEqual(self.client.get(self.url).status_code, 405)

@@ -2451,28 +2451,12 @@ def tags_vehiculares(request):
 def tag_delete(request, id):
     if not request.user.tiene_modulo('RECURSOS_VIAJE'):
         return HttpResponseForbidden('No tienes permiso para eliminar TAGs.')
-    try:
-        with transaction.atomic():
-            tag = get_object_or_404(TagVehicular.objects.select_for_update(), pk=id)
-            if tag.estado != 'DISPONIBLE':
-                messages.error(
-                    request,
-                    'No se puede eliminar este TAG porque está en uso. Registra primero su devolución.',
-                )
-            elif tag.operaciones.exists():
-                messages.error(
-                    request,
-                    'No se puede eliminar este TAG porque tiene viajes registrados y debe conservarse en el historial.',
-                )
-            else:
-                nombre = tag.nombre
-                tag.delete()
-                messages.success(request, f'{nombre} fue eliminado correctamente.')
-    except ProtectedError:
-        messages.error(
-            request,
-            'No se puede eliminar este TAG porque tiene viajes registrados y debe conservarse en el historial.',
-        )
+    with transaction.atomic():
+        tag = get_object_or_404(TagVehicular.objects.select_for_update(), pk=id)
+        nombre = tag.nombre
+        tag.operaciones.update(tag=None)
+        tag.delete()
+    messages.success(request, f'{nombre} fue eliminado correctamente.')
     return redirect('app_admin:recursos_viaje')
 
 
@@ -2481,28 +2465,12 @@ def tag_delete(request, id):
 def tarjeta_gasolina_delete(request, id):
     if not request.user.tiene_modulo('RECURSOS_VIAJE'):
         return HttpResponseForbidden('No tienes permiso para eliminar tarjetas de gasolina.')
-    try:
-        with transaction.atomic():
-            tarjeta = get_object_or_404(TarjetaGasolina.objects.select_for_update(), pk=id)
-            if tarjeta.estado != 'DISPONIBLE':
-                messages.error(
-                    request,
-                    'No se puede eliminar esta tarjeta porque está en uso. Registra primero su devolución.',
-                )
-            elif tarjeta.operaciones.exists():
-                messages.error(
-                    request,
-                    'No se puede eliminar esta tarjeta porque tiene viajes registrados y debe conservarse en el historial.',
-                )
-            else:
-                nombre = tarjeta.nombre
-                tarjeta.delete()
-                messages.success(request, f'{nombre} fue eliminada correctamente.')
-    except ProtectedError:
-        messages.error(
-            request,
-            'No se puede eliminar esta tarjeta porque tiene viajes registrados y debe conservarse en el historial.',
-        )
+    with transaction.atomic():
+        tarjeta = get_object_or_404(TarjetaGasolina.objects.select_for_update(), pk=id)
+        nombre = tarjeta.nombre
+        tarjeta.operaciones.update(tarjeta_gasolina=None)
+        tarjeta.delete()
+    messages.success(request, f'{nombre} fue eliminada correctamente.')
     return redirect('app_admin:recursos_viaje')
 
 
