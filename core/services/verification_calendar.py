@@ -81,7 +81,9 @@ def ensure_annual_verifications(year=None):
 
     year = int(year or timezone.localdate().year)
     created = 0
-    vehicles = Vehiculo.objects.exclude(estado='BAJA').order_by('id')
+    vehicles = Vehiculo.objects.exclude(estado='BAJA').exclude(
+        verificaciones_vehiculares__anio=year,
+    ).order_by('id')
     for vehicle in vehicles:
         try:
             _verification, was_created = ensure_vehicle_annual_verification(vehicle, year)

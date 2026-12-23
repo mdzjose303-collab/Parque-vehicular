@@ -1,4 +1,6 @@
 import base64
+from uuid import uuid4
+from unittest.mock import patch
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
@@ -54,6 +56,25 @@ class VehicleIncidentTests(TestCase):
         self.assertEqual(IncidenciaVehicular.objects.filter(vehiculo=self.vehicle).count(), 2)
         first = IncidenciaVehicular.objects.get(descripcion='Golpe en puerta')
         self.assertEqual(first.fotos.count(), 3)
+
+    def test_repeated_submission_creates_one_incident(self):
+        url = reverse('app_admin:incidencia_create', args=[self.vehicle.pk])
+        data = {'clave_envio': str(uuid4()), 'nueva_descripcion_0': 'Envío reintentado'}
+        destination = reverse('app_admin:incidencias_list')
+        self.assertRedirects(self.client.post(url, data), destination)
+        self.assertRedirects(self.client.post(url, data), destination)
+        self.assertEqual(IncidenciaVehicular.objects.filter(vehiculo=self.vehicle).count(), 1)
+
+    def test_storage_failure_keeps_submission_retryable(self):
+        url = reverse('app_admin:incidencia_create', args=[self.vehicle.pk])
+        key = str(uuid4())
+        data = {'clave_envio': key, 'nueva_descripcion_0': 'Guardar después del fallo'}
+        with patch('core.views.admin_views._guardar_foto_incidencia', side_effect=OSError):
+            response = self.client.post(url, {**data, 'nuevas_fotos_0': photo('fallo.png')})
+        self.assertContains(response, 'No se pudieron guardar las fotografías')
+        self.assertFalse(IncidenciaVehicular.objects.filter(vehiculo=self.vehicle).exists())
+        self.assertRedirects(self.client.post(url, data), reverse('app_admin:incidencias_list'))
+        self.assertEqual(IncidenciaVehicular.objects.filter(vehiculo=self.vehicle).count(), 1)
 
     def test_rejects_more_than_three_photos_for_one_incident(self):
         response = self.client.post(

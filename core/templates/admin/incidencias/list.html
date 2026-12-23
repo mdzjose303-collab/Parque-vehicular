@@ -27,4 +27,27 @@
 {% empty %}<div class="rounded-xl border border-dashed border-slate-300 bg-white/60 p-10 text-center font-bold text-slate-500">No hay vehículos registrados.</div>{% endfor %}
 </section>
 </div>
+{% if ultimo_envio_incidencias %}
+{{ ultimo_envio_incidencias|json_script:"incidencias-envio-confirmado" }}
+<script>
+(() => {
+    if (!window.indexedDB) return;
+    const token = JSON.parse(document.getElementById('incidencias-envio-confirmado').textContent);
+    const request = indexedDB.open('parque-incidencias', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('borradores');
+    request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction('borradores', 'readwrite');
+        const cursor = tx.objectStore('borradores').openCursor();
+        cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (!row) return;
+            if (row.value.token === token) row.delete();
+            row.continue();
+        };
+        tx.oncomplete = () => db.close();
+    };
+})();
+</script>
+{% endif %}
 {% endblock %}

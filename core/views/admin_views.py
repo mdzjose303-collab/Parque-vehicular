@@ -1,3 +1,6 @@
+import logging
+from contextlib import contextmanager
+from uuid import UUID, uuid4
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django import forms
@@ -14,7 +17,7 @@ from urllib.parse import urlencode, urlsplit
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.urls import reverse
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.storage import default_storage
 from django.core.validators import MinValueValidator, URLValidator
 from django.utils.http import content_disposition_header
@@ -25,7 +28,7 @@ import hashlib
 import datetime
 from decimal import Decimal, InvalidOperation
 
-from ..models import OperacionVehicular, Empresa, Conductor, AcompananteExterno, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina, IncidenciaVehicular, IncidenciaVehicularFoto
+from ..models import OperacionVehicular, Empresa, Conductor, AcompananteExterno, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina, IncidenciaVehicular, IncidenciaVehicularFoto, EnvioIncidencias
 from ..constants import FUNCIONES_VEHICULARES, NIVELES_COMBUSTIBLE
 from ..services.service_pdf import service_pdf_response
 from ..services.driver_pdf import driver_pdf_response
@@ -845,6 +848,48 @@ def _validar_fotos_incidencia(files, total_existente=0):
     return None
 
 
+logger = logging.getLogger(__name__)
+
+
+def _confirmar_envio_incidencias(request, clave):
+    request.session['ultimo_envio_incidencias'] = str(clave)
+    return modal_saved_or_redirect(request, 'app_admin:incidencias_list')
+
+
+def _clave_envio_incidencias(request):
+    try:
+        return UUID(request.POST.get('clave_envio', ''))
+    except ValueError:
+        return uuid4()
+
+
+@contextmanager
+def _envio_incidencias(request, vehiculo, clave):
+    archivos = []
+    try:
+        with transaction.atomic():
+            envio, nuevo = EnvioIncidencias.objects.get_or_create(
+                clave=clave, defaults={'usuario': request.user, 'vehiculo': vehiculo},
+            )
+            if envio.usuario_id != request.user.pk or envio.vehiculo_id != vehiculo.pk:
+                raise PermissionDenied
+            yield archivos if nuevo else None
+    except Exception:
+        for archivo in archivos:
+            try:
+                archivo.delete(save=False)
+            except OSError:
+                logger.exception('No se pudo limpiar un archivo de incidencia')
+        raise
+
+
+def _guardar_foto_incidencia(incidencia, foto, archivos):
+    registro = IncidenciaVehicularFoto(incidencia=incidencia)
+    registro.archivo.save(foto.name, foto, save=False)
+    archivos.append(registro.archivo)
+    registro.save()
+
+
 def _cantidad_nuevas_incidencias(request):
     try:
         return max(1, min(int(request.POST.get('new_count', '1')), 20))
@@ -870,8 +915,12 @@ def incidencia_create(request, vehiculo_id):
     if not _puede_gestionar_incidencias(request):
         return HttpResponseForbidden('No tienes permiso para registrar incidencias vehiculares.')
     vehiculo = get_object_or_404(Vehiculo, pk=vehiculo_id)
+    clave = _clave_envio_incidencias(request)
     errores = []
     if request.method == 'POST':
+        if EnvioIncidencias.objects.filter(clave=clave, usuario=request.user, vehiculo=vehiculo).exists():
+            messages.success(request, 'El envío ya se había guardado.')
+            return _confirmar_envio_incidencias(request, clave)
         nuevos = []
         for index in range(_cantidad_nuevas_incidencias(request)):
             descripcion = request.POST.get(f'nueva_descripcion_{index}', '').strip()
@@ -891,18 +940,24 @@ def incidencia_create(request, vehiculo_id):
             for error in errores:
                 messages.error(request, error)
         else:
-            with transaction.atomic():
-                for descripcion, fotos in nuevos:
-                    incidencia = IncidenciaVehicular.objects.create(
-                        vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
-                    )
-                    for foto in fotos:
-                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
-            messages.success(request, f'Se registraron {len(nuevos)} incidencia(s) correctamente.')
-            return modal_saved_or_redirect(request, 'app_admin:incidencias_list')
+            try:
+                with _envio_incidencias(request, vehiculo, clave) as archivos:
+                    if archivos is None:
+                        return _confirmar_envio_incidencias(request, clave)
+                    for descripcion, fotos in nuevos:
+                        incidencia = IncidenciaVehicular.objects.create(
+                            vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
+                        )
+                        for foto in fotos:
+                            _guardar_foto_incidencia(incidencia, foto, archivos)
+            except OSError:
+                errores.append('No se pudieron guardar las fotografías. Vuelve a intentar el envío.')
+            else:
+                messages.success(request, f'Se registraron {len(nuevos)} incidencia(s) correctamente.')
+                return _confirmar_envio_incidencias(request, clave)
     return render(request, 'admin/incidencias/form.html', {
         'vehiculo': vehiculo, 'incidencias': [], 'modo_edicion': False,
-        'errores_incidencia': errores,
+        'errores_incidencia': errores, 'clave_envio': clave,
     })
 
 
@@ -914,8 +969,12 @@ def incidencia_edit(request, vehiculo_id):
     incidencias = list(
         vehiculo.incidencias_vehiculares.prefetch_related('fotos').order_by('-created_at', '-id')
     )
+    clave = _clave_envio_incidencias(request)
     errores = []
     if request.method == 'POST':
+        if EnvioIncidencias.objects.filter(clave=clave, usuario=request.user, vehiculo=vehiculo).exists():
+            messages.success(request, 'El envío ya se había guardado.')
+            return _confirmar_envio_incidencias(request, clave)
         actualizaciones = []
         archivos_a_eliminar = []
         for incidencia in incidencias:
@@ -954,28 +1013,34 @@ def incidencia_edit(request, vehiculo_id):
             for error in errores:
                 messages.error(request, error)
         else:
-            with transaction.atomic():
-                for incidencia, descripcion, fotos_eliminar, fotos_nuevas in actualizaciones:
-                    incidencia.descripcion = descripcion
-                    incidencia.save(update_fields=['descripcion', 'updated_at'])
-                    for foto in fotos_eliminar:
-                        archivos_a_eliminar.append(foto.archivo.name)
-                        foto.delete()
-                    for foto in fotos_nuevas:
-                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
-                for descripcion, fotos in nuevas:
-                    incidencia = IncidenciaVehicular.objects.create(
-                        vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
-                    )
-                    for foto in fotos:
-                        IncidenciaVehicularFoto.objects.create(incidencia=incidencia, archivo=foto)
-            for ruta in archivos_a_eliminar:
-                _delete_media_path(ruta)
-            messages.success(request, 'Las incidencias fueron actualizadas correctamente.')
-            return modal_saved_or_redirect(request, 'app_admin:incidencias_list')
+            try:
+                with _envio_incidencias(request, vehiculo, clave) as archivos:
+                    if archivos is None:
+                        return _confirmar_envio_incidencias(request, clave)
+                    for incidencia, descripcion, fotos_eliminar, fotos_nuevas in actualizaciones:
+                        incidencia.descripcion = descripcion
+                        incidencia.save(update_fields=['descripcion', 'updated_at'])
+                        for foto in fotos_eliminar:
+                            archivos_a_eliminar.append(foto.archivo.name)
+                            foto.delete()
+                        for foto in fotos_nuevas:
+                            _guardar_foto_incidencia(incidencia, foto, archivos)
+                    for descripcion, fotos in nuevas:
+                        incidencia = IncidenciaVehicular.objects.create(
+                            vehiculo=vehiculo, descripcion=descripcion, registrado_por=request.user,
+                        )
+                        for foto in fotos:
+                            _guardar_foto_incidencia(incidencia, foto, archivos)
+                    for ruta in archivos_a_eliminar:
+                        transaction.on_commit(lambda ruta=ruta: _delete_media_path(ruta), robust=True)
+            except OSError:
+                errores.append('No se pudieron guardar las fotografías. Vuelve a intentar el envío.')
+            else:
+                messages.success(request, 'Las incidencias fueron actualizadas correctamente.')
+                return _confirmar_envio_incidencias(request, clave)
     return render(request, 'admin/incidencias/form.html', {
         'vehiculo': vehiculo, 'incidencias': incidencias, 'modo_edicion': True,
-        'errores_incidencia': errores,
+        'errores_incidencia': errores, 'clave_envio': clave,
     })
 
 

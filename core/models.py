@@ -482,6 +482,13 @@ class IncidenciaVehicular(models.Model):
         ordering = ('-created_at', '-id')
 
 
+class EnvioIncidencias(models.Model):
+    clave = models.UUIDField(primary_key=True, editable=False)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    vehiculo = models.ForeignKey(Vehiculo, on_delete=models.CASCADE)
+    creado_en = models.DateTimeField(auto_now_add=True)
+
+
 class IncidenciaVehicularFoto(models.Model):
     incidencia = models.ForeignKey(
         IncidenciaVehicular, on_delete=models.CASCADE, related_name='fotos',

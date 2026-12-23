@@ -1,3 +1,4 @@
+from django.db.models import Q
 """Advertencias persistentes y entrega Web Push independiente del navegador."""
 import base64
 import datetime
@@ -202,13 +203,18 @@ def dispatch_notifications(sender=None):
     # Recuperar entregas cuyo proceso se interrumpió, sin reenviar las confirmadas.
     PushDelivery.objects.filter(status='sending', next_attempt_at__lte=now).update(status='pending')
     due = PushDelivery.objects.filter(
-        status='pending', next_attempt_at__lte=now, attempts__lt=5,
+        next_attempt_at__lte=now,
+    ).filter(
+        Q(status='pending') | Q(status='failed', alert__module='RECURSOS_VIAJE', error_code__in=(
+            'network', 'ConnectionError', 'Timeout', 'ConnectTimeout', 'ReadTimeout',
+            '429', '500', '502', '503', '504',
+        )),
     ).select_related('subscription__user', 'alert')
     for delivery in due.iterator():
         sub, alert = delivery.subscription, delivery.alert
         if not sub.active or not alert.active or not allowed_user(sub.user, alert.module):
             continue
-        claimed = PushDelivery.objects.filter(pk=delivery.pk, status='pending').update(
+        claimed = PushDelivery.objects.filter(pk=delivery.pk, status=delivery.status, attempts=delivery.attempts).update(
             status='sending', next_attempt_at=now + datetime.timedelta(minutes=5),
             attempts=delivery.attempts + 1,
         )
@@ -234,13 +240,13 @@ def dispatch_notifications(sender=None):
                 PushDelivery.objects.filter(pk=delivery.pk).update(
                     status='failed' if delivery.attempts + 1 >= 5 else 'pending',
                     error_code=str(code or 'network'),
-                    next_attempt_at=now + datetime.timedelta(minutes=2 ** (delivery.attempts + 1)),
+                    next_attempt_at=now + datetime.timedelta(minutes=min(60, 2 ** min(delivery.attempts + 1, 6))),
                 )
         except Exception as exc:
             PushDelivery.objects.filter(pk=delivery.pk).update(
                 status='failed' if delivery.attempts + 1 >= 5 else 'pending',
                 error_code=type(exc).__name__[:40],
-                next_attempt_at=now + datetime.timedelta(minutes=2 ** (delivery.attempts + 1)),
+                next_attempt_at=now + datetime.timedelta(minutes=min(60, 2 ** min(delivery.attempts + 1, 6))),
             )
         else:
             PushDelivery.objects.filter(pk=delivery.pk).update(status='sent', sent_at=timezone.now(), error_code='')

@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import close_old_connections
 from django.utils import timezone
 
+from core.services.verification_calendar import ensure_annual_verifications
 from core.services.webpush import dispatch_notifications, synchronize_alerts
 
 logger = logging.getLogger(__name__)
@@ -22,9 +23,14 @@ class Command(BaseCommand):
     def handle(self, **options):
         if options['interval'] < 15:
             raise CommandError('El intervalo mínimo es de 15 segundos.')
+        ultimo_dia = None
         while True:
             close_old_connections()
             try:
+                hoy = timezone.localdate()
+                if hoy != ultimo_dia:
+                    ensure_annual_verifications(hoy.year)
+                    ultimo_dia = hoy
                 count = synchronize_alerts()
                 sent = dispatch_notifications()
                 status = {'checked_at': timezone.now().isoformat(), 'alerts': count, 'sent': sent}

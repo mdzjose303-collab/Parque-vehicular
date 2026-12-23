@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from ..models import Conductor, OperacionVehicular, PolizaSeguro, ServicioVehicular, VerificacionVehicular
-from .verification_calendar import ensure_annual_verifications, verification_schedule
+from .verification_calendar import verification_schedule
 
 
 def license_alerts(days=30):
@@ -195,7 +195,6 @@ def primary_verification_alerts(periods):
 
 def verification_alerts():
     current_year = timezone.localdate().year
-    ensure_annual_verifications(current_year)
     periods = verification_period_items(
         VerificacionVehicular.objects.select_related('vehiculo').filter(anio=current_year, eliminada=False)
     )
