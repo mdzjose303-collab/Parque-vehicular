@@ -22,5 +22,86 @@
 </form></div>
 <div class="incident-actions"><a href="{% url 'app_admin:incidencias_list' %}" onclick="if(window.parent!==window){event.preventDefault();window.parent.postMessage({type:'admin-modal-close'},window.location.origin)}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-slate-100 px-6 text-sm font-black text-slate-700">Cancelar</a><button type="submit" form="incident-form" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-blue-600 px-7 text-sm font-black text-white shadow-sm hover:bg-blue-700">Guardar incidencias</button></div>
 <template id="new-incident-template"><fieldset class="rounded-xl border border-emerald-300 bg-white p-4" data-new-item><div class="flex items-center justify-between gap-3"><legend class="text-[10px] font-black uppercase tracking-[.13em] text-emerald-700">Nueva incidencia <span data-number></span></legend><button type="button" data-remove class="text-[10px] font-black text-rose-700">Quitar</button></div><label class="mt-2 block text-[10px] font-black uppercase tracking-wide text-slate-600">Descripción<textarea data-description maxlength="3000" rows="3" required class="incident-field mt-1.5 normal-case"></textarea></label><label class="mt-3 block text-[10px] font-black uppercase tracking-wide text-slate-600">Fotografías<input data-photos type="file" accept="image/jpeg,image/png,image/webp" multiple class="incident-field mt-1.5 normal-case"><span class="mt-1 block text-[10px] font-semibold normal-case text-slate-500">Máximo tres archivos JPG, PNG o WEBP; 5 MB cada uno.</span></label></fieldset></template>
-<script>(()=>{const form=document.querySelector('[data-incident-form]');if(!form)return;const container=form.querySelector('[data-new-incidents]'),countInput=form.querySelector('[data-new-count]'),template=document.getElementById('new-incident-template');let count=0;const validate=input=>{if(input.files.length>3){alert('Cada incidencia permite máximo tres fotografías.');input.value=''}};const add=()=>{if(count>=20)return;const node=template.content.firstElementChild.cloneNode(true),index=count++;node.querySelector('[data-number]').textContent=index+1;node.querySelector('[data-description]').name=`nueva_descripcion_${index}`;node.querySelector('[data-photos]').name=`nuevas_fotos_${index}`;node.querySelector('[data-photos]').addEventListener('change',e=>validate(e.target));node.querySelector('[data-remove]').addEventListener('click',()=>{if(container.children.length===1)return;node.querySelector('[data-description]').value='';node.querySelector('[data-photos]').value='';node.hidden=true});container.appendChild(node);countInput.value=count};form.querySelector('[data-add-incident]').addEventListener('click',add);add();form.querySelectorAll('input[type=file][multiple]').forEach(input=>input.addEventListener('change',e=>validate(e.target)))})();</script>
+<script>
+(() => {
+    const form = document.querySelector('[data-incident-form]');
+    if (!form) return;
+
+    const container = form.querySelector('[data-new-incidents]');
+    const countInput = form.querySelector('[data-new-count]');
+    const template = document.getElementById('new-incident-template');
+    let count = 0;
+
+    function setupPhotos(input) {
+        const camera = document.createElement('input');
+        camera.type = 'file';
+        camera.accept = 'image/jpeg,image/png,image/webp';
+        camera.setAttribute('capture', 'environment');
+        camera.hidden = true;
+
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mt-2 rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-sm font-bold text-blue-800';
+        button.textContent = 'Tomar foto';
+
+        const feedback = document.createElement('span');
+        feedback.className = 'mt-1 block text-xs font-semibold normal-case';
+        feedback.setAttribute('role', 'status');
+        input.after(camera, button, feedback);
+
+        function updatePhotos(files) {
+            if (files.length > 3) {
+                feedback.textContent = 'Cada incidencia permite hasta tres fotografías.';
+                return false;
+            }
+            if (files.some(file => file.size > 5 * 1024 * 1024)) {
+                feedback.textContent = 'Cada fotografía debe pesar como máximo 5 MB.';
+                return false;
+            }
+            feedback.textContent = files.length ? files.map(file => file.name).join(', ') : '';
+            return true;
+        }
+
+        button.addEventListener('click', () => camera.click());
+        input.addEventListener('change', () => {
+            if (!updatePhotos(Array.from(input.files))) input.value = '';
+        });
+        camera.addEventListener('change', () => {
+            const photo = camera.files[0];
+            if (!photo) return;
+            const files = [...input.files, photo];
+            if (updatePhotos(files)) {
+                const selection = new DataTransfer();
+                for (const file of files) selection.items.add(file);
+                input.files = selection.files;
+            }
+            camera.value = '';
+        });
+    }
+
+    function addIncident() {
+        if (count >= 20) return;
+        const node = template.content.firstElementChild.cloneNode(true);
+        const index = count++;
+        const description = node.querySelector('[data-description]');
+        const photos = node.querySelector('[data-photos]');
+        node.querySelector('[data-number]').textContent = index + 1;
+        description.name = 'nueva_descripcion_' + index;
+        photos.name = 'nuevas_fotos_' + index;
+        setupPhotos(photos);
+        node.querySelector('[data-remove]').addEventListener('click', () => {
+            if (container.querySelectorAll('[data-new-item]:not([hidden])').length === 1) return;
+            description.disabled = true;
+            photos.disabled = true;
+            node.hidden = true;
+        });
+        container.appendChild(node);
+        countInput.value = count;
+    }
+
+    form.querySelectorAll('input[type=file][multiple]').forEach(setupPhotos);
+    form.querySelector('[data-add-incident]').addEventListener('click', addIncident);
+    addIncident();
+})();
+</script>
 {% endblock %}
