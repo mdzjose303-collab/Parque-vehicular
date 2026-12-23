@@ -85,11 +85,6 @@ class User(AbstractUser):
         ROL_CONDUCTOR_MOBILE: ('MOBILE', 'RECURSOS_VIAJE', 'JAULA_COCHERA', 'INCIDENCIAS'),
         ROL_TECNICO_MOBILE: ('MOBILE', 'RECURSOS_VIAJE', 'JAULA_COCHERA', 'INCIDENCIAS'),
     }
-    MODULOS_RESTRINGIDOS_MOBILE = (
-        'VEHICULOS', *MODULOS_SERVICIOS, 'VERIFICACIONES', 'DERECHO_VEHICULAR', 'POLIZAS_SEGURO',
-        'ANALISIS_COMBUSTIBLE',
-    )
-
     @classmethod
     def grupos_privilegios(cls):
         modulos = dict(cls.MODULOS)
@@ -116,7 +111,7 @@ class User(AbstractUser):
             cls.ROL_CAPTURA_SERVICIOS: {'fijos': ['SERVICIOS']},
         }
         for rol in cls.ROLES_OPERATIVOS_MOBILE:
-            reglas[rol] = {'fijos': ['MOBILE'], 'restringidos': cls.MODULOS_RESTRINGIDOS_MOBILE}
+            reglas[rol] = {'fijos': ['MOBILE']}
         return reglas
 
     @property
@@ -162,10 +157,8 @@ class User(AbstractUser):
 
     @classmethod
     def completar_privilegios(cls, rol, seleccion):
-        if rol in cls.ROLES_OPERATIVOS_MOBILE:
-            seleccion = [codigo for codigo in seleccion if codigo not in cls.MODULOS_RESTRINGIDOS_MOBILE]
-            if 'MOBILE' not in seleccion:
-                return ['MOBILE', *seleccion]
+        if rol in cls.ROLES_OPERATIVOS_MOBILE and 'MOBILE' not in seleccion:
+            return ['MOBILE', *seleccion]
         if rol == cls.ROL_CAPTURA_SERVICIOS and 'SERVICIOS' not in seleccion:
             return ['SERVICIOS', *seleccion]
         return list(seleccion)
