@@ -296,7 +296,7 @@
                     <label class="vehicle-form-label">Estado operativo </label>
                     <select name="estado" x-model="estado" required class="vehicle-form-control">
                         {% for estado in estados %}
-                            <option value="{{ estado }}" {% if selected_estado == estado or not selected_estado and estado == 'DISPONIBLE' %}selected{% endif %}>{% if estado == 'NO_DISPONIBLE' %}Vehículo no disponible{% else %}{{ estado }}{% endif %}</option>
+                            <option value="{{ estado }}" {% if selected_estado == estado or not selected_estado and estado == 'DISPONIBLE' %}selected{% endif %}>{{ estado }}</option>
                         {% endfor %}
                     </select>
                     <div class="mt-3" x-show="estado === 'NO_DISPONIBLE'" x-cloak>
