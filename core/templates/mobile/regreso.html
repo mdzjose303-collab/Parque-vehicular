@@ -138,7 +138,7 @@
 
                     <label class="mt-5 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50 px-4 text-center text-blue-800 transition hover:border-blue-500">
                         <span class="text-base font-black">Tomar fotografias</span>
-                        <span class="mt-1 text-xs font-semibold">Hasta 8 imagenes</span>
+                        <span class="mt-1 text-xs font-semibold">Opcional · hasta 8 imagenes</span>
                         <input type="file" name="fotos" accept="image/*" capture="environment" multiple class="sr-only"
                                @change="files = Array.from($event.target.files).slice(0, 8)">
                         <p x-show="files.length" class="mt-3 font-black" x-text="`${files.length} fotografia${files.length === 1 ? '' : 's'} lista${files.length === 1 ? '' : 's'}`"></p>

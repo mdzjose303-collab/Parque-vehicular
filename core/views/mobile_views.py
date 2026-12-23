@@ -339,8 +339,6 @@ def guardar_checklist(request, token):
         errores['descripcion_danio'] = 'Describe el dano encontrado.'
 
     fotos = request.FILES.getlist('fotos')
-    if reporta_danio and not fotos:
-        errores['fotos'] = 'Toma al menos una fotografia del dano reportado.'
     if len(fotos) > 8:
         errores['fotos'] = 'Puedes adjuntar un maximo de 8 fotografias.'
 
@@ -437,6 +435,16 @@ def guardar_checklist(request, token):
                     mime=foto.content_type,
                     size_bytes=foto.size,
                     descripcion=descripcion_danio if reporta_danio else None,
+                    capturada_en=timezone.now(),
+                )
+            if reporta_danio and not fotos:
+                OperacionEvidencia.objects.create(
+                    operacion_vehicular=op_bloqueada,
+                    etapa='SALIDA',
+                    tipo='DANIO',
+                    storage='PUBLIC',
+                    path='',
+                    descripcion=descripcion_danio,
                     capturada_en=timezone.now(),
                 )
 
@@ -621,8 +629,6 @@ def guardar_regreso(request, token):
         errores['descripcion_danio_regreso'] = 'Describe el dano encontrado al regreso.'
 
     fotos = request.FILES.getlist('fotos')
-    if reporta_danio and not fotos:
-        errores['fotos'] = 'Toma al menos una fotografia del dano reportado.'
     if len(fotos) > 8:
         errores['fotos'] = 'Puedes adjuntar un maximo de 8 fotografias.'
 
@@ -709,6 +715,16 @@ def guardar_regreso(request, token):
                     mime=foto.content_type,
                     size_bytes=foto.size,
                     descripcion=descripcion_danio if reporta_danio else None,
+                    capturada_en=timezone.now(),
+                )
+            if reporta_danio and not fotos:
+                OperacionEvidencia.objects.create(
+                    operacion_vehicular=op_bloqueada,
+                    etapa='REGRESO',
+                    tipo='DANIO',
+                    storage='PUBLIC',
+                    path='',
+                    descripcion=descripcion_danio,
                     capturada_en=timezone.now(),
                 )
 

@@ -195,6 +195,39 @@ class MobileLookupTests(TestCase):
         self.assertTrue(coincidente.json()['confirmar_coincidencia'])
         self.assertEqual(operation.cargas_combustible.count(), 1)
 
+    def test_damage_report_saves_without_photo_on_departure_and_return(self):
+        operation = self.create_operation()
+        salida_data = {'km_inicial': '10', 'combustible_inicial': '75', 'reporta_danio': '1', 'descripcion_danio': 'Rayon en puerta'}
+        salida_checklist = Checklist.objects.filter(tipo='SALIDA', activo=True).order_by('-version').first()
+        for item in (salida_checklist.items_json or []):
+            salida_data[f"checklist[{item['key']}]"] = '1'
+        departure = self.client.post(
+            reverse('mobile:checklist_guardar', args=[operation.mobile_checklist_token]),
+            salida_data,
+        )
+        self.assertRedirects(departure, reverse('mobile:completado', args=[operation.mobile_checklist_token]))
+        operation.refresh_from_db()
+        ev_salida = operation.evidencias.get(etapa='SALIDA')
+        self.assertEqual(ev_salida.tipo, 'DANIO')
+        self.assertEqual(ev_salida.path, '')
+        self.assertEqual(ev_salida.descripcion, 'Rayon en puerta')
+
+        regreso_data = {'km_final': '25', 'combustible_final': '50', 'reporta_danio_regreso': '1', 'descripcion_danio_regreso': 'Golpe en defensa'}
+        regreso_checklist = Checklist.objects.filter(tipo='REGRESO', activo=True).order_by('-version').first()
+        for item in (regreso_checklist.items_json or []):
+            regreso_data[f"checklist[{item['key']}]"] = '1'
+        regreso = self.client.post(
+            reverse('mobile:regreso_guardar', args=[operation.mobile_regreso_token]),
+            regreso_data,
+        )
+        self.assertRedirects(regreso, reverse('mobile:regreso_completado', args=[operation.mobile_regreso_token]))
+        operation.refresh_from_db()
+        self.assertEqual(operation.estado, 'CERRADA')
+        ev_regreso = operation.evidencias.get(etapa='REGRESO')
+        self.assertEqual(ev_regreso.tipo, 'DANIO')
+        self.assertEqual(ev_regreso.path, '')
+        self.assertEqual(ev_regreso.descripcion, 'Golpe en defensa')
+
     def test_closed_operation_is_not_reopened_by_code(self):
         operation = self.create_operation()
         operation.estado = 'CERRADA'
