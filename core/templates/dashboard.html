@@ -43,7 +43,7 @@
                 </div>
                 <div id="dashboard-autoreload" class="inline-flex items-center gap-2 self-start rounded-full border border-blue-200/90 bg-white/85 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur sm:self-auto">
                     <span id="dashboard-autoreload-dot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                    <span id="dashboard-autoreload-label">Actualizando en 5s</span>
+                    <span id="dashboard-autoreload-label">Actualizando en 30s</span>
                     <button type="button" id="dashboard-autoreload-toggle"
                             class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-black text-blue-700 transition hover:bg-blue-100">
                         Pausar
@@ -239,7 +239,7 @@
 {% block extra_js %}
 <script>
 (() => {
-    const INTERVAL_SECONDS = 5;
+    const INTERVAL_SECONDS = 30;
     const labelEl = document.getElementById('dashboard-autoreload-label');
     const dotEl = document.getElementById('dashboard-autoreload-dot');
     const toggleBtn = document.getElementById('dashboard-autoreload-toggle');
