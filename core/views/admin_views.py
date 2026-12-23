@@ -943,6 +943,30 @@ def incidencia_edit(request, vehiculo_id):
 
 
 @login_required
+@require_POST
+def incidencia_delete(request, vehiculo_id, incidencia_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para eliminar incidencias vehiculares.')
+    with transaction.atomic():
+        incidencia = get_object_or_404(
+            IncidenciaVehicular.objects.select_for_update(),
+            pk=incidencia_id,
+            vehiculo_id=vehiculo_id,
+        )
+        fotos = [foto.archivo for foto in incidencia.fotos.all() if foto.archivo]
+        incidencia.delete()
+        for archivo in fotos:
+            transaction.on_commit(
+                lambda archivo=archivo: archivo.delete(save=False), robust=True,
+            )
+    messages.success(request, 'La incidencia fue eliminada.')
+    url = reverse('app_admin:incidencia_detail', args=[vehiculo_id])
+    if request.GET.get('modal') == '1':
+        url += '?modal=1'
+    return redirect(url)
+
+
+@login_required
 @require_http_methods(['GET', 'HEAD'])
 def incidencia_foto(request, foto_id):
     if not _puede_gestionar_incidencias(request):
