@@ -261,6 +261,64 @@
             <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center font-bold text-slate-500 md:col-span-2 xl:col-span-3">No hay conductores registrados.</div>
         {% endfor %}
     </section>
+
+    <section class="overflow-hidden rounded-xl border border-violet-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <p class="text-[10px] font-black uppercase tracking-[0.22em] text-violet-700">Acompañantes sin licencia de conducción</p>
+                <h2 class="mt-1 text-2xl font-black text-neutral-950">Otros usuarios</h2>
+                <p class="mt-1 text-sm font-semibold text-slate-500">Solo aparecen en "Personas que irán en el vehículo" como usuarios externos.</p>
+            </div>
+            <span class="self-start rounded-lg bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-800 ring-1 ring-violet-200 sm:self-auto">
+                {{ otros_usuarios|length }} registrados
+            </span>
+        </div>
+
+        <form method="post" action="{% url 'app_admin:otro_usuario_create' %}" class="mt-5 grid gap-3 sm:grid-cols-3">
+            {% csrf_token %}
+            <input type="text" name="nombre" required maxlength="180" placeholder="Nombre completo"
+                   class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-violet-500 focus:outline-none">
+            <input type="text" name="empresa_nombre" maxlength="150" placeholder="Empresa o área (opcional)"
+                   class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-violet-500 focus:outline-none">
+            <button type="submit" class="min-h-11 rounded-lg bg-violet-600 px-5 text-sm font-black text-white shadow-sm transition hover:bg-violet-700">
+                Agregar usuario externo
+            </button>
+        </form>
+
+        <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {% for persona in otros_usuarios %}
+                <article class="flex flex-col justify-between gap-3 rounded-xl border p-4 shadow-sm {% if persona.activo %}border-violet-200 bg-violet-50/40{% else %}border-slate-200 bg-slate-50 opacity-80{% endif %}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p class="truncate text-base font-black text-neutral-950">{{ persona.nombre }}</p>
+                            <p class="mt-0.5 truncate text-xs font-semibold text-slate-500">{{ persona.empresa_nombre|default:'Externo' }}</p>
+                        </div>
+                        <span class="shrink-0 rounded-md px-2 py-1 text-[10px] font-black uppercase {% if persona.activo %}bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200{% else %}bg-slate-200 text-slate-600{% endif %}">
+                            {% if persona.activo %}Activo{% else %}Inactivo{% endif %}
+                        </span>
+                    </div>
+                    <div class="flex flex-wrap justify-end gap-2 border-t border-slate-200/80 pt-3">
+                        <form method="post" action="{% url 'app_admin:otro_usuario_toggle' persona.id %}">
+                            {% csrf_token %}
+                            <button class="rounded-lg px-3 py-1.5 text-xs font-black ring-1 transition {% if persona.activo %}bg-amber-50 text-amber-800 ring-amber-200 hover:bg-amber-100{% else %}bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100{% endif %}">
+                                {% if persona.activo %}Desactivar{% else %}Activar{% endif %}
+                            </button>
+                        </form>
+                        <form method="post" action="{% url 'app_admin:otro_usuario_destroy' persona.id %}" onsubmit="return confirm('¿Eliminar a {{ persona.nombre|escapejs }}?');">
+                            {% csrf_token %}
+                            <button class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-black text-rose-700 transition hover:bg-rose-100">
+                                Eliminar
+                            </button>
+                        </form>
+                    </div>
+                </article>
+            {% empty %}
+                <p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 sm:col-span-2 lg:col-span-3">
+                    Aún no hay usuarios externos registrados.
+                </p>
+            {% endfor %}
+        </div>
+    </section>
 </div>
 {% endblock %}
 

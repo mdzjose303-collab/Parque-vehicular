@@ -10,7 +10,7 @@ import requests as http_requests
 import hashlib
 import json, secrets
 from django.conf import settings
-from ..models import Vehiculo, Conductor, OperacionVehicular, Checklist, ServicioVehicular, OperacionEvidencia, TagVehicular, TarjetaGasolina
+from ..models import Vehiculo, Conductor, AcompananteExterno, OperacionVehicular, Checklist, ServicioVehicular, OperacionEvidencia, TagVehicular, TarjetaGasolina
 from ..constants import FUNCIONES_VEHICULARES, etiqueta_funcion_vehicular
 from .destination_views import destinos_para_mapa, puede_guardar_destinos
 from ..services.facial_recognition import FacialRecognitionError, recognize_from_base64
@@ -480,7 +480,7 @@ def index(request):
         OperacionVehicular.objects
         .filter(estado='ABIERTA')
         .select_related('vehiculo')
-        .prefetch_related('acompanantes')
+        .prefetch_related('acompanantes', 'acompanantes_externos')
         .order_by('-hora_salida', '-id')
     )
 
@@ -831,6 +831,15 @@ def _ids_conductores_en_operacion():
     return ocupados
 
 
+def _ids_acompanantes_externos_en_operacion():
+    """IDs de acompañantes externos que ya están en un viaje abierto."""
+    return set(
+        OperacionVehicular.objects
+        .filter(estado='ABIERTA', acompanantes_externos__isnull=False)
+        .values_list('acompanantes_externos__id', flat=True)
+    )
+
+
 def resumen(request, vehiculo_id):
     """
     Equivalente a TabletOperacionController::resumen().
@@ -853,6 +862,12 @@ def resumen(request, vehiculo_id):
     conductor_principal_id = str(flujo['conductor'].get('id') or '')
     if conductor_principal_id.isdigit():
         conductores_acompanantes = conductores_acompanantes.exclude(pk=int(conductor_principal_id))
+    acompanantes_externos = (
+        AcompananteExterno.objects
+        .filter(activo=True)
+        .exclude(pk__in=_ids_acompanantes_externos_en_operacion())
+        .order_by('nombre', 'id')
+    )
 
     return render(request, 'tablet/resumen.html', {
         'vehiculo': vehiculo,
@@ -861,6 +876,7 @@ def resumen(request, vehiculo_id):
         'tags': TagVehicular.objects.order_by('id'),
         'tarjetas_gasolina': TarjetaGasolina.objects.order_by('id'),
         'conductores_acompanantes': conductores_acompanantes,
+        'acompanantes_externos': acompanantes_externos,
     })
 
 
@@ -1059,7 +1075,14 @@ def finalizar_uso(request, vehiculo_id):
                 mobile_checklist_code=_generar_codigo_checklist(),
                 mobile_checklist_expires_at=None,
             )
+            acompanantes_externos_ids = request.POST.getlist('acompanantes_externos')
+            acompanantes_externos = (
+                AcompananteExterno.objects
+                .filter(pk__in=acompanantes_externos_ids, activo=True)
+                .exclude(pk__in=_ids_acompanantes_externos_en_operacion())
+            )
             operacion.acompanantes.set(acompanantes)
+            operacion.acompanantes_externos.set(acompanantes_externos)
 
             unidad.estado = 'EN_USO'
             unidad.save(update_fields=['estado'])
@@ -1245,7 +1268,14 @@ def registrar_salida(request, vehiculo_id):
                 checklist_salida_respuestas=checklist_respuestas,
                 observaciones_salida=observaciones_salida or None,
             )
+            acompanantes_externos_ids = request.POST.getlist('acompanantes_externos')
+            acompanantes_externos = (
+                AcompananteExterno.objects
+                .filter(pk__in=acompanantes_externos_ids, activo=True)
+                .exclude(pk__in=_ids_acompanantes_externos_en_operacion())
+            )
             operacion.acompanantes.set(acompanantes)
+            operacion.acompanantes_externos.set(acompanantes_externos)
 
             # Guardar fotos
             import os

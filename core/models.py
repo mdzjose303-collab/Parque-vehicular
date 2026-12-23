@@ -585,6 +585,20 @@ class TarjetaGasolina(models.Model):
 # ---------------------------------------------------------
 # Modelo: OperacionVehicular (Operaciones activas)
 # ---------------------------------------------------------
+class AcompananteExterno(models.Model):
+    nombre = models.CharField(max_length=180)
+    empresa_nombre = models.CharField(max_length=150, blank=True, default='')
+    activo = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'acompanantes_externos'
+        ordering = ['nombre', 'id']
+
+    def __str__(self):
+        return self.nombre
+
+
 class OperacionVehicular(models.Model):
     MOVIMIENTOS = [
         ('SERVICIO_EXTERNO', 'Servicio Externo'),
@@ -607,6 +621,7 @@ class OperacionVehicular(models.Model):
     tarjeta_gasolina_devuelta = models.BooleanField(null=True, blank=True)
     tarjeta_gasolina_devuelta_en = models.DateTimeField(null=True, blank=True)
     acompanantes = models.ManyToManyField(Conductor, blank=True, related_name='operaciones_como_acompanante')
+    acompanantes_externos = models.ManyToManyField(AcompananteExterno, blank=True, related_name='operaciones_vehiculares')
     tipo_movimiento = models.CharField(max_length=50, choices=MOVIMIENTOS)
     estado = models.CharField(max_length=50, choices=ESTADOS, default='BORRADOR')
     

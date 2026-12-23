@@ -136,7 +136,7 @@
                             <div class="rounded-lg border border-blue-200 p-3 sm:col-span-2" style="background:rgba(219,234,254,.72);">
                                 <dt class="text-[10px] font-black uppercase tracking-wider text-blue-700">Personas</dt>
                                 <dd class="mt-1 font-black text-blue-950">
-                                    {{ op.conductor_nombre }}{% for persona in op.acompanantes.all %}, {{ persona.nombre }}{% endfor %}
+                                    {{ op.conductor_nombre }}{% for persona in op.acompanantes.all %}, {{ persona.nombre }}{% endfor %}{% for ext in op.acompanantes_externos.all %}, {{ ext.nombre }}{% endfor %}
                                 </dd>
                             </div>
                             {% if op.tag_id and op.tag_llevado != False %}

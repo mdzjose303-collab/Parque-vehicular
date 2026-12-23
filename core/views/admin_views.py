@@ -25,7 +25,7 @@ import hashlib
 import datetime
 from decimal import Decimal, InvalidOperation
 
-from ..models import OperacionVehicular, Empresa, Conductor, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina, IncidenciaVehicular, IncidenciaVehicularFoto
+from ..models import OperacionVehicular, Empresa, Conductor, AcompananteExterno, ConductorRegistroLink, Vehiculo, VehiculoFoto, Checklist, ServicioVehicular, RutaCaseta, CasetaRuta, VerificacionVehicular, OperacionEvidencia, PolizaSeguro, PolizaSeguroHistorial, TagVehicular, TarjetaGasolina, IncidenciaVehicular, IncidenciaVehicularFoto
 from ..constants import FUNCIONES_VEHICULARES, NIVELES_COMBUSTIBLE
 from ..services.service_pdf import service_pdf_response
 from ..services.driver_pdf import driver_pdf_response
@@ -356,14 +356,51 @@ def conductor_list(request):
     )
     metricas['alertas_licencia'] = alertas_licencia.count()
     
+    otros_usuarios = AcompananteExterno.objects.order_by('-activo', 'nombre', 'id')
+
     return render(request, 'admin/conductores/list.html', {
         'conductores': conductores,
+        'otros_usuarios': otros_usuarios,
         'empresas': empresas,
         'alertasLicencia': alertas_licencia,
         'metricas': metricas,
         'q': q,
         'empresaId': empresa_id
     })
+
+
+@login_required
+@require_POST
+def otro_usuario_create(request):
+    nombre = request.POST.get('nombre', '').strip()[:180]
+    empresa_nombre = request.POST.get('empresa_nombre', '').strip()[:150]
+    if not nombre:
+        messages.error(request, 'Escribe el nombre del usuario externo.')
+        return redirect('app_admin:conductores_list')
+    AcompananteExterno.objects.create(nombre=nombre, empresa_nombre=empresa_nombre, activo=True)
+    messages.success(request, f'Usuario externo "{nombre}" agregado.')
+    return redirect('app_admin:conductores_list')
+
+
+@login_required
+@require_POST
+def otro_usuario_toggle(request, id):
+    persona = get_object_or_404(AcompananteExterno, pk=id)
+    persona.activo = not persona.activo
+    persona.save(update_fields=['activo'])
+    estado = 'activado' if persona.activo else 'desactivado'
+    messages.success(request, f'Usuario externo "{persona.nombre}" {estado}.')
+    return redirect('app_admin:conductores_list')
+
+
+@login_required
+@require_POST
+def otro_usuario_destroy(request, id):
+    persona = get_object_or_404(AcompananteExterno, pk=id)
+    nombre = persona.nombre
+    persona.delete()
+    messages.success(request, f'Usuario externo "{nombre}" eliminado.')
+    return redirect('app_admin:conductores_list')
 
 @login_required
 def conductor_create(request):

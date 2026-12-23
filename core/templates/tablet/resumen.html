@@ -124,6 +124,23 @@
                             <div class="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-center text-xs font-bold text-slate-500">No hay otros conductores activos registrados.</div>
                         {% endfor %}
                     </div>
+
+                    {% if acompanantes_externos %}
+                        <div class="mt-4 border-t border-violet-200/80 pt-3">
+                            <p class="text-[11px] font-black uppercase tracking-[0.16em] text-violet-700">Usuarios externos</p>
+                            <div class="mt-2 flex max-h-44 flex-wrap gap-2 overflow-y-auto pr-1">
+                                {% for externo in acompanantes_externos %}
+                                    <label class="w-48 cursor-pointer sm:w-52">
+                                        <input type="checkbox" name="acompanantes_externos" value="{{ externo.id }}" class="peer sr-only" form="form-finalizar-uso">
+                                        <span class="flex min-h-12 flex-col justify-center overflow-hidden rounded-xl border-2 border-violet-200 bg-white px-3 py-1.5 text-left text-sm font-black leading-tight text-slate-800 transition peer-checked:border-violet-600 peer-checked:bg-violet-600 peer-checked:text-white">
+                                            {{ externo.nombre }}
+                                            <small class="mt-0.5 break-words text-[10px] font-semibold leading-tight opacity-75">{{ externo.empresa_nombre|default:"Externo" }}</small>
+                                        </span>
+                                    </label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
                 </fieldset>
 
                 <div class="mt-7 rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50 p-5 text-emerald-800">

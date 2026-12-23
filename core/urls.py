@@ -95,6 +95,9 @@ urlpatterns = [
         
         # CRUD Conductores
         path('conductores/', admin_views.conductor_list, name='conductores_list'),
+        path('conductores/otros-usuarios/create/', admin_views.otro_usuario_create, name='otro_usuario_create'),
+        path('conductores/otros-usuarios/<int:id>/toggle/', admin_views.otro_usuario_toggle, name='otro_usuario_toggle'),
+        path('conductores/otros-usuarios/<int:id>/destroy/', admin_views.otro_usuario_destroy, name='otro_usuario_destroy'),
         path('conductores/create/', admin_views.conductor_create, name='conductor_create'),
         path('conductores/registro-link/generar/', admin_views.conductor_registration_link_create, name='conductor_registration_link_create'),
         path('conductores/registro-link/<int:id>/estado/', admin_views.conductor_registration_link_status, name='conductor_registration_link_status'),

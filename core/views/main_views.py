@@ -181,7 +181,7 @@ def dashboard(request):
         OperacionVehicular.objects
         .filter(estado='ABIERTA')
         .select_related('vehiculo', 'tag', 'tarjeta_gasolina')
-        .prefetch_related('acompanantes')
+        .prefetch_related('acompanantes', 'acompanantes_externos')
         .order_by('-hora_salida', '-id')
     )
     
