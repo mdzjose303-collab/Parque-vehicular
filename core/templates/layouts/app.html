@@ -542,6 +542,8 @@
                 if (!link || !link.closest('main')) return;
                 if (link.target === '_blank' || link.hasAttribute('download')) return;
                 if (link.hasAttribute('data-admin-full-page')) return;
+                if (link.hasAttribute('data-admin-full-page-mobile')
+                    && window.matchMedia('(max-width: 767px), (pointer: coarse)').matches) return;
 
                 const url = new URL(link.href, window.location.origin);
                 if (url.origin !== window.location.origin) return;
