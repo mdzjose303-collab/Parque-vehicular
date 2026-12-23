@@ -262,32 +262,41 @@
         {% endfor %}
     </section>
 
-    <section class="overflow-hidden rounded-xl border border-violet-200 bg-white p-6 shadow-sm">
-        <div class="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
+    <style>
+        .otros-usuarios-card { max-width: 58rem; margin: 1.5rem auto 0; border: 1px solid #bfdbfe; background: rgba(255,255,255,.94); }
+        .otros-usuarios-form { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto; gap: .75rem; align-items: center; }
+        .otros-usuarios-btn { background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; padding: 0 1.25rem; min-height: 2.75rem; border-radius: .5rem; font-size: .875rem; font-weight: 800; white-space: nowrap; cursor: pointer; transition: background .15s ease; }
+        .otros-usuarios-btn:hover { background: #1d4ed8; }
+        .otros-usuarios-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: .75rem; }
+        @media (max-width: 640px) { .otros-usuarios-form { grid-template-columns: 1fr; } }
+    </style>
+    <section class="otros-usuarios-card overflow-hidden rounded-xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
-                <p class="text-[10px] font-black uppercase tracking-[0.22em] text-violet-700">Acompañantes sin licencia de conducción</p>
+                <p class="text-[10px] font-black uppercase tracking-[0.22em]" style="color:#1d4ed8;">Acompañantes sin licencia de conducción</p>
                 <h2 class="mt-1 text-2xl font-black text-neutral-950">Otros usuarios</h2>
                 <p class="mt-1 text-sm font-semibold text-slate-500">Solo aparecen en "Personas que irán en el vehículo" como usuarios externos.</p>
             </div>
-            <span class="self-start rounded-lg bg-violet-50 px-3 py-1.5 text-xs font-black text-violet-800 ring-1 ring-violet-200 sm:self-auto">
+            <span class="rounded-lg px-3 py-1.5 text-xs font-black" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;">
                 {{ otros_usuarios|length }} registrados
             </span>
         </div>
 
-        <form method="post" action="{% url 'app_admin:otro_usuario_create' %}" class="mt-5 grid gap-3 sm:grid-cols-3">
+        <form method="post" action="{% url 'app_admin:otro_usuario_create' %}" class="otros-usuarios-form mt-4">
             {% csrf_token %}
             <input type="text" name="nombre" required maxlength="180" placeholder="Nombre completo"
-                   class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-violet-500 focus:outline-none">
+                   class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900">
             <input type="text" name="empresa_nombre" maxlength="150" placeholder="Empresa o área (opcional)"
-                   class="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 focus:border-violet-500 focus:outline-none">
-            <button type="submit" class="min-h-11 rounded-lg bg-violet-600 px-5 text-sm font-black text-white shadow-sm transition hover:bg-violet-700">
+                   class="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900">
+            <button type="submit" class="otros-usuarios-btn">
                 Agregar usuario externo
             </button>
         </form>
 
-        <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div class="otros-usuarios-grid mt-4">
             {% for persona in otros_usuarios %}
-                <article class="flex flex-col justify-between gap-3 rounded-xl border p-4 shadow-sm {% if persona.activo %}border-violet-200 bg-violet-50/40{% else %}border-slate-200 bg-slate-50 opacity-80{% endif %}">
+                <article class="flex flex-col justify-between gap-3 rounded-xl border p-4 shadow-sm"
+                         style="{% if persona.activo %}border-color:#bfdbfe;background:rgba(239,246,255,.55);{% else %}border-color:#e2e8f0;background:#f8fafc;opacity:.8;{% endif %}">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
                             <p class="truncate text-base font-black text-neutral-950">{{ persona.nombre }}</p>
@@ -313,7 +322,7 @@
                     </div>
                 </article>
             {% empty %}
-                <p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm font-bold text-slate-500 sm:col-span-2 lg:col-span-3">
+                <p class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm font-bold text-slate-500" style="grid-column: 1 / -1;">
                     Aún no hay usuarios externos registrados.
                 </p>
             {% endfor %}
