@@ -132,7 +132,7 @@
                                 {% for externo in acompanantes_externos %}
                                     <label class="w-48 cursor-pointer sm:w-52">
                                         <input type="checkbox" name="acompanantes_externos" value="{{ externo.id }}" class="peer sr-only" form="form-finalizar-uso">
-                                        <span class="flex min-h-12 flex-col justify-center overflow-hidden rounded-xl border-2 border-violet-200 bg-white px-3 py-1.5 text-left text-sm font-black leading-tight text-slate-800 transition peer-checked:border-violet-600 peer-checked:bg-violet-600 peer-checked:text-white">
+                                        <span class="flex min-h-12 flex-col justify-center overflow-hidden rounded-xl border-2 border-slate-200 bg-white px-3 py-1.5 text-left text-sm font-black leading-tight text-slate-800 transition peer-checked:border-blue-600 peer-checked:bg-blue-600 peer-checked:text-white">
                                             {{ externo.nombre }}
                                             <small class="mt-0.5 break-words text-[10px] font-semibold leading-tight opacity-75">{{ externo.empresa_nombre|default:"Externo" }}</small>
                                         </span>
