@@ -652,8 +652,8 @@ def guardar_regreso(request, token):
         errores['km_final'] = 'El kilometraje final es requerido y debe ser un numero entero.'
     else:
         km_final = int(km_final_raw)
-        if km_final <= (operacion.km_inicial or 0):
-            errores['km_final'] = 'El kilometraje final debe ser mayor al kilometraje de salida.'
+        if km_final < (operacion.km_inicial or 0):
+            errores['km_final'] = 'El kilometraje final no puede ser menor al kilometraje de salida.'
 
     if combustible_final_raw not in VALORES_COMBUSTIBLE:
         errores['combustible_final'] = 'Selecciona un nivel de combustible valido.'

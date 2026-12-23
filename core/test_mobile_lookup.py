@@ -254,6 +254,25 @@ class MobileLookupTests(TestCase):
             self.assertContains(detail, '[Salida] Espejo roto')
             self.assertContains(detail, reverse('app_admin:incidencia_foto', args=[foto.pk]))
 
+    def test_return_checklist_allows_same_km_as_departure(self):
+        operation = self.create_operation()
+        operation.km_inicial = 1500
+        operation.mobile_checklist_completed_at = timezone.now()
+        operation.mobile_regreso_token = 'regreso-mismo-km'
+        operation.save(update_fields=['km_inicial', 'mobile_checklist_completed_at', 'mobile_regreso_token'])
+        regreso_data = {'km_final': '1500', 'combustible_final': '75', 'reporta_danio_regreso': '0'}
+        regreso_checklist = Checklist.objects.filter(tipo='REGRESO', activo=True).order_by('-version').first()
+        for item in (regreso_checklist.items_json or []):
+            regreso_data[f"checklist[{item['key']}]"] = '1'
+        response = self.client.post(
+            reverse('mobile:regreso_guardar', args=[operation.mobile_regreso_token]),
+            regreso_data,
+        )
+        self.assertRedirects(response, reverse('mobile:regreso_completado', args=[operation.mobile_regreso_token]))
+        operation.refresh_from_db()
+        self.assertEqual(operation.estado, 'CERRADA')
+        self.assertEqual(operation.km_final, 1500)
+
     def test_closed_operation_is_not_reopened_by_code(self):
         operation = self.create_operation()
         operation.estado = 'CERRADA'
