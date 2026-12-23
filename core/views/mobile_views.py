@@ -712,7 +712,7 @@ def guardar_regreso(request, token):
 
             if op_bloqueada.vehiculo:
                 vehiculo = Vehiculo.objects.select_for_update().get(pk=op_bloqueada.vehiculo_id)
-                if vehiculo.estado != 'EN_MANTENIMIENTO':
+                if vehiculo.estado not in ('EN_MANTENIMIENTO', 'NO_DISPONIBLE'):
                     vehiculo.estado = 'DISPONIBLE'
                 vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual or 0, km_final)
                 vehiculo.combustible_actual = combustible_final

@@ -525,7 +525,7 @@ def vehiculos_por_funcion(request, funcion):
         'total': len(vehiculos),
         'disponibles': sum(v.estado == 'DISPONIBLE' for v in vehiculos),
         'en_uso': sum(v.estado == 'EN_USO' for v in vehiculos),
-        'no_disponibles': sum(v.estado in ['EN_MANTENIMIENTO', 'BAJA'] for v in vehiculos),
+        'no_disponibles': sum(v.estado in ['EN_MANTENIMIENTO', 'NO_DISPONIBLE', 'BAJA'] for v in vehiculos),
     }
 
     # Pre-calcular propiedades de renderizado para evitar lógica PHP en el template
@@ -545,7 +545,7 @@ def vehiculos_por_funcion(request, funcion):
             v.estado_badge_class = 'text-orange-700 bg-orange-50'
             v.estado_bar_class = 'bg-orange-500'
         else:
-            v.estado_label = 'Baja'
+            v.estado_label = v.get_estado_display()
             v.estado_badge_class = 'text-red-700 bg-red-50'
             v.estado_bar_class = 'bg-red-500'
             
@@ -1469,7 +1469,8 @@ def registrar_entrada(request, operacion_id):
                     capturada_en=timezone.now(),
                 )
 
-            vehiculo.estado = 'DISPONIBLE'
+            if vehiculo.estado != 'NO_DISPONIBLE':
+                vehiculo.estado = 'DISPONIBLE'
             vehiculo.kilometraje_actual = max(vehiculo.kilometraje_actual or 0, km_final)
             vehiculo.combustible_actual = combustible_final
             vehiculo.save(update_fields=['estado', 'kilometraje_actual', 'combustible_actual'])

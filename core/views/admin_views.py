@@ -755,7 +755,7 @@ def vehiculo_list(request):
     vehiculos = vehiculos_qs.order_by('-id')
     
     empresas = Empresa.objects.filter(activo=True).order_by('nombre')
-    estados = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'BAJA']
+    estados = list(dict(Vehiculo.ESTADOS))
     
     alertas_verificacion = verification_alerts()
     
@@ -1038,7 +1038,7 @@ def _creditos_modelo_3d_desde_post(request):
 @login_required
 def vehiculo_create(request):
     empresas = Empresa.objects.filter(activo=True).order_by('nombre')
-    estados = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'BAJA']
+    estados = list(dict(Vehiculo.ESTADOS))
     
     funciones_vehiculares = FUNCIONES_VEHICULARES
     
@@ -1080,6 +1080,13 @@ def vehiculo_create(request):
         
         tiene_caja, caja_largo, caja_ancho, caja_alto = _datos_caja_desde_post(request, tipo_vehiculo)
         estado = request.POST.get('estado', 'DISPONIBLE')
+        motivo_no_disponible = request.POST.get('motivo_no_disponible', '').strip() if estado == 'NO_DISPONIBLE' else ''
+        if estado not in estados or (estado == 'NO_DISPONIBLE' and not 0 < len(motivo_no_disponible) <= 500):
+            messages.error(request, 'Selecciona un estado válido e indica el motivo de hasta 500 caracteres si el vehículo no está disponible.')
+            return render(request, 'admin/vehiculos/create.html', {
+                'vehiculo': Vehiculo(), 'empresas': empresas, 'estados': estados,
+                'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo,
+            })
 
         
         if not placas or not empresa_id or not funciones_vehiculo:
@@ -1139,6 +1146,7 @@ def vehiculo_create(request):
             caja_ancho=caja_ancho,
             caja_alto=caja_alto,
             estado=estado,
+            motivo_no_disponible=motivo_no_disponible,
 
 
             modelo_3d=modelo_3d_path,
@@ -1199,7 +1207,7 @@ def vehiculo_detail(request, id):
 def vehiculo_edit(request, id):
     vehiculo = get_object_or_404(Vehiculo.objects.prefetch_related('fotos'), pk=id)
     empresas = Empresa.objects.filter(activo=True).order_by('nombre')
-    estados = ['DISPONIBLE', 'EN_USO', 'EN_MANTENIMIENTO', 'BAJA']
+    estados = list(dict(Vehiculo.ESTADOS))
     
     funciones_vehiculares = FUNCIONES_VEHICULARES
     
@@ -1243,6 +1251,13 @@ def vehiculo_edit(request, id):
         
         tiene_caja, caja_largo, caja_ancho, caja_alto = _datos_caja_desde_post(request, tipo_vehiculo)
         estado = request.POST.get('estado', 'DISPONIBLE')
+        motivo_no_disponible = request.POST.get('motivo_no_disponible', '').strip() if estado == 'NO_DISPONIBLE' else ''
+        if estado not in estados or (estado == 'NO_DISPONIBLE' and not 0 < len(motivo_no_disponible) <= 500):
+            messages.error(request, 'Selecciona un estado válido e indica el motivo de hasta 500 caracteres si el vehículo no está disponible.')
+            return render(request, 'admin/vehiculos/edit.html', {
+                'vehiculo': vehiculo, 'empresas': empresas, 'estados': estados,
+                'funcionesVehiculares': funciones_vehiculares, 'selectedFunciones': funciones_vehiculo,
+            })
 
         
         if not placas or not empresa_id or not funciones_vehiculo:
@@ -1302,6 +1317,7 @@ def vehiculo_edit(request, id):
         vehiculo.caja_ancho = caja_ancho
         vehiculo.caja_alto = caja_alto
         vehiculo.estado = estado
+        vehiculo.motivo_no_disponible = motivo_no_disponible
 
         for campo, valor in _creditos_modelo_3d_desde_post(request).items():
             setattr(vehiculo, campo, valor)
@@ -1601,6 +1617,8 @@ def _validar_estado_operativo_servicio(vehiculo, estado_operativo):
     estados_validos = dict(Vehiculo.ESTADOS)
     if estado_operativo not in estados_validos:
         return 'Selecciona un estado operativo válido.'
+    if 'NO_DISPONIBLE' in (vehiculo.estado, estado_operativo) and estado_operativo != vehiculo.estado:
+        return 'Para apartar o liberar una unidad, cambia su estado en Gestión de vehículos.'
     tiene_salida_abierta = vehiculo.operaciones_vehiculares.filter(estado='ABIERTA').exists()
     if tiene_salida_abierta and estado_operativo != 'EN_USO':
         return (

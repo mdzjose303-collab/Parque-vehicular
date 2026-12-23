@@ -739,6 +739,11 @@
                                             <p class="hud-label text-[10px] font-black uppercase tracking-[0.16em]">Entrada desde Mobile</p>
                                             <p class="mt-1 font-bold">El conductor debe cerrar el regreso desde su celular.</p>
                                         </div>
+                                    {% elif vehiculo.estado == 'NO_DISPONIBLE' %}
+                                        <div class="vehicle-hud-action vehicle-hud-card is-unavailable rounded-xl px-5 py-4 text-white">
+                                            <p class="font-black">Vehículo no disponible</p>
+                                            <p class="mt-1 break-words text-sm">{{ vehiculo.motivo_no_disponible }}</p>
+                                        </div>
                                     {% else %}
                                         <div class="vehicle-hud-action vehicle-hud-card {% if vehiculo.estado == 'BAJA' %}is-retired{% else %}is-unavailable{% endif %} flex min-h-14 items-center justify-center rounded-xl px-6 py-4 text-base font-black text-white backdrop-blur">
                                             Unidad no disponible

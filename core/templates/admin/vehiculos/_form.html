@@ -292,13 +292,17 @@
                     <p class="mt-1 text-xs font-normal text-slate-600">Captura en pesos el importe anual indicado en el recibo de derechos vehiculares.</p>
                 </div>
 
-                <div>
+                <div x-data="{ estado: '{{ selected_estado|escapejs }}' }">
                     <label class="vehicle-form-label">Estado operativo </label>
-                    <select name="estado" required class="vehicle-form-control">
+                    <select name="estado" x-model="estado" required class="vehicle-form-control">
                         {% for estado in estados %}
-                            <option value="{{ estado }}" {% if selected_estado == estado or not selected_estado and estado == 'DISPONIBLE' %}selected{% endif %}>{{ estado }}</option>
+                            <option value="{{ estado }}" {% if selected_estado == estado or not selected_estado and estado == 'DISPONIBLE' %}selected{% endif %}>{% if estado == 'NO_DISPONIBLE' %}Vehículo no disponible{% else %}{{ estado }}{% endif %}</option>
                         {% endfor %}
                     </select>
+                    <div class="mt-3" x-show="estado === 'NO_DISPONIBLE'" x-cloak>
+                        <label for="motivo-no-disponible" class="vehicle-form-label">Motivo</label>
+                        <textarea id="motivo-no-disponible" name="motivo_no_disponible" rows="2" maxlength="500" :required="estado === 'NO_DISPONIBLE'" class="vehicle-form-control" placeholder="Ej. Unidad apartada para una visita programada">{% if request.method == 'POST' %}{{ request.POST.motivo_no_disponible }}{% else %}{{ vehiculo.motivo_no_disponible }}{% endif %}</textarea>
+                    </div>
                 </div>
 
                 <div class="sm:col-span-2">

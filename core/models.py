@@ -373,6 +373,7 @@ class Vehiculo(models.Model):
         ('DISPONIBLE', 'Disponible'),
         ('EN_USO', 'En Uso'),
         ('EN_MANTENIMIENTO', 'En Mantenimiento'),
+        ('NO_DISPONIBLE', 'Vehículo no disponible'),
         ('BAJA', 'Baja'),
     ]
 
@@ -398,6 +399,7 @@ class Vehiculo(models.Model):
     caja_alto = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     
     estado = models.CharField(max_length=20, choices=ESTADOS, default='DISPONIBLE')
+    motivo_no_disponible = models.CharField(max_length=500, blank=True, default='')
     modelo_3d = models.CharField(max_length=255, null=True, blank=True)
     modelo_3d_tablet = models.CharField(max_length=255, null=True, blank=True)
     credito_modelo_3d_url = models.URLField(max_length=500, null=True, blank=True)
