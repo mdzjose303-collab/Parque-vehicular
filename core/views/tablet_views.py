@@ -817,6 +817,20 @@ def guardar_movimiento_manual(request, vehiculo_id):
 # Vistas: Resumen y checklist de salida
 # ---------------------------------------------------------------------------
 
+def _ids_conductores_en_operacion():
+    """IDs de conductores que ya están en un viaje abierto (como principal o acompañante)."""
+    ops_abiertas = OperacionVehicular.objects.filter(estado='ABIERTA')
+    ocupados = {
+        int(cid) for cid in ops_abiertas.values_list('conductor_externo_id', flat=True)
+        if str(cid or '').isdigit()
+    }
+    ocupados.update(
+        ops_abiertas.filter(acompanantes__isnull=False)
+        .values_list('acompanantes__id', flat=True)
+    )
+    return ocupados
+
+
 def resumen(request, vehiculo_id):
     """
     Equivalente a TabletOperacionController::resumen().
@@ -828,7 +842,14 @@ def resumen(request, vehiculo_id):
     if not flujo or not flujo.get('movimiento'):
         return redirect('tablet:movimiento', vehiculo_id=vehiculo_id)
 
-    conductores_acompanantes = Conductor.objects.filter(activo=True).select_related('empresa').order_by('nombre')
+    conductores_ocupados = _ids_conductores_en_operacion()
+    conductores_acompanantes = (
+        Conductor.objects
+        .filter(activo=True)
+        .exclude(pk__in=conductores_ocupados)
+        .select_related('empresa')
+        .order_by('nombre')
+    )
     conductor_principal_id = str(flujo['conductor'].get('id') or '')
     if conductor_principal_id.isdigit():
         conductores_acompanantes = conductores_acompanantes.exclude(pk=int(conductor_principal_id))
@@ -1007,7 +1028,11 @@ def finalizar_uso(request, vehiculo_id):
             movimiento = flujo['movimiento']
             servicio = movimiento.get('servicio')
             acompanante_ids = request.POST.getlist('acompanantes')
-            acompanantes = Conductor.objects.filter(pk__in=acompanante_ids, activo=True)
+            acompanantes = (
+                Conductor.objects
+                .filter(pk__in=acompanante_ids, activo=True)
+                .exclude(pk__in=_ids_conductores_en_operacion())
+            )
             if str(conductor.get('id') or '').isdigit():
                 acompanantes = acompanantes.exclude(pk=int(conductor['id']))
 
@@ -1185,7 +1210,11 @@ def registrar_salida(request, vehiculo_id):
             movimiento = flujo['movimiento']
             servicio = movimiento.get('servicio')
             acompanante_ids = request.POST.getlist('acompanantes')
-            acompanantes = Conductor.objects.filter(pk__in=acompanante_ids, activo=True)
+            acompanantes = (
+                Conductor.objects
+                .filter(pk__in=acompanante_ids, activo=True)
+                .exclude(pk__in=_ids_conductores_en_operacion())
+            )
             if str(conductor.get('id') or '').isdigit():
                 acompanantes = acompanantes.exclude(pk=int(conductor['id']))
 
