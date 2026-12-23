@@ -19,7 +19,7 @@
             <p class="mt-5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-slate-700">Pide a un administrador que vincule tu cuenta con tu registro de conductor para ver y operar tus viajes.</p>
             {% endif %}
 
-            {% if salida_pendiente %}
+            {% for salida_pendiente in salidas_pendientes %}
             <div class="mt-5 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4">
                 <p class="text-sm font-semibold text-slate-700">Salida sin guardar · {{ salida_pendiente.vehiculo.placas }}</p>
                 <a href="{% url 'mobile:checklist' token=salida_pendiente.mobile_checklist_token %}"
@@ -27,7 +27,7 @@
                     Continuar checklist de salida
                 </a>
             </div>
-            {% endif %}
+            {% endfor %}
 
             {% for viaje_abierto in viajes_abiertos %}
             <div class="mt-5 space-y-2 rounded-2xl border border-blue-200 bg-blue-50 p-4">

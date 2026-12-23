@@ -37,6 +37,29 @@ class MobileLookupTests(TestCase):
         response = self.client.post(reverse('mobile:codigo_abrir'), {'codigo': operation.mobile_checklist_code})
         self.assertRedirects(response, reverse('mobile:checklist', args=[operation.mobile_checklist_token]))
 
+    def test_linked_account_can_resume_unsaved_departure_after_new_login(self):
+        operation = self.create_operation()
+        checklist_url = reverse('mobile:checklist', args=[operation.mobile_checklist_token])
+        self.assertRedirects(
+            self.client.post(reverse('mobile:codigo_abrir'), {'codigo': operation.mobile_checklist_code}),
+            checklist_url,
+        )
+
+        # Simula cerrar el navegador y volver a iniciar sesión en una sesión nueva.
+        fresh_client = Client()
+        fresh_client.force_login(self.usuario)
+        home = fresh_client.get(reverse('mobile:codigo'))
+        self.assertContains(home, 'Continuar checklist de salida')
+        self.assertContains(home, checklist_url)
+        self.assertContains(home, operation.vehiculo.placas)
+
+        # Otro conductor vinculado no debe ver esa salida sin guardar.
+        otro_conductor = Conductor.objects.create(empresa=self.vehicle.empresa_propietaria, nombre='Otro')
+        otro_usuario = User.objects.create_user(username='otro_sin_salida', conductor=otro_conductor)
+        otro_client = Client()
+        otro_client.force_login(otro_usuario)
+        self.assertNotContains(otro_client.get(reverse('mobile:codigo')), 'Continuar checklist de salida')
+
     def test_completed_departure_code_opens_active_trip_actions(self):
         operation = self.create_operation()
         operation.mobile_checklist_completed_at = timezone.now()
