@@ -125,6 +125,7 @@ urlpatterns = [
         path('incidencias/', admin_views.incidencia_list, name='incidencias_list'),
         path('incidencias/<int:vehiculo_id>/registrar/', admin_views.incidencia_create, name='incidencia_create'),
         path('incidencias/<int:vehiculo_id>/editar/', admin_views.incidencia_edit, name='incidencia_edit'),
+        path('incidencias/fotos/<int:foto_id>/', admin_views.incidencia_foto, name='incidencia_foto'),
         path('incidencias/<int:vehiculo_id>/detalles/', admin_views.incidencia_detail, name='incidencia_detail'),
         path('incidencias/<int:vehiculo_id>/pdf/', admin_views.incidencia_pdf, name='incidencia_pdf'),
         path('vehiculos/tarjetas-gasolina/', admin_views.tarjetas_gasolina, name='tarjetas_gasolina'),

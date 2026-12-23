@@ -14,8 +14,8 @@
             {% if incidencia.fotos.all %}
                 <div class="flex flex-wrap gap-3">
                     {% for foto in incidencia.fotos.all %}
-                        <a href="{{ foto.archivo.url }}" target="_blank" rel="noopener" aria-label="Ver fotografía {{ forloop.counter }}">
-                            <img src="{{ foto.archivo.url }}" alt="Fotografía {{ forloop.counter }} de la incidencia" loading="lazy" class="h-20 w-24 rounded-lg object-cover">
+                        <a href="{% url 'app_admin:incidencia_foto' foto.pk %}" target="_blank" rel="noopener" aria-label="Ver fotografía {{ forloop.counter }}">
+                            <img src="{% url 'app_admin:incidencia_foto' foto.pk %}" alt="Fotografía {{ forloop.counter }} de la incidencia" loading="lazy" class="h-20 w-24 rounded-lg object-cover">
                         </a>
                     {% endfor %}
                 </div>

@@ -943,6 +943,28 @@ def incidencia_edit(request, vehiculo_id):
 
 
 @login_required
+@require_http_methods(['GET', 'HEAD'])
+def incidencia_foto(request, foto_id):
+    if not _puede_gestionar_incidencias(request):
+        return HttpResponseForbidden('No tienes permiso para consultar incidencias vehiculares.')
+    foto = get_object_or_404(IncidenciaVehicularFoto, pk=foto_id)
+    tipo = {
+        '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+        '.png': 'image/png', '.webp': 'image/webp',
+    }.get(os.path.splitext(foto.archivo.name)[1].lower())
+    if not tipo:
+        raise Http404('Formato de fotografía no disponible.')
+    try:
+        archivo = foto.archivo.open('rb')
+    except FileNotFoundError as exc:
+        raise Http404('La fotografía de la incidencia no existe.') from exc
+    respuesta = FileResponse(archivo, content_type=tipo)
+    respuesta['X-Content-Type-Options'] = 'nosniff'
+    respuesta['Cache-Control'] = 'private, no-store'
+    return respuesta
+
+
+@login_required
 @require_http_methods(['GET'])
 def incidencia_detail(request, vehiculo_id):
     if not _puede_gestionar_incidencias(request):
