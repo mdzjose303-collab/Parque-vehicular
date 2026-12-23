@@ -33,13 +33,21 @@
         <div class="relative p-6 sm:p-8">
             <div class="absolute right-0 top-0 h-40 w-72 rounded-bl-full bg-blue-300/80 blur-2xl"></div>
             <div class="absolute bottom-0 right-24 h-24 w-56 rounded-t-full bg-cyan-100/80 blur-2xl"></div>
-            <div class="relative">
+            <div class="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <p class="text-[10px] font-black uppercase tracking-[0.28em] text-blue-800">Centro operativo</p>
                     <h1 class="mt-2 text-4xl font-black tracking-tight text-neutral-950">Resumen y Movimientos</h1>
                     <p class="mt-2 max-w-2xl text-sm font-semibold text-slate-500">
                         Lectura general del parque vehicular, disponibilidad, alertas y movimientos recientes.
                     </p>
+                </div>
+                <div id="dashboard-autoreload" class="inline-flex items-center gap-2 self-start rounded-full border border-blue-200/90 bg-white/85 px-3.5 py-1.5 text-xs font-bold text-slate-700 shadow-sm backdrop-blur sm:self-auto">
+                    <span id="dashboard-autoreload-dot" class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                    <span id="dashboard-autoreload-label">Actualizando en 5s</span>
+                    <button type="button" id="dashboard-autoreload-toggle"
+                            class="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-black text-blue-700 transition hover:bg-blue-100">
+                        Pausar
+                    </button>
                 </div>
             </div>
         </div>
@@ -226,4 +234,88 @@
         </article>
     </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(() => {
+    const INTERVAL_SECONDS = 5;
+    const labelEl = document.getElementById('dashboard-autoreload-label');
+    const dotEl = document.getElementById('dashboard-autoreload-dot');
+    const toggleBtn = document.getElementById('dashboard-autoreload-toggle');
+    if (!labelEl || !dotEl || !toggleBtn) return;
+
+    let remaining = INTERVAL_SECONDS;
+    let manualPaused = false;
+    let reloading = false;
+
+    function isBusy() {
+        if (document.hidden) return true;
+        if (document.body.classList.contains('overflow-hidden')) return true;
+        const active = document.activeElement;
+        if (active && (
+            active.tagName === 'INPUT' ||
+            active.tagName === 'TEXTAREA' ||
+            active.tagName === 'SELECT' ||
+            active.isContentEditable
+        )) {
+            return true;
+        }
+        return Array.from(document.querySelectorAll('main textarea, main input[type="text"], main input[type="number"]'))
+            .some((el) => el.value !== el.defaultValue);
+    }
+
+    function render() {
+        if (manualPaused) {
+            dotEl.className = 'h-2 w-2 rounded-full bg-slate-400';
+            labelEl.textContent = 'Recarga pausada';
+            toggleBtn.textContent = 'Reanudar';
+            return;
+        }
+        if (isBusy()) {
+            dotEl.className = 'h-2 w-2 rounded-full bg-amber-500';
+            labelEl.textContent = 'Pausado (editando)';
+            toggleBtn.textContent = 'Pausar';
+            return;
+        }
+        dotEl.className = 'h-2 w-2 rounded-full bg-emerald-500';
+        labelEl.textContent = `Actualizando en ${remaining}s`;
+        toggleBtn.textContent = 'Pausar';
+    }
+
+    toggleBtn.addEventListener('click', () => {
+        manualPaused = !manualPaused;
+        if (!manualPaused) {
+            remaining = INTERVAL_SECONDS;
+        }
+        render();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && !manualPaused && !isBusy()) {
+            remaining = INTERVAL_SECONDS;
+        }
+        render();
+    });
+
+    setInterval(() => {
+        if (reloading) return;
+        if (manualPaused || isBusy()) {
+            remaining = INTERVAL_SECONDS;
+            render();
+            return;
+        }
+        remaining -= 1;
+        if (remaining <= 0) {
+            reloading = true;
+            labelEl.textContent = 'Actualizando...';
+            window.location.reload();
+            return;
+        }
+        render();
+    }, 1000);
+
+    render();
+})();
+</script>
 {% endblock %}
