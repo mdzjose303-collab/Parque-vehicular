@@ -15,6 +15,7 @@ from ..services.webpush import queue_resource_checkout_alert
 from ..services.fuel_capture import CargaCombustibleForm, MENSAJE_DUPLICADA
 
 from ..constants import NIVELES_COMBUSTIBLE
+SESION_CHECKLIST_SALIDA = 'mobile_checklist_salida_token'
 VALORES_COMBUSTIBLE = tuple(str(nivel['valor']) for nivel in NIVELES_COMBUSTIBLE)
 
 
@@ -124,11 +125,21 @@ def codigo(request):
     if not request.user.is_authenticated:
         return render(request, 'mobile/codigo.html')
     pendientes = request.user.viajes_como_conductor().filter(estado='ABIERTA')
+    token_salida = request.session.get(SESION_CHECKLIST_SALIDA)
+    salida_pendiente = None
+    if token_salida:
+        salida_pendiente = pendientes.filter(
+            mobile_checklist_token=token_salida,
+            mobile_checklist_completed_at__isnull=True,
+        ).select_related('vehiculo').first()
+        if salida_pendiente is None:
+            request.session.pop(SESION_CHECKLIST_SALIDA, None)
     viajes_abiertos = pendientes.filter(mobile_checklist_completed_at__isnull=False).exclude(
         mobile_checklist_token__isnull=True,
     ).exclude(mobile_checklist_token='').select_related('vehiculo').order_by('-hora_salida', '-pk')
     return render(request, 'mobile/codigo.html', {
         'viajes_abiertos': viajes_abiertos,
+        'salida_pendiente': salida_pendiente,
     })
 
 
@@ -198,6 +209,7 @@ def abrir_por_codigo(request):
     if operacion:
         if operacion.mobile_checklist_completed_at:
             return redirect('mobile:completado', token=operacion.mobile_checklist_token)
+        request.session[SESION_CHECKLIST_SALIDA] = operacion.mobile_checklist_token
         return redirect('mobile:checklist', token=operacion.mobile_checklist_token)
 
     operacion = (
