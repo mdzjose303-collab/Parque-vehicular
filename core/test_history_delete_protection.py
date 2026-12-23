@@ -25,15 +25,15 @@ class HistoryDeleteProtectionTests(TestCase):
         )
         self.client.force_login(self.admin)
 
-    def test_service_is_preserved_with_history_explanation(self):
+    def test_service_can_be_deleted_from_history(self):
         service = ServicioVehicular.objects.create(vehiculo=self.vehicle)
 
         response = self.client.post(
             reverse('app_admin:servicio_delete', args=[service.pk]), follow=True,
         )
 
-        self.assertTrue(ServicioVehicular.objects.filter(pk=service.pk).exists())
-        self.assertContains(response, 'forma parte del historial del vehículo')
+        self.assertFalse(ServicioVehicular.objects.filter(pk=service.pk).exists())
+        self.assertContains(response, 'Servicio eliminado del historial')
 
     def test_service_history_protection_requires_post(self):
         service = ServicioVehicular.objects.create(vehiculo=self.vehicle)
@@ -65,18 +65,21 @@ class HistoryDeleteProtectionTests(TestCase):
         self.assertTrue(Conductor.objects.filter(pk=driver.pk).exists())
         self.assertContains(response, 'salidas pendientes del conductor')
 
-    def test_user_with_garage_history_is_preserved_with_reason(self):
+    def test_user_is_deleted_and_garage_history_is_preserved(self):
         operator = User.objects.create_user(
             username='history-operator', password='test-pass', rol='ADMIN_SERVICIOS',
         )
         article = ArticuloCochera.objects.create(
             nombre='Herramienta histórica', tipo='HERRAMIENTA', existencias=1,
         )
-        UsoCochera.objects.create(
+        uso = UsoCochera.objects.create(
             articulo=article, vehiculo=self.vehicle, usuario=operator, cantidad=1,
         )
 
         response = self.client.post(reverse('usuario_delete', args=[operator.pk]), follow=True)
 
-        self.assertTrue(User.objects.filter(pk=operator.pk).exists())
-        self.assertContains(response, 'tiene movimientos registrados en el historial de cochera')
+        self.assertFalse(User.objects.filter(pk=operator.pk).exists())
+        uso.refresh_from_db()
+        self.assertIsNone(uso.usuario_id)
+        self.assertEqual(uso.usuario_nombre, 'history-operator')
+        self.assertContains(response, 'fue eliminado correctamente')

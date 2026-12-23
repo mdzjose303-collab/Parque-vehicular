@@ -176,11 +176,12 @@ def inventario(request):
                 elif action == 'eliminar' and article:
                     if article.tipo == 'HERRAMIENTA' and article.usos.filter(devuelto_en__isnull=True).exists():
                         raise ValueError('Registra la devolución antes de eliminar el artículo ocupado.')
-                    if article.usos.exists():
-                        article.activo = False
-                        article.save(update_fields=['activo'])
-                    else:
-                        article.delete()
+                    article.usos.update(
+                        articulo_nombre=article.nombre,
+                        articulo_tipo=article.tipo,
+                        articulo_unidad=article.unidad_mostrada,
+                    )
+                    article.delete()
                     messages.success(request, 'Artículo eliminado.')
                 elif action in ('baja', 'activar') and article:
                     if article.tipo == 'HERRAMIENTA' and article.usos.filter(devuelto_en__isnull=True).exists():
@@ -261,7 +262,7 @@ def inventario(request):
             article.escala_liquido = _escala_liquido(article, article.existencias, article.disponibles)
     historial = list(UsoCochera.objects.select_related('articulo', 'vehiculo', 'usuario').order_by('-id')[:15])
     for uso in historial:
-        if uso.articulo.tipo == 'CONSUMIBLE' and uso.devuelto_en is None:
+        if uso.articulo_id and uso.articulo.tipo == 'CONSUMIBLE' and uso.devuelto_en is None:
             uso.opciones_sobrante = ['0', *_opciones_cantidad_consumible(uso.cantidad)]
             uso.escala_liquido = _escala_liquido(uso.articulo, uso.cantidad)
     return render(request, 'admin/cochera/index.html', {'articulos': articles, 'form': form,

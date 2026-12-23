@@ -1189,11 +1189,15 @@ class ArticuloCochera(models.Model):
 
 
 class UsoCochera(models.Model):
-    articulo = models.ForeignKey(ArticuloCochera, on_delete=models.PROTECT, related_name='usos')
+    articulo = models.ForeignKey(ArticuloCochera, on_delete=models.SET_NULL, null=True, blank=True, related_name='usos')
+    articulo_nombre = models.CharField(max_length=150, blank=True)
+    articulo_tipo = models.CharField(max_length=15, blank=True)
+    articulo_unidad = models.CharField(max_length=60, blank=True)
     vehiculo = models.ForeignKey(Vehiculo, on_delete=models.PROTECT, related_name='usos_cochera')
     cantidad = models.DecimalField(max_digits=10, decimal_places=2, default=1)
     cantidad_devuelta = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    usuario = models.ForeignKey(User, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    usuario_nombre = models.CharField(max_length=150, blank=True)
     iniciado_en = models.DateTimeField(auto_now_add=True)
     devuelto_en = models.DateTimeField(null=True, blank=True)
     imagen_salida = models.FileField(

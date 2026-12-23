@@ -394,6 +394,7 @@ def comision_delete(request, id):
     comision = get_object_or_404(ComisionViaje.objects.select_for_update(), pk=id)
     comision.cruces.all().delete()
     comision.gastos.all().delete()
+    comision.viaticos.update(comision=None)
     comision.delete()
     messages.success(request, 'Comprobación eliminada correctamente.')
     return redirect('app_admin:comision_list')

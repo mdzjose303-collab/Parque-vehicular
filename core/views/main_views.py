@@ -10,10 +10,10 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.utils import timezone
 from django.db.models import Count, Q, Sum
-from django.db.models.deletion import ProtectedError
+from django.db import transaction
 from django.http import HttpResponseNotAllowed
 from django.views.decorators.http import require_POST
-from ..models import CargaCombustible, Vehiculo, Conductor, Empresa, OperacionVehicular, TagVehicular, TarjetaGasolina, User
+from ..models import CargaCombustible, Vehiculo, Conductor, Empresa, OperacionVehicular, TagVehicular, TarjetaGasolina, UsoCochera, User
 from ..services.alerts import service_alerts
 from ..services.fuel_analysis_export import export_fuel_analysis
 from ..services.pdf_layout import seleccionar_membrete
@@ -434,16 +434,10 @@ def usuario_delete(request, id):
         messages.error(request, 'No puedes eliminar al último administrador activo del sistema.')
     else:
         nombre = usuario.get_full_name() or usuario.username
-        try:
+        with transaction.atomic():
+            UsoCochera.objects.filter(usuario=usuario).update(usuario_nombre=usuario.username)
             usuario.delete()
-        except ProtectedError:
-            messages.error(
-                request,
-                f'No se puede eliminar al usuario {nombre} porque tiene movimientos registrados '
-                'en el historial de cochera. Desactiva su cuenta para conservar esos registros.',
-            )
-        else:
-            messages.success(request, f'El usuario {nombre} fue eliminado correctamente.')
+        messages.success(request, f'El usuario {nombre} fue eliminado correctamente.')
     return redirect('usuarios_list')
 
 

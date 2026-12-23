@@ -2158,14 +2158,17 @@ def servicio_detail(request, id):
 
 @login_required
 @require_POST
+@transaction.atomic
 def servicio_delete(request, id):
-    servicio = get_object_or_404(ServicioVehicular, pk=id)
-    messages.warning(
-        request,
-        'El servicio no se eliminó porque forma parte del historial del vehículo. '
-        'Puedes editarlo si necesitas corregir información.',
-    )
-    return redirect('app_admin:servicios_list')
+    if not request.user.tiene_modulo('SERVICIOS') or _es_capturista_servicios(request):
+        return HttpResponseForbidden('No tienes permiso para eliminar servicios.')
+    servicio = get_object_or_404(ServicioVehicular.objects.select_for_update(), pk=id)
+    for foto in (servicio.foto_antes, servicio.foto_antes_2, servicio.foto_despues, servicio.foto_despues_2):
+        if foto:
+            transaction.on_commit(lambda foto=foto: foto.delete(save=False), robust=True)
+    servicio.delete()
+    messages.success(request, 'Servicio eliminado del historial.')
+    return modal_saved_or_redirect(request, 'app_admin:servicios_list')
 
 @login_required
 def servicio_siguiente_historial(request, id):
