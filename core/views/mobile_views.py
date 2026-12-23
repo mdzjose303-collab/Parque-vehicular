@@ -10,12 +10,42 @@ from django.views.decorators.http import require_http_methods
 from uuid import uuid4
 import secrets, datetime
 import unicodedata
-from ..models import ActividadChofer, OperacionVehicular, Vehiculo, TagVehicular, TarjetaGasolina
+from ..models import (
+    ActividadChofer, IncidenciaVehicular, IncidenciaVehicularFoto,
+    OperacionVehicular, Vehiculo, TagVehicular, TarjetaGasolina,
+)
 from ..services.webpush import queue_resource_checkout_alert
 from ..services.fuel_capture import CargaCombustibleForm, MENSAJE_DUPLICADA
 
 from ..constants import NIVELES_COMBUSTIBLE
 VALORES_COMBUSTIBLE = tuple(str(nivel['valor']) for nivel in NIVELES_COMBUSTIBLE)
+EXTENSIONES_FOTO_INCIDENCIA = {'.jpg', '.jpeg', '.png', '.webp'}
+
+
+def _registrar_incidencia_vehicular(operacion, usuario, etapa, descripcion, rutas_fotos, stored_paths):
+    """Registra la incidencia reportada desde Mobile en el módulo administrativo de Incidencias."""
+    import os
+    from django.core.files.base import ContentFile
+
+    if not operacion.vehiculo_id:
+        return None
+    etiqueta_etapa = 'Salida' if etapa == 'SALIDA' else 'Regreso'
+    incidencia = IncidenciaVehicular.objects.create(
+        vehiculo=operacion.vehiculo,
+        descripcion=f'[{etiqueta_etapa}] {descripcion}',
+        registrado_por=usuario,
+    )
+    for abs_path, filename in rutas_fotos:
+        if os.path.splitext(filename)[1].lower() not in EXTENSIONES_FOTO_INCIDENCIA:
+            continue
+        with open(abs_path, 'rb') as source:
+            foto = IncidenciaVehicularFoto.objects.create(
+                incidencia=incidencia,
+                archivo=ContentFile(source.read(), name=filename),
+            )
+        if foto.archivo:
+            stored_paths.append(foto.archivo.path)
+    return incidencia
 
 
 # ---------------------------------------------------------------------------
@@ -415,6 +445,7 @@ def guardar_checklist(request, token):
             # Guardar fotos
             import os
             from django.conf import settings as django_settings
+            rutas_fotos = []
             for foto in fotos:
                 ext = os.path.splitext(foto.name)[1].lower()
                 filename = f"{secrets.token_hex(16)}{ext}"
@@ -425,6 +456,7 @@ def guardar_checklist(request, token):
                     for chunk in foto.chunks():
                         f.write(chunk)
                 stored_paths.append(abs_path)
+                rutas_fotos.append((abs_path, filename))
 
                 OperacionEvidencia.objects.create(
                     operacion_vehicular=op_bloqueada,
@@ -446,6 +478,10 @@ def guardar_checklist(request, token):
                     path='',
                     descripcion=descripcion_danio,
                     capturada_en=timezone.now(),
+                )
+            if reporta_danio:
+                _registrar_incidencia_vehicular(
+                    op_bloqueada, request.user, 'SALIDA', descripcion_danio, rutas_fotos, stored_paths,
                 )
 
             # Actualizar kilometraje y combustible del vehiculo
@@ -695,6 +731,7 @@ def guardar_regreso(request, token):
 
             import os
             from django.conf import settings as django_settings
+            rutas_fotos = []
             for foto in fotos:
                 ext = os.path.splitext(foto.name)[1].lower()
                 filename = f"{secrets.token_hex(16)}{ext}"
@@ -705,6 +742,7 @@ def guardar_regreso(request, token):
                     for chunk in foto.chunks():
                         f.write(chunk)
                 stored_paths.append(abs_path)
+                rutas_fotos.append((abs_path, filename))
 
                 OperacionEvidencia.objects.create(
                     operacion_vehicular=op_bloqueada,
@@ -726,6 +764,10 @@ def guardar_regreso(request, token):
                     path='',
                     descripcion=descripcion_danio,
                     capturada_en=timezone.now(),
+                )
+            if reporta_danio:
+                _registrar_incidencia_vehicular(
+                    op_bloqueada, request.user, 'REGRESO', descripcion_danio, rutas_fotos, stored_paths,
                 )
 
             if op_bloqueada.vehiculo:

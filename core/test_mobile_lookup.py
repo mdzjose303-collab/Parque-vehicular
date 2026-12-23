@@ -5,7 +5,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
-from core.models import Empresa, Vehiculo, OperacionVehicular, Checklist, Conductor, User
+from core.models import Empresa, Vehiculo, OperacionVehicular, Checklist, Conductor, User, IncidenciaVehicular
 
 
 class MobileLookupTests(TestCase):
@@ -227,6 +227,32 @@ class MobileLookupTests(TestCase):
         self.assertEqual(ev_regreso.tipo, 'DANIO')
         self.assertEqual(ev_regreso.path, '')
         self.assertEqual(ev_regreso.descripcion, 'Golpe en defensa')
+        incidencias = list(IncidenciaVehicular.objects.filter(vehiculo=self.vehicle).order_by('id'))
+        self.assertEqual([i.descripcion for i in incidencias], ['[Salida] Rayon en puerta', '[Regreso] Golpe en defensa'])
+        self.assertTrue(all(i.registrado_por == self.usuario for i in incidencias))
+
+    def test_mobile_damage_photo_appears_in_vehicle_incidents_admin(self):
+        import base64, tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')
+        operation = self.create_operation()
+        data = {'km_inicial': '10', 'combustible_inicial': '75', 'reporta_danio': '1', 'descripcion_danio': 'Espejo roto', 'fotos': SimpleUploadedFile('espejo.png', png, content_type='image/png')}
+        checklist = Checklist.objects.filter(tipo='SALIDA', activo=True).order_by('-version').first()
+        for item in (checklist.items_json or []):
+            data[f"checklist[{item['key']}]"] = '1'
+        with tempfile.TemporaryDirectory() as media_dir, override_settings(MEDIA_ROOT=media_dir):
+            resp = self.client.post(reverse('mobile:checklist_guardar', args=[operation.mobile_checklist_token]), data)
+            self.assertRedirects(resp, reverse('mobile:completado', args=[operation.mobile_checklist_token]))
+            incidencia = IncidenciaVehicular.objects.get(vehiculo=self.vehicle)
+            self.assertEqual(incidencia.descripcion, '[Salida] Espejo roto')
+            self.assertEqual(incidencia.fotos.count(), 1)
+            foto = incidencia.fotos.first()
+            admin = User.objects.create_user(username='admin_inc', rol='ADMIN')
+            self.client.force_login(admin)
+            detail = self.client.get(reverse('app_admin:incidencia_detail', args=[self.vehicle.pk]))
+            self.assertContains(detail, '[Salida] Espejo roto')
+            self.assertContains(detail, reverse('app_admin:incidencia_foto', args=[foto.pk]))
 
     def test_closed_operation_is_not_reopened_by_code(self):
         operation = self.create_operation()
