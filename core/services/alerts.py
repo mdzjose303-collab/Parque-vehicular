@@ -1,11 +1,10 @@
 import datetime
 
-from django.db.models import OuterRef, Subquery, prefetch_related_objects
+from django.db.models import OuterRef, Q, Subquery, prefetch_related_objects
 from django.urls import reverse
 from django.utils import timezone
 
-from ..models import Conductor, PolizaSeguro, ServicioVehicular, VerificacionVehicular
-from ..push_models import PushAlert
+from ..models import Conductor, OperacionVehicular, PolizaSeguro, ServicioVehicular, VerificacionVehicular
 from .verification_calendar import ensure_annual_verifications, verification_schedule
 
 
@@ -259,21 +258,35 @@ def global_alert_summary(*, licencias=True, servicios=True, verificaciones=True,
             "nivel": "danger" if vencida else "warning",
         })
     if recursos:
-        entregas = PushAlert.objects.filter(
-            module='RECURSOS_VIAJE', active=True,
-            created_at__gte=timezone.now() - datetime.timedelta(days=1),
-        ).order_by('-created_at', '-pk')
+        tag_pendiente = Q(tag_llevado=True, tag__estado="EN_USO") & ~Q(tag_devuelto=True)
+        tarjeta_pendiente = (
+            Q(tarjeta_gasolina_llevada=True, tarjeta_gasolina__estado="EN_USO")
+            & ~Q(tarjeta_gasolina_devuelta=True)
+        )
+        entregas = (
+            OperacionVehicular.objects.filter(
+                tag_pendiente | tarjeta_pendiente, estado__in=("ABIERTA", "CERRADA")
+            )
+            .annotate(tag_pendiente=tag_pendiente, tarjeta_pendiente=tarjeta_pendiente)
+            .select_related("vehiculo", "tag", "tarjeta_gasolina")
+            .order_by("-hora_salida", "-pk")
+        )
         alertas["total"] += entregas.count()
-        alertas["items"][:0] = [
-            {
+        avisos = []
+        for entrega in entregas[:limite]:
+            pendientes = []
+            if entrega.tag_pendiente:
+                pendientes.append(f"TAG: {entrega.tag.nombre}")
+            if entrega.tarjeta_pendiente:
+                pendientes.append(f"Tarjeta: {entrega.tarjeta_gasolina.nombre}")
+            avisos.append({
                 "tipo": "Recursos de viaje",
-                "titulo": entrega.title,
-                "detalle": entrega.body,
-                "url": entrega.url,
+                "titulo": f"Recursos de viaje: {entrega.vehiculo.placas}",
+                "detalle": f"{entrega.conductor_nombre} · Pendiente de devolución: {' y '.join(pendientes)}.",
+                "url": reverse("app_admin:recursos_viaje"),
                 "nivel": "info",
-            }
-            for entrega in entregas[:limite]
-        ]
+            })
+        alertas["items"][:0] = avisos
     if not completo:
         alertas["items"] = alertas["items"][:8]
     return alertas
