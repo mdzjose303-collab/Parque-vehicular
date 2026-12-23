@@ -476,7 +476,18 @@ def index(request):
             'en_uso': en_uso,
         })
 
-    return render(request, 'tablet/funciones.html', {'funciones': funciones})
+    vehiculos_en_operacion = list(
+        OperacionVehicular.objects
+        .filter(estado='ABIERTA')
+        .select_related('vehiculo')
+        .prefetch_related('acompanantes')
+        .order_by('-hora_salida', '-id')
+    )
+
+    return render(request, 'tablet/funciones.html', {
+        'funciones': funciones,
+        'vehiculos_en_operacion': vehiculos_en_operacion,
+    })
 
 
 # ---------------------------------------------------------------------------
