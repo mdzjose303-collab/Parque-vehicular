@@ -1599,6 +1599,19 @@ def cancelar_salida(request, operacion_id):
     return redirect('tablet:vehiculos')
 
 
+def _liberar_recursos_operacion(unidad, operacion):
+    if unidad.estado == 'EN_USO' and not unidad.operaciones_vehiculares.filter(estado='ABIERTA').exists():
+        unidad.estado = 'DISPONIBLE'
+        unidad.save(update_fields=['estado'])
+    for model, resource_id in ((TagVehicular, operacion.tag_id),
+                               (TarjetaGasolina, operacion.tarjeta_gasolina_id)):
+        if resource_id:
+            resource = model.objects.select_for_update().get(pk=resource_id)
+            if resource.estado == 'EN_USO' and not resource.operaciones.filter(estado='ABIERTA').exists():
+                resource.estado = 'DISPONIBLE'
+                resource.save(update_fields=['estado'])
+
+
 def cancelar_salida_pendiente(operacion_id):
     from django.db import transaction
 
@@ -1616,14 +1629,31 @@ def cancelar_salida_pendiente(operacion_id):
         operacion.mobile_regreso_code = None
         operacion.save(update_fields=['estado', 'mobile_checklist_token', 'mobile_checklist_code',
                                      'mobile_regreso_token', 'mobile_regreso_code', 'updated_at'])
-        if unidad.estado == 'EN_USO' and not unidad.operaciones_vehiculares.filter(estado='ABIERTA').exists():
-            unidad.estado = 'DISPONIBLE'
-            unidad.save(update_fields=['estado'])
-        for model, resource_id in ((TagVehicular, operacion.tag_id),
-                                   (TarjetaGasolina, operacion.tarjeta_gasolina_id)):
-            if resource_id:
-                resource = model.objects.select_for_update().get(pk=resource_id)
-                if resource.estado == 'EN_USO' and not resource.operaciones.filter(estado='ABIERTA').exists():
-                    resource.estado = 'DISPONIBLE'
-                    resource.save(update_fields=['estado'])
+        _liberar_recursos_operacion(unidad, operacion)
+    return True
+
+
+def liberar_operacion_abierta(operacion_id):
+    """Permite a un administrador liberar un vehículo atorado en una operación abierta."""
+    from django.db import transaction
+
+    with transaction.atomic():
+        referencia = get_object_or_404(OperacionVehicular, pk=operacion_id)
+        unidad = Vehiculo.objects.select_for_update().get(pk=referencia.vehiculo_id)
+        operacion = OperacionVehicular.objects.select_for_update().get(pk=operacion_id)
+        if operacion.estado != 'ABIERTA':
+            return False
+        pendiente = (not operacion.mobile_checklist_completed_at and not operacion.checklist_salida_id)
+        campos = ['estado', 'mobile_checklist_token', 'mobile_checklist_code',
+                  'mobile_regreso_token', 'mobile_regreso_code', 'updated_at']
+        operacion.estado = 'CANCELADA' if pendiente else 'CERRADA'
+        if not pendiente and not operacion.hora_entrada:
+            operacion.hora_entrada = timezone.now()
+            campos.append('hora_entrada')
+        operacion.mobile_checklist_token = None
+        operacion.mobile_checklist_code = None
+        operacion.mobile_regreso_token = None
+        operacion.mobile_regreso_code = None
+        operacion.save(update_fields=campos)
+        _liberar_recursos_operacion(unidad, operacion)
     return True

@@ -126,12 +126,12 @@ def operacion_liberar(request, id):
     if not _puede_liberar_vehiculo(request.user):
         raise PermissionDenied
 
-    from .tablet_views import cancelar_salida_pendiente
+    from .tablet_views import liberar_operacion_abierta
 
-    if cancelar_salida_pendiente(id):
-        messages.success(request, 'Salida pendiente cancelada. Se liberaron los recursos que ya no están asignados.')
+    if liberar_operacion_abierta(id):
+        messages.success(request, 'Vehículo liberado. Se cerró la operación y se liberaron los recursos asignados.')
     else:
-        messages.error(request, 'Esta salida ya no tiene un checklist pendiente.')
+        messages.error(request, 'Esta operación ya no está abierta.')
     return redirect('dashboard')
 
 
