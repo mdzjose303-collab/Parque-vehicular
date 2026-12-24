@@ -200,13 +200,13 @@ class ServiceCategoryTests(TestCase):
         self.assertTrue(servicio.proximoPorKilometraje())
         self.assertEqual(servicio.kmRestantesServicio(), 2000)
 
-    def test_time_warning_starts_six_calendar_months_before_limit(self):
+    def test_time_warning_starts_one_calendar_month_before_limit(self):
         servicio = ServicioVehicular(
             vehiculo=self.first,
             categoria='MOTOR_AFINACION',
             proximo_servicio_fecha=date(2027, 9, 30),
         )
-        with patch('core.models.timezone.localdate', return_value=date(2027, 3, 29)):
+        with patch('core.models.timezone.localdate', return_value=date(2027, 8, 29)):
             self.assertFalse(servicio.proximoPorTiempo())
-        with patch('core.models.timezone.localdate', return_value=date(2027, 3, 30)):
+        with patch('core.models.timezone.localdate', return_value=date(2027, 8, 30)):
             self.assertTrue(servicio.proximoPorTiempo())
