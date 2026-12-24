@@ -187,18 +187,18 @@ class ServiceCategoryTests(TestCase):
         self.assertTrue(servicio.requiereAtencion())
         self.assertEqual(servicio.motivoAlertaServicio(), 'Kilometraje de servicio alcanzado')
 
-    def test_mileage_warning_starts_ten_thousand_km_before_limit(self):
+    def test_mileage_warning_starts_two_thousand_km_before_limit(self):
         self.first.kilometraje_actual = 50000
         servicio = ServicioVehicular(
             vehiculo=self.first,
             categoria='MOTOR_AFINACION',
-            proximo_servicio_km=60001,
+            proximo_servicio_km=52001,
         )
         self.assertFalse(servicio.proximoPorKilometraje())
 
-        servicio.proximo_servicio_km = 60000
+        servicio.proximo_servicio_km = 52000
         self.assertTrue(servicio.proximoPorKilometraje())
-        self.assertEqual(servicio.kmRestantesServicio(), 10000)
+        self.assertEqual(servicio.kmRestantesServicio(), 2000)
 
     def test_time_warning_starts_six_calendar_months_before_limit(self):
         servicio = ServicioVehicular(

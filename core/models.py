@@ -852,7 +852,7 @@ class DerechoVehicularDocumento(models.Model):
 
 
 class ServicioVehicular(models.Model):
-    UMBRAL_KM_ATENCION = 10000
+    UMBRAL_KM_ATENCION = 2000
     MESES_ATENCION = 6
     CATEGORIA_MOTOR_AFINACION = 'MOTOR_AFINACION'
     CATEGORIA_CARROCERIA = 'CARROCERIA'
